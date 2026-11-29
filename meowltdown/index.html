@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@600;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=mx03wa5a">
+  <link rel="stylesheet" href="css/style.css?v=mx18ic9s">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
   <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
@@ -68,6 +68,7 @@
     <header class="topbar">
       <div class="brand-mini"><span class="brand-ic"></span><span>Meow-ltdown</span></div>
       <div class="grow"></div>
+      <button class="iconbtn" data-ppv hidden>🎙</button>
       <button class="iconbtn" data-action="rules" title="How to play">?</button>
       <button class="iconbtn" data-action="audio" title="Sound and motion">🔊</button>
       <button class="iconbtn" data-action="leave" title="Leave">⏏</button>
@@ -98,6 +99,7 @@
       <div class="brand-mini"><span class="brand-ic"></span><span class="hide-phone">Meow-ltdown</span></div>
       <div class="round-info"><span id="roundNo">Round 1</span><span id="codeMini" class="code-mini"></span></div>
       <div class="grow"></div>
+      <button class="iconbtn" data-ppv hidden>🎙</button>
       <button class="iconbtn" data-action="log" title="Reactor log">📜</button>
       <button class="iconbtn" data-action="rules" title="How to play">?</button>
       <button class="iconbtn" data-action="audio" title="Sound and motion">🔊</button>
@@ -120,7 +122,6 @@
     <div id="handDock" class="hand-dock">
       <div id="statusDock" class="status-dock"></div>
       <div class="dock-bar">
-        <div class="voice-bar" id="voiceBar" hidden><button class="vbtn ptt" id="pttBtn" title="Hold to talk"><span class="vi">🎙</span><span class="vt">Hold</span></button><button class="vbtn" data-action="call" id="callBtn" title="Live call"><span class="vi">📞</span><span class="vt">Call</span></button><button class="vbtn" data-action="selfmute" id="muteBtn" title="Mute my mic" hidden><span class="vi">🎤</span></button></div>
         <div class="react-bar" id="reactBar">
           <button data-react="😹">😹</button><button data-react="🙀">🙀</button><button data-react="😾">😾</button><button data-react="🔥">🔥</button><button data-react="🧊">🧊</button><button data-react="💀">💀</button>
           <button class="chat-btn" data-action="chat" title="Say something">💬</button>
@@ -153,7 +154,7 @@
   <canvas id="fxCanvas" class="fx-canvas" aria-hidden="true"></canvas>
   <div id="flash" class="flash" aria-hidden="true"></div>
 
-  <script type="importmap">{"imports":{"./js/avatars.js":"./js/avatars.js?v=mx03wa5a","./js/fx.js":"./js/fx.js?v=mx03wa5a","./js/host.js":"./js/host.js?v=mx03wa5a","./js/main.js":"./js/main.js?v=mx03wa5a","./js/music.js":"./js/music.js?v=mx03wa5a","./js/net.js":"./js/net.js?v=mx03wa5a","./js/packs.js":"./js/packs.js?v=mx03wa5a","./js/pwa.js":"./js/pwa.js?v=mx03wa5a","./js/quality.js":"./js/quality.js?v=mx03wa5a","./js/rules.js":"./js/rules.js?v=mx03wa5a","./js/voice.js":"./js/voice.js?v=mx03wa5a","../shared/feedback.js":"../shared/feedback.js?v=mx03wa5a","../shared/logos.js":"../shared/logos.js?v=mx03wa5a","../shared/net.js":"../shared/net.js?v=mx03wa5a","../shared/perf.js":"../shared/perf.js?v=mx03wa5a","../shared/pwa.js":"../shared/pwa.js?v=mx03wa5a","../shared/voice.js":"../shared/voice.js?v=mx03wa5a"}}</script>
-  <script type="module" src="js/main.js?v=mx03wa5a"></script>
+  <script type="importmap">{"imports":{"./js/avatars.js":"./js/avatars.js?v=mx18ic9s","./js/fx.js":"./js/fx.js?v=mx18ic9s","./js/host.js":"./js/host.js?v=mx18ic9s","./js/main.js":"./js/main.js?v=mx18ic9s","./js/music.js":"./js/music.js?v=mx18ic9s","./js/net.js":"./js/net.js?v=mx18ic9s","./js/packs.js":"./js/packs.js?v=mx18ic9s","./js/pwa.js":"./js/pwa.js?v=mx18ic9s","./js/quality.js":"./js/quality.js?v=mx18ic9s","./js/rules.js":"./js/rules.js?v=mx18ic9s","./js/voice.js":"./js/voice.js?v=mx18ic9s","../shared/feedback.js":"../shared/feedback.js?v=mx18ic9s","../shared/logos.js":"../shared/logos.js?v=mx18ic9s","../shared/net.js":"../shared/net.js?v=mx18ic9s","../shared/perf.js":"../shared/perf.js?v=mx18ic9s","../shared/pwa.js":"../shared/pwa.js?v=mx18ic9s","../shared/voice.js":"../shared/voice.js?v=mx18ic9s"}}</script>
+  <script type="module" src="js/main.js?v=mx18ic9s"></script>
 </body>
 </html>

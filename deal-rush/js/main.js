@@ -779,5 +779,5 @@ if (roomParam && app.me.name && !params.has('nojoin')) setTimeout(() => { if (!a
 window.__dr = app;
 
 initFeedback({ game: 'deal-rush' });
-initVoice({ me: () => app.me.key, enabled: () => !!app.pub && !!(app.host || app.client), players: () => app.pub?.players || [], toast: (m, k) => toast(esc(m), k) });
+initVoice({ talkSelector: '.opp', me: () => app.me.key, enabled: () => !!app.pub && !!(app.host || app.client), players: () => app.pub?.players || [], toast: (m, k) => toast(esc(m), k) });
 initQuality();

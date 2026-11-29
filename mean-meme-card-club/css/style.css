@@ -498,3 +498,8 @@ img, svg { -webkit-user-drag: none; }
 
 body.q-low .bg-blobs i { animation: none; filter: blur(40px); }
 body.q-low .logo-img, body.q-low .lc-b, body.q-low .lc-w1, body.q-low .lc-w2, body.q-low .sub.next .face { animation: none; }
+@media (max-width: 480px) {
+  .topbar { gap: 4px; padding: 8px; }
+  .topbar .iconbtn { width: 34px; height: 34px; font-size: .95rem; }
+  #table .topbar [data-action="lang"] { display: none; }
+}

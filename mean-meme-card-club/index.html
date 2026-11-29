@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&family=Noto+Sans+SC:wght@500;700;900&family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=mx03wa5a">
+  <link rel="stylesheet" href="css/style.css?v=mx18ic9s">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
   <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
@@ -71,6 +71,7 @@
     <header class="topbar">
       <div class="brand-mini"><img src="icons/favicon-64.png" alt="" width="28" height="28"><span>MMCC</span></div>
       <div class="grow"></div>
+      <button class="iconbtn" data-ppv hidden>🎙</button>
       <button class="iconbtn" data-action="lang" title="Language" data-i18n-title>🌐</button>
       <button class="iconbtn" data-action="mute" title="Sound on/off" data-i18n-title><span class="mute-ic">🔊</span></button>
       <button class="iconbtn" data-action="leave" title="Leave" data-i18n-title>🚪</button>
@@ -106,6 +107,7 @@
         <svg viewBox="0 0 36 36"><circle class="tr-bg" cx="18" cy="18" r="15.5"/><circle class="tr-fg" id="timerRing" cx="18" cy="18" r="15.5"/></svg>
         <span id="timerText">0</span>
       </div>
+      <button class="iconbtn" data-ppv hidden>🎙</button>
       <button class="iconbtn" data-action="hall" title="Hall of Shame" data-i18n-title>🏆</button>
       <button class="iconbtn phone-only" data-action="scores" title="Scores" data-i18n-title>📊</button>
       <button class="iconbtn" data-action="lang" title="Language" data-i18n-title>🌐</button>
@@ -136,7 +138,7 @@
   <div id="floaters" class="floaters" aria-hidden="true"></div>
   <div id="drag-layer" class="drag-layer" aria-hidden="true"></div>
 
-  <script type="importmap">{"imports":{"./js/cards.js":"./js/cards.js?v=mx03wa5a","./js/fx.js":"./js/fx.js?v=mx03wa5a","./js/host.js":"./js/host.js?v=mx03wa5a","./js/i18n.js":"./js/i18n.js?v=mx03wa5a","./js/main.js":"./js/main.js?v=mx03wa5a","./js/net.js":"./js/net.js?v=mx03wa5a","./js/packs-zh.js":"./js/packs-zh.js?v=mx03wa5a","./js/packs.js":"./js/packs.js?v=mx03wa5a","./js/pwa.js":"./js/pwa.js?v=mx03wa5a","./js/rules.js":"./js/rules.js?v=mx03wa5a","../shared/feedback.js":"../shared/feedback.js?v=mx03wa5a","../shared/logos.js":"../shared/logos.js?v=mx03wa5a","../shared/net.js":"../shared/net.js?v=mx03wa5a","../shared/perf.js":"../shared/perf.js?v=mx03wa5a","../shared/pwa.js":"../shared/pwa.js?v=mx03wa5a","../shared/voice.js":"../shared/voice.js?v=mx03wa5a"}}</script>
-  <script type="module" src="js/main.js?v=mx03wa5a"></script>
+  <script type="importmap">{"imports":{"./js/cards.js":"./js/cards.js?v=mx18ic9s","./js/fx.js":"./js/fx.js?v=mx18ic9s","./js/host.js":"./js/host.js?v=mx18ic9s","./js/i18n.js":"./js/i18n.js?v=mx18ic9s","./js/main.js":"./js/main.js?v=mx18ic9s","./js/net.js":"./js/net.js?v=mx18ic9s","./js/packs-zh.js":"./js/packs-zh.js?v=mx18ic9s","./js/packs.js":"./js/packs.js?v=mx18ic9s","./js/pwa.js":"./js/pwa.js?v=mx18ic9s","./js/rules.js":"./js/rules.js?v=mx18ic9s","../shared/feedback.js":"../shared/feedback.js?v=mx18ic9s","../shared/logos.js":"../shared/logos.js?v=mx18ic9s","../shared/net.js":"../shared/net.js?v=mx18ic9s","../shared/perf.js":"../shared/perf.js?v=mx18ic9s","../shared/pwa.js":"../shared/pwa.js?v=mx18ic9s","../shared/voice.js":"../shared/voice.js?v=mx18ic9s"}}</script>
+  <script type="module" src="js/main.js?v=mx18ic9s"></script>
 </body>
 </html>

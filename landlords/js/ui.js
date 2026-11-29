@@ -1552,6 +1552,7 @@ function renderPlayers(s) {
     let r = rows[p.id];
     if (!r) {
       r = el('div', 'prow');
+      r.dataset.pid = p.id;
       const info = el('div', 'pinfo');
       const name = el('div', 'pname');
       name.append(el('span', 'nm'), el('span', 'badges'));

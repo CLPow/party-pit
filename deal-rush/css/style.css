@@ -258,4 +258,7 @@ html, body { -webkit-user-select: none; user-select: none; -webkit-touch-callout
 input, textarea, [contenteditable="true"] { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
 img, svg { -webkit-user-drag: none; }
 
-@media (max-width: 760px) { body.ppv-on #table .sets { padding-left: 52px; } }
+@media (max-width: 440px) {
+  .topbar { gap: 4px; padding-left: 8px; padding-right: 8px; }
+  .topbar .iconbtn { width: 34px; height: 34px; font-size: 15px; }
+}

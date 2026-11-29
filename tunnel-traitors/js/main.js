@@ -1431,6 +1431,6 @@ else if (seat && urlCode && seat.code === urlCode && app.me.name) beginJoin(urlC
 window.__tt = app;
 
 initFeedback({ game: 'tunnel-traitors' });
-initVoice({ me: () => app.me.key, enabled: () => !!app.pub && !!(app.host || app.client), players: () => app.pub?.players || [], toast });
+initVoice({ talkSelector: '.pl', me: () => app.me.key, enabled: () => !!app.pub && !!(app.host || app.client), players: () => app.pub?.players || [], toast });
 onQuality((t) => { if (t === 'low') document.body.classList.add('lite'); });
 initQuality();

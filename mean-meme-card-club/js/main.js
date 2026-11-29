@@ -1145,5 +1145,5 @@ if (saved && urlCode === saved.code && saved.me?.key === app.me.key) {
 window.__mmcc = app;
 
 initFeedback({ game: 'mean-meme-card-club' });
-initVoice({ me: () => app.me.key, enabled: () => !!app.pub && !!(app.host || app.client), players: () => app.pub?.players || [], toast });
+initVoice({ talkSelector: '.sb, .lp', me: () => app.me.key, enabled: () => !!app.pub && !!(app.host || app.client), players: () => app.pub?.players || [], toast });
 initQuality();

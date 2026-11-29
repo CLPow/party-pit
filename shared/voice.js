@@ -22,6 +22,7 @@ let hereTimer = null;
 let rec = null;
 let recStart = 0;
 let recCap = null;
+let recCancel = false;
 let clipQueue = [];
 let clipPlaying = false;
 let voiceGain = null;
@@ -33,8 +34,8 @@ export const stats = { tx: 0, rx: 0, played: 0, clipsTx: 0, clipsRx: 0, listenOn
 window.__ppVoice = stats;
 
 export function initVoice(opts) {
-  o = { toast: noop, onSpeaking: noop, onChange: noop, onClip: noop, duck: noop, hold: noop, sfx: {}, volume: () => 0.9, players: () => [], dock: true, ...opts };
-  if (o.dock) mountDock();
+  o = { toast: noop, onSpeaking: noop, onChange: noop, onClip: noop, duck: noop, hold: noop, sfx: {}, volume: () => 0.9, players: () => [], ...opts };
+  mountUi();
 }
 
 export function bindVoice(fn) { sendFn = fn; refresh(); }
@@ -248,6 +249,7 @@ export async function startPTT() {
   const r = new MediaRecorder(s, mime ? { mimeType: mime, audioBitsPerSecond: 24000 } : { audioBitsPerSecond: 24000 });
   const chunks = [];
   rec = r;
+  recCancel = false;
   recStart = Date.now();
   r.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
   r.onstop = () => {
@@ -256,6 +258,7 @@ export async function startPTT() {
     rec = null;
     if (!inCall) releaseMic();
     refresh();
+    if (recCancel) { recCancel = false; sfx('click'); return; }
     if (dur < 400) { o.toast('Hold the 🎙 button while you talk.'); return; }
     const blob = new Blob(chunks, { type: r.mimeType || mime || 'audio/webm' });
     const fr = new FileReader();
@@ -277,6 +280,11 @@ export async function startPTT() {
 
 export function stopPTT() {
   if (rec && rec.state === 'recording') rec.stop();
+}
+export function cancelPTT() {
+  if (!rec) return;
+  recCancel = true;
+  stopPTT();
 }
 export const isRecording = () => !!rec;
 export const recElapsed = () => (rec ? Date.now() - recStart : 0);
@@ -352,136 +360,229 @@ export function cleanVoice(m) {
 
 function speaking(pid, lv) {
   o.onSpeaking(pid, lv);
-  if (!dock) return;
-  if (lv > 0.02) talking.set(pid, Date.now());
-  renderTalkers();
+  if (!ui) return;
+  if (lv > 0.02) {
+    if (!talking.has(pid)) { talking.set(pid, Date.now()); paintTalk(); }
+    else talking.set(pid, Date.now());
+  }
 }
 
-let dock = null;
+let ui = null;
 let refreshQueued = false;
 function refresh() {
   if (!o) return;
   o.onChange();
-  if (!dock || refreshQueued) return;
+  if (!ui || refreshQueued) return;
   refreshQueued = true;
-  requestAnimationFrame(() => { refreshQueued = false; renderDock(); });
+  requestAnimationFrame(() => { refreshQueued = false; renderButtons(); });
 }
 
-const CSS = `
-.ppv { position: fixed; left: 8px; top: 42%; z-index: 44; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; transform: translateY(-50%); pointer-events: none; font: 600 13px/1.2 Inter, system-ui, sans-serif; -webkit-user-select: none; user-select: none; }
-.ppv[hidden] { display: none; }
-.ppv button { pointer-events: auto; width: 46px; height: 46px; border-radius: 50%; border: 1px solid rgba(255,255,255,.18); background: rgba(14,20,38,.82); color: #fff; font-size: 20px; display: grid; place-items: center; cursor: pointer; box-shadow: 0 6px 18px rgba(0,0,0,.35); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); touch-action: none; transition: transform .12s, background .2s, box-shadow .2s; position: relative; padding: 0; }
-.ppv button:active { transform: scale(.92); }
-.ppv button small { position: absolute; bottom: -2px; right: -4px; font-size: 9px; background: #ffc53d; color: #2a1a00; border-radius: 8px; padding: 1px 4px; font-weight: 800; }
-.ppv .on { background: linear-gradient(180deg, #4ade80, #16a34a); border-color: transparent; }
-.ppv .muted { background: rgba(120,20,30,.85); }
-.ppv .rec { background: linear-gradient(180deg, #ff8aa0, #ff2a4a); border-color: transparent; box-shadow: 0 0 0 5px rgba(255,42,74,.28), 0 0 26px rgba(255,42,74,.6); animation: ppvPulse 1s ease-in-out infinite; }
-@keyframes ppvPulse { 50% { box-shadow: 0 0 0 9px rgba(255,42,74,.12), 0 0 30px rgba(255,42,74,.7); } }
-.ppv-talk { position: fixed; left: 62px; top: 42%; transform: translateY(-50%); z-index: 44; display: flex; flex-direction: column; gap: 4px; pointer-events: none; }
-.ppv-talk span { background: rgba(14,20,38,.86); color: #fff; border: 1px solid rgba(74,222,128,.6); border-radius: 999px; padding: 4px 10px 4px 8px; font: 600 12px/1.2 Inter, system-ui, sans-serif; white-space: nowrap; max-width: 46vw; overflow: hidden; text-overflow: ellipsis; box-shadow: 0 0 12px rgba(74,222,128,.35); animation: ppvIn .18s ease-out; }
-@keyframes ppvIn { from { opacity: 0; transform: translateX(-6px); } }
-.ppv-sheet { position: fixed; inset: 0; z-index: 95; background: rgba(4,8,18,.6); display: grid; place-items: center; padding: 16px; }
+const STYLE = `
+[data-ppv] { position: relative; touch-action: none; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+[data-ppv][hidden] { display: none !important; }
+[data-ppv] .ppv-n { position: absolute; top: -4px; right: -4px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: #ffc53d; color: #2a1a00; font: 800 10px/16px Inter, system-ui, sans-serif; text-align: center; pointer-events: none; }
+[data-ppv].ppv-live .ppv-n { background: #4ade80; color: #04230f; }
+[data-ppv] .ppv-m { position: absolute; bottom: -4px; right: -4px; font-size: 10px; line-height: 1; pointer-events: none; }
+[data-ppv].ppv-live { box-shadow: inset 0 0 0 2px #4ade80 !important; }
+[data-ppv].ppv-speak { box-shadow: inset 0 0 0 2px #4ade80, 0 0 12px rgba(74,222,128,.7) !important; }
+[data-ppv].ppv-rec { background: linear-gradient(180deg, #ff8aa0, #ff2a4a) !important; color: #fff !important; box-shadow: 0 0 0 4px rgba(255,42,74,.3) !important; }
+[data-ppv].ppv-rec.ppv-cancel { background: rgba(90,96,116,.95) !important; box-shadow: none !important; }
+.ppv-talk { box-shadow: 0 0 0 2px #4ade80, 0 0 14px rgba(74,222,128,.55) !important; }
+.ppv-pill { position: fixed; left: 50%; top: calc(env(safe-area-inset-top) + 62px); transform: translateX(-50%); z-index: 1200; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 7px 14px 9px; border-radius: 999px; background: rgba(40,4,14,.94); border: 1px solid rgba(255,42,74,.7); color: #fff; font: 700 13px/1.2 Inter, system-ui, sans-serif; white-space: nowrap; pointer-events: none; box-shadow: 0 10px 26px rgba(0,0,0,.45); animation: ppvIn .15s ease-out; }
+.ppv-pill.cancel { background: rgba(30,34,48,.95); border-color: rgba(255,255,255,.3); }
+.ppv-pill i { display: block; width: 100%; height: 2px; border-radius: 2px; background: #ff2a4a; transform-origin: left; animation: ppvBar 10s linear forwards; }
+.ppv-pill.cancel i { visibility: hidden; }
+@keyframes ppvBar { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes ppvIn { from { opacity: 0; transform: translate(-50%, -6px); } }
+.ppv-sheet { position: fixed; inset: 0; z-index: 1100; background: rgba(4,8,18,.6); display: grid; place-items: center; padding: 16px; animation: ppvFade .15s ease-out; }
+@keyframes ppvFade { from { opacity: 0; } }
 .ppv-card { width: min(380px, 100%); max-height: 80vh; overflow: auto; background: #141d35; color: #f3f5ff; border: 1px solid rgba(255,255,255,.14); border-radius: 20px; padding: 16px; font: 14px/1.4 Inter, system-ui, sans-serif; box-shadow: 0 30px 80px rgba(0,0,0,.6); }
 .ppv-card h3 { margin: 0 0 4px; font-size: 1.1rem; }
-.ppv-card p { margin: 0 0 10px; color: #9aa6c8; font-size: .85rem; }
+.ppv-card p { margin: 0 0 12px; color: #9aa6c8; font-size: .85rem; }
+.ppv-acts { display: flex; gap: 8px; margin-bottom: 12px; }
+.ppv-acts button { flex: 1; min-height: 48px; border-radius: 14px; border: 1px solid rgba(255,255,255,.16); background: rgba(255,255,255,.07); color: #fff; font: 700 14px Inter, system-ui, sans-serif; cursor: pointer; }
+.ppv-acts .go { background: linear-gradient(180deg, #4ade80, #16a34a); color: #04230f; border-color: transparent; }
+.ppv-acts .off { background: rgba(200,30,55,.8); border-color: transparent; }
 .ppv-row { display: flex; align-items: center; gap: 8px; padding: 8px 4px; border-top: 1px solid rgba(255,255,255,.08); }
 .ppv-row b { flex: 1; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ppv-row i { font-style: normal; font-size: .75rem; color: #4ade80; }
-.ppv-row button, .ppv-close { border: 1px solid rgba(255,255,255,.16); background: rgba(255,255,255,.07); color: #fff; border-radius: 12px; padding: 6px 10px; font: 600 13px Inter, system-ui, sans-serif; cursor: pointer; }
+.ppv-row button, .ppv-close { border: 1px solid rgba(255,255,255,.16); background: rgba(255,255,255,.07); color: #fff; border-radius: 12px; padding: 8px 12px; min-height: 40px; font: 600 13px Inter, system-ui, sans-serif; cursor: pointer; }
 .ppv-row button.x { background: rgba(180,30,50,.6); }
 .ppv-close { margin-top: 10px; width: 100%; padding: 10px; }
-body.calm .ppv .rec, body.q-low .ppv .rec, body.lite .ppv .rec { animation: none; }
-@media (max-width: 760px) { body.ppv-on #lobby { padding-left: 54px; } }
-@media (orientation: landscape) and (max-height: 560px) { .ppv { top: 50%; gap: 6px; } .ppv button { width: 40px; height: 40px; font-size: 17px; } .ppv-talk { left: 54px; top: 50%; } }
+@media (prefers-reduced-motion: reduce) { .ppv-pill, .ppv-sheet { animation: none; } .ppv-pill i { animation-duration: 0s; } }
 `;
 
-function mountDock() {
-  if (dock) return;
+const HOLD_MS = 220;
+const MOVE_PX = 14;
+const CANCEL_PX = 70;
+let gesture = null;
+let pill = null;
+let recTick = null;
+let sheet = null;
+
+const buttons = () => document.querySelectorAll('[data-ppv]');
+
+function mountUi() {
+  if (ui) return;
   const style = document.createElement('style');
-  style.textContent = CSS + (o.dockCss || '');
+  style.textContent = STYLE + (o.css || '');
   document.head.appendChild(style);
-  dock = document.createElement('div');
-  dock.className = 'ppv';
-  dock.hidden = true;
-  dock.innerHTML = '<button type="button" data-v="ptt" aria-label="Hold to talk" title="Hold to talk">🎙</button><button type="button" data-v="call" aria-label="Join the live call" title="Live call">📞</button><button type="button" data-v="mute" aria-label="Mute my microphone" title="Mute my mic" hidden>🎤</button><button type="button" data-v="list" aria-label="Who is in the call" title="Voice settings" hidden>👥</button>';
-  const talk = document.createElement('div');
-  talk.className = 'ppv-talk';
-  document.body.append(dock, talk);
-  dock._talk = talk;
-  const ptt = dock.querySelector('[data-v="ptt"]');
-  let down = false;
-  const start = async (e) => {
-    e.preventDefault();
-    if (down) return;
-    down = true;
-    audioCtx();
-    try { ptt.setPointerCapture(e.pointerId); } catch { /* not capturable */ }
-    const ok = await startPTT();
-    if (!ok) { down = false; return; }
-    if (!down) stopPTT();
-  };
-  const end = () => { if (!down) return; down = false; stopPTT(); };
-  ptt.addEventListener('pointerdown', start);
-  ptt.addEventListener('pointerup', end);
-  ptt.addEventListener('pointercancel', end);
-  ptt.addEventListener('lostpointercapture', end);
-  ptt.addEventListener('contextmenu', (e) => e.preventDefault());
-  dock.addEventListener('click', (e) => {
-    const b = e.target.closest('[data-v]');
-    if (!b) return;
-    if (b.dataset.v === 'call') { if (inCall) leaveCall(); else joinCall(); }
-    if (b.dataset.v === 'mute') toggleSelfMute();
-    if (b.dataset.v === 'list') openSheet();
-  });
-  setInterval(() => { renderDock(); renderTalkers(); }, 1000);
+  ui = true;
+  document.addEventListener('pointerdown', onDown, true);
+  document.addEventListener('pointermove', onMove, true);
+  document.addEventListener('pointerup', onUp(true), true);
+  document.addEventListener('pointercancel', onUp(false), true);
+  document.addEventListener('contextmenu', (e) => { if (e.target.closest?.('[data-ppv]')) e.preventDefault(); }, true);
+  document.addEventListener('click', (e) => { if (e.target.closest?.('[data-ppv]')) { e.preventDefault(); e.stopPropagation(); } }, true);
+  document.addEventListener('keydown', onKey, true);
+  document.addEventListener('keyup', onKeyUp, true);
+  setInterval(() => { renderButtons(); paintTalk(); }, 1000);
+  renderButtons();
 }
 
-function renderDock() {
-  if (!dock) return;
+function beginPtt(g) {
+  if (g.mode !== 'pending') return;
+  g.mode = 'ptt';
+  try { navigator.vibrate?.(12); } catch { /* no haptics */ }
+  startPTT().then((ok) => {
+    if (!ok) { g.mode = 'dead'; return; }
+    if (g.released) { if (g.cancel) cancelPTT(); else stopPTT(); }
+  });
+}
+
+function onDown(e) {
+  const b = e.target.closest?.('[data-ppv]');
+  if (!b || gesture || (e.pointerType === 'mouse' && e.button !== 0)) return;
+  e.preventDefault();
+  e.stopPropagation();
+  audioCtx();
+  try { b.setPointerCapture(e.pointerId); } catch { /* not capturable */ }
+  const g = { id: e.pointerId, x: e.clientX, y: e.clientY, mode: 'pending', cancel: false, released: false, el: b };
+  gesture = g;
+  g.timer = setTimeout(() => beginPtt(g), HOLD_MS);
+}
+
+function onMove(e) {
+  const g = gesture;
+  if (!g || e.pointerId !== g.id) return;
+  const d = Math.hypot(e.clientX - g.x, e.clientY - g.y);
+  if (g.mode === 'pending' && d > MOVE_PX) { clearTimeout(g.timer); g.mode = 'moved'; }
+  if (g.mode === 'ptt') {
+    const c = d > CANCEL_PX;
+    if (c !== g.cancel) { g.cancel = c; renderPill(); renderButtons(); }
+  }
+}
+
+const onUp = (tap) => (e) => {
+  const g = gesture;
+  if (!g || e.pointerId !== g.id) return;
+  gesture = null;
+  clearTimeout(g.timer);
+  e.stopPropagation();
+  if (g.mode === 'pending' && tap) openSheet();
+  if (g.mode === 'ptt') { g.released = true; if (rec) { if (g.cancel) cancelPTT(); else stopPTT(); } }
+};
+
+let keyG = null;
+function onKey(e) {
+  const b = e.target.closest?.('[data-ppv]');
+  if (!b) return;
+  if (e.key === 'Enter') { e.preventDefault(); openSheet(); return; }
+  if (e.key !== ' ') return;
+  e.preventDefault();
+  if (e.repeat || keyG) return;
+  keyG = { mode: 'pending', cancel: false, released: false };
+  beginPtt(keyG);
+}
+function onKeyUp(e) {
+  if (e.key !== ' ' || !keyG) return;
+  e.preventDefault();
+  keyG.released = true;
+  if (rec) stopPTT();
+  keyG = null;
+}
+
+function renderButtons() {
+  if (!ui) return;
   const on = voiceOn() && supported();
-  if (dock.hidden === on) dock.hidden = !on;
-  document.body.classList.toggle('ppv-on', on);
-  dock._talk.hidden = !on;
-  if (!on) { if (inCall) leaveCall(true); return; }
-  const call = dock.querySelector('[data-v="call"]');
-  call.classList.toggle('on', inCall);
-  call.title = inCall ? 'Leave the call' : 'Join the live call';
-  const n = inCallSet().size;
-  const badge = n && !inCall ? `<small>${n}</small>` : '';
-  if (call._h !== badge + inCall) { call.innerHTML = (inCall ? '📵' : '📞') + badge; call._h = badge + inCall; }
-  const mute = dock.querySelector('[data-v="mute"]');
-  mute.hidden = !inCall;
-  mute.classList.toggle('muted', selfMuted);
-  mute.textContent = selfMuted ? '🔇' : '🎤';
-  dock.querySelector('[data-v="list"]').hidden = !(inCall || blocked.size || n);
-  dock.querySelector('[data-v="ptt"]').classList.toggle('rec', !!rec);
+  if (!on) { if (inCall) leaveCall(true); if (sheet) sheet.remove(); sheet = null; }
+  const n = on ? inCallSet().size : 0;
+  const speak = [...talking.keys()].some((pid) => pid !== me());
+  const cancel = !!(gesture && gesture.cancel);
+  const inner = (n && (!inCall || n > 1) ? `<span class="ppv-n">${n}</span>` : '') + (inCall && selfMuted ? '<span class="ppv-m">🔇</span>' : '');
+  for (const b of buttons()) {
+    if (b.hidden === on) b.hidden = !on;
+    if (!on) continue;
+    if (!b._icon) { b._icon = b.innerHTML; b.setAttribute('aria-label', 'Voice: hold to talk, tap for the live call'); b.title = 'Hold to talk · tap for live call'; }
+    const h = b._icon + inner;
+    if (b._h !== h) { b.innerHTML = h; b._h = h; }
+    b.classList.toggle('ppv-live', inCall);
+    b.classList.toggle('ppv-speak', speak && !rec);
+    b.classList.toggle('ppv-rec', !!rec);
+    b.classList.toggle('ppv-cancel', !!rec && cancel);
+  }
+  renderPill();
+  if (sheet) sheet._draw();
+}
+
+function renderPill() {
+  clearTimeout(recTick);
+  if (!rec) { if (pill) { pill.remove(); pill = null; } return; }
+  if (!pill) {
+    pill = document.createElement('div');
+    pill.className = 'ppv-pill';
+    pill.innerHTML = '<span></span><i></i>';
+    document.body.appendChild(pill);
+  }
+  const c = !!(gesture && gesture.cancel);
+  pill.classList.toggle('cancel', c);
+  const s = Math.floor(recElapsed() / 1000);
+  pill.firstChild.textContent = c ? '✕ Let go to cancel' : `🔴 0:${String(s).padStart(2, '0')} · let go to send${gesture ? ' · drag away to cancel' : ''}`;
+  recTick = setTimeout(renderPill, 1020 - (recElapsed() % 1000));
+}
+
+function paintTalk() {
+  if (!ui) return;
+  const now = Date.now();
+  let changed = false;
+  for (const [pid, at] of talking) if (now - at > 900) { talking.delete(pid); changed = true; }
+  const sel = o.talkSelector;
+  const want = new Set();
+  if (sel) for (const pid of talking.keys()) document.querySelectorAll(`${sel}[data-pid="${CSS.escape(pid)}"]`).forEach((el) => want.add(el));
+  document.querySelectorAll('.ppv-talk').forEach((el) => { if (!want.has(el)) el.classList.remove('ppv-talk'); });
+  want.forEach((el) => el.classList.add('ppv-talk'));
+  if (changed || want.size) renderButtons();
 }
 
 const nameOf = (pid) => (o.players().find((p) => p.id === pid)?.name) || 'Someone';
-
-function renderTalkers() {
-  if (!dock) return;
-  const now = Date.now();
-  for (const [pid, at] of talking) if (now - at > 700) talking.delete(pid);
-  const html = rec ? '<span>🔴 Recording… release to send</span>' : [...talking.keys()].slice(0, 4).map((pid) => `<span>🔊 ${esc(pid === me() ? 'You' : nameOf(pid))}</span>`).join('');
-  if (dock._talk._h !== html) { dock._talk.innerHTML = html; dock._talk._h = html; }
-}
-
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
 function openSheet() {
+  if (sheet || !voiceOn()) return;
   const back = document.createElement('div');
   back.className = 'ppv-sheet';
-  const draw = () => {
+  sheet = back;
+  back._draw = () => {
     const calls = inCallSet();
     const ps = o.players().filter((p) => p.id !== me());
-    back.innerHTML = `<div class="ppv-card"><h3>🎧 Voice</h3><p>Hold 🎙 to send a voice message. Join 📞 to talk live. Mute anyone you don't want to hear.</p>${ps.map((p) => `<div class="ppv-row"><b>${esc(p.name)}</b>${calls.has(p.id) ? '<i>● in call</i>' : ''}<button type="button" data-b="${esc(p.id)}" class="${blocked.has(p.id) ? 'x' : ''}">${blocked.has(p.id) ? '🔇 Muted' : '🔊 Mute'}</button></div>`).join('') || '<p>No one else is here yet.</p>'}<button type="button" class="ppv-close">Done</button></div>`;
+    const talkers = [...talking.keys()].filter((pid) => pid !== me()).map(nameOf);
+    const h = `<div class="ppv-card" role="dialog" aria-modal="true" aria-label="Voice"><h3>🎙 Voice</h3><p>${talkers.length ? `🔊 ${esc(talkers.join(', '))} talking. ` : ''}Hold the 🎙 button anywhere in the game to send a voice message; drag away before letting go to cancel.</p><div class="ppv-acts">${inCall ? `<button type="button" data-a="call" class="off">📵 Leave call</button><button type="button" data-a="mute" class="${selfMuted ? 'off' : ''}">${selfMuted ? '🔇 Unmute' : '🎤 Mute me'}</button>` : `<button type="button" data-a="call" class="go">📞 Join live call${calls.size ? ` (${calls.size})` : ''}</button>`}</div>${ps.map((p) => `<div class="ppv-row"><b>${esc(p.name)}</b>${calls.has(p.id) ? '<i>● in call</i>' : ''}<button type="button" data-b="${esc(p.id)}" class="${blocked.has(p.id) ? 'x' : ''}">${blocked.has(p.id) ? '🔇 Muted' : '🔊 Mute'}</button></div>`).join('') || '<p>No one else is here yet.</p>'}<button type="button" class="ppv-close">Done</button></div>`;
+    if (back._h !== h) { back.innerHTML = h; back._h = h; }
   };
-  draw();
-  back.addEventListener('click', (e) => {
-    if (e.target === back || e.target.closest('.ppv-close')) { back.remove(); return; }
+  back._draw();
+  back._at = Date.now();
+  const close = () => { back.remove(); sheet = null; document.removeEventListener('keydown', onEsc); };
+  const onEsc = (e) => { if (e.key === 'Escape') close(); };
+  document.addEventListener('keydown', onEsc);
+  back.addEventListener('click', async (e) => {
+    if (e.target === back && Date.now() - back._at < 450) return;
+    if (e.target === back || e.target.closest('.ppv-close')) { close(); return; }
+    const a = e.target.closest('[data-a]');
+    if (a?.dataset.a === 'call') { if (inCall) leaveCall(); else await joinCall(); }
+    if (a?.dataset.a === 'mute') toggleSelfMute();
     const b = e.target.closest('[data-b]');
-    if (b) { toggleBlock(b.dataset.b); draw(); }
+    if (b) toggleBlock(b.dataset.b);
+    back._draw();
   });
   document.body.appendChild(back);
 }

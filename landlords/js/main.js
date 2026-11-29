@@ -366,6 +366,6 @@ ui.initUI({
 hit('visit');
 
 initFeedback({ game: 'landlords' });
-initVoice({ me: () => app.me, enabled: () => !!app.state && !!app.net, players: () => app.state?.players || [], toast: ui.toast });
+initVoice({ talkSelector: '.prow', me: () => app.me, enabled: () => !!app.state && !!app.net, players: () => app.state?.players || [], toast: ui.toast });
 onQuality((t) => { if (t === 'low') document.body.classList.add('lite'); });
 initQuality();

@@ -1411,49 +1411,12 @@ function speak(pid, lv) {
 }
 
 function renderVoice() {
-  const p = app.pub;
-  const bar = $('#voiceBar');
-  const on = !!p && p.phase !== 'lobby' && p.settings.voice !== false && V.supported();
-  bar.hidden = !on;
-  if (!on) { if (V.isInCall()) V.leaveCall(true); return; }
-  const call = V.isInCall();
-  $('#callBtn').classList.toggle('on', call);
-  $('#callBtn').querySelector('.vt').textContent = call ? 'Leave' : 'Call';
-  $('#muteBtn').hidden = !call;
-  $('#muteBtn').classList.toggle('muted', V.isSelfMuted());
-  $('#muteBtn').querySelector('.vi').textContent = V.isSelfMuted() ? '🔇' : '🎤';
-  $('#pttBtn').classList.toggle('rec', V.isRecording());
-  let hint = $('.rec-hint');
-  if (V.isRecording()) {
-    if (!hint) { hint = document.createElement('div'); hint.className = 'rec-hint'; document.body.appendChild(hint); }
-    hint.innerHTML = `<i></i>Recording… release to send`;
-  } else if (hint) hint.remove();
+  if (!app.pub) return;
   const calls = V.inCallSet();
   $$('.seat').forEach((el) => {
     el.classList.toggle('incall', calls.has(el.dataset.pid));
     el.classList.toggle('vmuted', V.isBlocked(el.dataset.pid));
   });
-}
-
-function setupPTT() {
-  const b = $('#pttBtn');
-  let down = false;
-  const start = async (e) => {
-    e.preventDefault();
-    if (down) return;
-    down = true;
-    sfx.unlock();
-    try { b.setPointerCapture(e.pointerId); } catch { /* not capturable */ }
-    const ok = await V.startPTT();
-    if (!ok) { down = false; return; }
-    if (!down) V.stopPTT();
-  };
-  const end = () => { if (!down) return; down = false; V.stopPTT(); };
-  b.addEventListener('pointerdown', start);
-  b.addEventListener('pointerup', end);
-  b.addEventListener('pointercancel', end);
-  b.addEventListener('lostpointercapture', end);
-  b.addEventListener('contextmenu', (e) => e.preventDefault());
 }
 
 function renderDock() {
@@ -1867,11 +1830,6 @@ document.addEventListener('click', async (e) => {
     case 'hold': act('hold'); break;
     case 'place': act('place', { pos: +$('#placeIn').value }); b.disabled = true; break;
     case 'hostmenu': hostMenu(); break;
-    case 'call':
-      if (V.isInCall()) { V.leaveCall(); toast('You left the call.'); }
-      else if (await V.joinCall()) toast('You joined the live call 📞. Talk any time; tap 🎤 to mute.', 'good');
-      break;
-    case 'selfmute': toast(V.toggleSelfMute() ? 'Your mic is muted.' : 'Your mic is live.'); break;
     case 'uninspect': closeInspect(); break;
     case 'in-sel': inspectSelect(); break;
     case 'in-play': inspectPlayNow(); break;
@@ -1914,7 +1872,6 @@ window.addEventListener('orientationchange', () => setTimeout(relayout, 250));
 
 initPwa({ toast });
 V.initVoice({
-  dock: false,
   audioCtx: F.audioCtx,
   hold: F.holdAudio,
   duck,
@@ -1928,7 +1885,6 @@ V.initVoice({
   onChange: renderVoice,
   onClip: (from) => logLine(`🎙 ${nameOf(from)} sent a voice message.`),
 });
-setupPTT();
 initQuality({ key: 'mow-quality' });
 renderHome();
 hit('visit');
