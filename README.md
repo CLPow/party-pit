@@ -9,6 +9,7 @@ Online party games for big groups, in one site: **https://clpow.github.io/party-
 | Tunnel Traitors | 3–32 | `/tunnel-traitors/` |
 | Meow-ltdown | 2–40 | `/meowltdown/` |
 | Landlords: Deal Rush | 2–32 | `/deal-rush/` |
+| 嗨翻天 Hi Fan Tian (party box: 谁是卧底, 你画我猜, 数字炸弹, 真心话大冒险, 心有灵犀, 狼人杀) | 2–40 | `/hi-fan-tian/` |
 
 Static site with no build step. Every game runs host-authoritative in the host's browser; traffic goes through one Cloudflare Worker (`relay/`, a Durable Object per room, keyed by game and room code) with public MQTT brokers as a fallback.
 
@@ -24,7 +25,7 @@ Static site with no build step. Every game runs host-authoritative in the host's
 
 1. Put it in its own folder with `index.html`, `js/main.js`, `sw.js` and `icons/`.
 2. Make `js/net.js` call `configureNet({ game, prefix, cid })` from `../../shared/net.js`.
-3. Add the folder name to `GAMES` in `tools/stamp.js`, `relay/src/index.js`, `stats.js` and `hub.js`.
+3. Add the folder name to `GAMES` in `tools/stamp.js`, `relay/src/index.js`, `stats.js`, `stats.html` (chip colour), `tools/sim-all.js` and `hub.js`.
 
 ## Commands
 

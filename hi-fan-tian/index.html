@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>嗨翻天 Hi Fan Tian</title>
+  <meta name="description" content="嗨翻天 Hi Fan Tian：一个房间玩一整晚的派对游戏合集。谁是卧底、你画我猜、数字炸弹、真心话大冒险、心有灵犀、狼人杀。线上、线下、混合都能玩，3 到 40 人。">
+  <meta name="theme-color" content="#140a2e">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/png" sizes="64x64" href="icons/favicon-64.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="嗨翻天">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="css/style.css?v=mxc0tkip">
+  <script async src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+  <script async src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
+  <script async src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+</head>
+<body>
+  <div class="bg" aria-hidden="true"></div>
+
+  <section id="home" class="screen">
+    <div class="home-top"><a class="back" href="../" data-i18n="back">◀ Party Pit</a><button class="langbtn" data-action="lang"></button></div>
+    <div class="home-grid">
+      <div class="panel home-card">
+        <div id="heroLogo" class="hero-logo" role="img" aria-label="嗨翻天 Hi Fan Tian"></div>
+        <div class="me-row">
+          <button class="me-av" id="meAv" data-action="avatar" aria-label="avatar"></button>
+          <div class="me-name">
+            <label class="lbl" for="nameIn" data-i18n="yourName"></label>
+            <div class="name-row"><input id="nameIn" maxlength="14" autocomplete="nickname"><button class="dice-btn" data-action="randname" aria-label="random">🎲</button></div>
+          </div>
+        </div>
+        <button class="btn big hot wide" data-action="create" data-i18n="create"></button>
+        <div class="join-row"><input id="codeIn" maxlength="5" autocapitalize="characters" autocomplete="off" placeholder="ABCDE"><button class="btn big cool" data-action="join" data-i18n="join"></button></div>
+        <div class="home-more">
+          <button class="btn ghost" data-action="pass" data-i18n="passPlay"></button>
+          <button class="btn ghost" data-action="display" data-i18n="bigScreen"></button>
+        </div>
+        <div id="resumeBox" class="resume" hidden><span data-i18n="resumeTxt"></span> <b id="resumeCode"></b> <button class="btn small hot" data-action="resume" data-i18n="resume"></button> <button class="btn small ghost" data-action="forget" data-i18n="forget"></button></div>
+        <div id="installBox" class="install-box" hidden><button id="installBtn" class="btn ghost" data-i18n="install"></button><p id="installHint" class="install-hint" hidden></p></div>
+        <p class="fine"><button class="linkbtn" data-action="credits" data-i18n="credits"></button></p>
+      </div>
+      <div class="panel howto" id="howto"></div>
+    </div>
+  </section>
+
+  <section id="lobby" class="screen" hidden>
+    <header class="topbar">
+      <div class="brand"><span class="brand-zh">嗨翻天</span><button class="code-chip" data-action="togglecode" id="topCode"></button></div>
+      <div class="tb-right">
+        <button class="iconbtn" data-ppv hidden>🎙</button>
+        <button class="iconbtn langbtn" data-action="lang"></button>
+        <button class="iconbtn" data-action="board" data-i18n-title="board">🏆</button>
+        <button class="iconbtn" data-action="leave" data-i18n-title="leave">🚪</button>
+      </div>
+    </header>
+    <div class="lobby2">
+      <div class="panel lob-players">
+        <div class="lobby-head"><h2 data-i18n="players"></h2><span id="lobbyCount" class="pill"></span></div>
+        <div id="lobbyPlayers" class="seatgrid"></div>
+        <div class="lobby-btns host-only"><button class="btn small ghost" data-action="addbot" data-i18n="addBot"></button></div>
+      </div>
+      <div class="lob-main">
+        <div id="sceneBar" class="scene-bar"></div>
+        <div id="wherePanel" class="where-bar" hidden></div>
+        <div id="pickPanel" class="game-rail"></div>
+        <div id="setPanel" class="panel preset-panel"></div>
+      </div>
+    </div>
+    <div class="lobby-foot">
+      <button class="btn big ghost foot-btn" data-action="invite"><span>🔗</span><b data-i18n="invite"></b></button>
+      <div class="foot-start">
+        <button class="btn big hot host-only" data-action="start" id="startBtn"></button>
+        <div id="startWhy" class="start-why"></div>
+        <div id="guestWait" class="guest-only start-why" data-i18n="waitHost"></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="table" class="screen" hidden>
+    <header class="topbar game-top">
+      <div class="phase-box">
+        <div id="phaseTitle" class="phase-title"></div>
+        <div id="phaseSub" class="phase-sub"></div>
+      </div>
+      <div class="tb-right">
+        <div id="timer" class="timer" hidden><i></i><b></b></div>
+        <button class="iconbtn" data-ppv hidden>🎙</button>
+        <button class="iconbtn" data-action="board" data-i18n-title="board">🏆</button>
+        <button class="iconbtn" data-action="menu">☰</button>
+      </div>
+    </header>
+    <div id="turnStrip" class="turn-strip" hidden></div>
+    <div id="stage" class="stage"></div>
+  </section>
+
+  <section id="pass" class="screen" hidden></section>
+
+  <div id="modal" class="modal" hidden><div id="modalCard" class="modal-card"></div></div>
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+  <div id="curtain" class="curtain" hidden></div>
+  <div id="turnGlow" class="turn-glow" aria-hidden="true"></div>
+  <div id="turnSplash" class="turn-splash" hidden></div>
+
+  <script type="importmap">{"imports":{"./js/box.js":"./js/box.js?v=mxc0tkip","./js/content-draw.js":"./js/content-draw.js?v=mxc0tkip","./js/content-meld.js":"./js/content-meld.js?v=mxc0tkip","./js/content-truthdare.js":"./js/content-truthdare.js?v=mxc0tkip","./js/content-undercover.js":"./js/content-undercover.js?v=mxc0tkip","./js/core.js":"./js/core.js?v=mxc0tkip","./js/fx.js":"./js/fx.js?v=mxc0tkip","./js/g-bomb.js":"./js/g-bomb.js?v=mxc0tkip","./js/g-draw.js":"./js/g-draw.js?v=mxc0tkip","./js/g-meld.js":"./js/g-meld.js?v=mxc0tkip","./js/g-mini.js":"./js/g-mini.js?v=mxc0tkip","./js/g-truth.js":"./js/g-truth.js?v=mxc0tkip","./js/g-undercover.js":"./js/g-undercover.js?v=mxc0tkip","./js/g-wolf.js":"./js/g-wolf.js?v=mxc0tkip","./js/host.js":"./js/host.js?v=mxc0tkip","./js/i18n.js":"./js/i18n.js?v=mxc0tkip","./js/main.js":"./js/main.js?v=mxc0tkip","./js/narrator.js":"./js/narrator.js?v=mxc0tkip","./js/net.js":"./js/net.js?v=mxc0tkip","./js/pass.js":"./js/pass.js?v=mxc0tkip","./js/pwa.js":"./js/pwa.js?v=mxc0tkip","./js/ui.js":"./js/ui.js?v=mxc0tkip","./js/v-bomb.js":"./js/v-bomb.js?v=mxc0tkip","./js/v-draw.js":"./js/v-draw.js?v=mxc0tkip","./js/v-meld.js":"./js/v-meld.js?v=mxc0tkip","./js/v-mini.js":"./js/v-mini.js?v=mxc0tkip","./js/v-truth.js":"./js/v-truth.js?v=mxc0tkip","./js/v-undercover.js":"./js/v-undercover.js?v=mxc0tkip","./js/v-wolf.js":"./js/v-wolf.js?v=mxc0tkip","../shared/feedback.js":"../shared/feedback.js?v=mxc0tkip","../shared/logos.js":"../shared/logos.js?v=mxc0tkip","../shared/net.js":"../shared/net.js?v=mxc0tkip","../shared/perf.js":"../shared/perf.js?v=mxc0tkip","../shared/pwa.js":"../shared/pwa.js?v=mxc0tkip","../shared/voice.js":"../shared/voice.js?v=mxc0tkip"}}</script>
+  <script type="module" src="js/main.js?v=mxc0tkip"></script>
+</body>
+</html>

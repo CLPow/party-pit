@@ -102,6 +102,10 @@ class RelayLink {
 
 function connect(url, opts) {
   if (url.startsWith('relay:')) return new RelayLink(url.slice(6), opts);
+  if (!window.mqtt) {
+    const dead = { connected: false, on() { return dead; }, subscribe() {}, publish() {}, end() {} };
+    return dead;
+  }
   return window.mqtt.connect(url, { connectTimeout: 8000, reconnectPeriod: 3000, keepalive: 30, clean: true, ...opts });
 }
 

@@ -1,0 +1,20 @@
+{
+  "id": "./",
+  "name": "嗨翻天 Hi Fan Tian",
+  "short_name": "嗨翻天",
+  "description": "一个房间玩一整晚的派对游戏合集：谁是卧底、你画我猜、数字炸弹、真心话大冒险、心有灵犀、狼人杀。3 到 40 人，线上线下都能玩。",
+  "lang": "zh-Hans",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#140a2e",
+  "theme_color": "#140a2e",
+  "categories": ["games", "entertainment"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "display_override": ["standalone", "minimal-ui"]
+}

@@ -7,6 +7,7 @@ export const GAMES = [
   { id: 'mean-meme-card-club', name: 'Mean Meme Card Club', players: '3–50', tag: 'Fill-in-the-blank', desc: 'One judge, one prompt, everyone plays their worst card. Hundreds of packs, English and Chinese.', color: '#7a3cff' },
   { id: 'tunnel-traitors', name: 'Tunnel Traitors', players: '3–32', tag: 'Hidden traitors', desc: 'Dig toward the gold together, while the traitors among you quietly cave the tunnels in.', color: '#e8912a' },
   { id: 'deal-rush', name: 'Landlords: Deal Rush', players: '2–32', tag: 'Set collecting', desc: 'The fast card spin-off of Landlords. Bank cash, collect city sets, charge rent and steal the deals your friends were counting on.', color: '#e8a317' },
+  { id: 'hi-fan-tian', name: '嗨翻天 Hi Fan Tian', players: '2–40', tag: '派对合集 Party box', desc: '一个房间玩一整晚：谁是卧底、你画我猜、数字炸弹、真心话大冒险、心有灵犀、狼人杀。线上线下都能玩。One room, six party games, online or in person.', color: '#ff3d7f' },
   { id: 'meowltdown', name: 'Meow-ltdown', players: '2–40', tag: 'Push-your-luck', desc: 'Lab cats draw from a reactor until someone pulls the Meltdown. Hiss, overload and bribe to survive.', color: '#2aa86a' },
 ];
 

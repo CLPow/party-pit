@@ -247,11 +247,63 @@ function drFan() {
   return { ink, defs, art, frame: 'url(#frame)', panel: 'url(#panel)' };
 }
 
+const CJK = "'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', 'Noto Sans CJK SC', sans-serif";
+
+function hftBubble() {
+  const ink = '#12061f';
+  const defs = `
+    <radialGradient id="panel" cx="50%" cy="38%" r="78%"><stop offset="0" stop-color="#4a1f8f"/><stop offset=".65" stop-color="#21104a"/><stop offset="1" stop-color="#120828"/></radialGradient>
+    <linearGradient id="frame" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffcf3d"/><stop offset=".5" stop-color="#ff3d7f"/><stop offset="1" stop-color="#22d3ee"/></linearGradient>
+    <linearGradient id="bub" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff5c94"/><stop offset="1" stop-color="#ff7a45"/></linearGradient>
+    <radialGradient id="halo" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#ff3d7f" stop-opacity=".55"/><stop offset="1" stop-color="#ff3d7f" stop-opacity="0"/></radialGradient>`;
+  const orbit = [['#22d3ee', '?'], ['#3ddc84', '✎'], ['#ff7a45', '!'], ['#9b6bff', '◎'], ['#ffcf3d', '♥'], ['#5b8cff', '☾']]
+    .map(([c, g], i) => {
+      const a = (i / 6) * Math.PI * 2 - Math.PI / 2;
+      const x = 256 + Math.cos(a) * 168;
+      const y = 250 + Math.sin(a) * 150;
+      return `<g><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="30" fill="${c}" stroke="${ink}" stroke-width="6"/><text x="${x.toFixed(1)}" y="${(y + 12).toFixed(1)}" text-anchor="middle" font-family="${ROUND}" font-weight="700" font-size="32" fill="${ink}">${g}</text></g>`;
+    }).join('');
+  const art = `
+    <circle cx="256" cy="250" r="190" fill="url(#halo)"/>
+    <ellipse cx="256" cy="250" rx="168" ry="150" fill="none" stroke="#fff" stroke-opacity=".18" stroke-width="4" stroke-dasharray="6 14"/>
+    <g transform="rotate(-8 256 250)">
+      <path d="M150 170Q150 130 190 130H322Q362 130 362 170V286Q362 326 322 326H244L196 370L204 326H190Q150 326 150 286Z" fill="${ink}" opacity=".4" transform="translate(8 12)"/>
+      <path d="M150 170Q150 130 190 130H322Q362 130 362 170V286Q362 326 322 326H244L196 370L204 326H190Q150 326 150 286Z" fill="url(#bub)" stroke="${ink}" stroke-width="9" stroke-linejoin="round"/>
+      <text x="256" y="292" text-anchor="middle" font-family="${CJK}" font-weight="900" font-size="150" fill="#fff" stroke="${ink}" stroke-width="10" stroke-linejoin="round" paint-order="stroke">嗨</text>
+    </g>
+    ${orbit}`;
+  return { ink, defs, art, frame: 'url(#frame)', panel: 'url(#panel)' };
+}
+
+function hftMic() {
+  const ink = '#12061f';
+  const defs = `
+    <radialGradient id="panel" cx="50%" cy="30%" r="80%"><stop offset="0" stop-color="#ff3d7f"/><stop offset=".55" stop-color="#7a1f6b"/><stop offset="1" stop-color="#21104a"/></radialGradient>
+    <linearGradient id="frame" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe17a"/><stop offset="1" stop-color="#ff9a2e"/></linearGradient>
+    <linearGradient id="head" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff6c8"/><stop offset="1" stop-color="#ffb020"/></linearGradient>
+    <linearGradient id="body" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#2b1a55"/><stop offset=".5" stop-color="#4a2f8f"/><stop offset="1" stop-color="#2b1a55"/></linearGradient>`;
+  const waves = [70, 110, 150].map((r, i) => `<path d="M${256 - r} ${190 - r * 0.15}A${r} ${r} 0 0 1 ${256 + r} ${190 - r * 0.15}" fill="none" stroke="#fff" stroke-opacity="${0.75 - i * 0.2}" stroke-width="10" stroke-linecap="round" transform="translate(0 -${30 + i * 6})"/>`).join('');
+  const art = `
+    ${waves}
+    <g transform="rotate(14 256 300)">
+      <rect x="226" y="270" width="60" height="170" rx="22" fill="url(#body)" stroke="${ink}" stroke-width="8"/>
+      <rect x="216" y="262" width="80" height="22" rx="8" fill="#ffcf3d" stroke="${ink}" stroke-width="7"/>
+      <circle cx="256" cy="200" r="78" fill="url(#head)" stroke="${ink}" stroke-width="9"/>
+      <g stroke="${ink}" stroke-opacity=".25" stroke-width="5"><path d="M196 180H316M186 205H326M196 230H316"/><path d="M236 126V274M276 126V274"/></g>
+      <text x="256" y="236" text-anchor="middle" font-family="${CJK}" font-weight="900" font-size="96" fill="#ff3d7f" stroke="${ink}" stroke-width="8" stroke-linejoin="round" paint-order="stroke">嗨</text>
+    </g>`;
+  return { ink, defs, art, frame: 'url(#frame)', panel: 'url(#panel)' };
+}
+
 const word = (text, { font, fill, ink, size = 52, y = 450, spacing = 2 }) => `
   <rect x="40" y="${y - size - 18}" width="432" height="${size + 44}" fill="${ink}" opacity=".78"/>
   <text x="256" y="${y}" text-anchor="middle" font-family="${font}" font-weight="800" font-size="${size}" letter-spacing="${spacing}" fill="${fill}" stroke="${ink}" stroke-width="6" stroke-linejoin="round" paint-order="stroke">${text}</text>`;
 
 const DESIGNS = {
+  'hi-fan-tian': {
+    a: [hftBubble, (k) => word('嗨翻天', { font: CJK, fill: '#ffcf3d', ink: k, size: 62, spacing: 8 })],
+    b: [hftMic, (k) => word('嗨翻天', { font: CJK, fill: '#fffbe6', ink: k, size: 62, spacing: 8 })],
+  },
   'deal-rush': {
     a: [drFan, (k) => word('DEAL RUSH', { font: ROUND, fill: '#ffd35a', ink: k, size: 58, spacing: 3 })],
   },
@@ -270,7 +322,7 @@ const DESIGNS = {
   },
 };
 
-export const CHOSEN = { 'tunnel-traitors': 'a', meowltdown: 'a', 'party-pit': 'c', 'deal-rush': 'a' };
+export const CHOSEN = { 'hi-fan-tian': 'a', 'tunnel-traitors': 'a', meowltdown: 'a', 'party-pit': 'c', 'deal-rush': 'a' };
 
 export function logo(game, { variant = CHOSEN[game], text = false, bleed = false } = {}) {
   const [make, wm] = DESIGNS[game][variant];
