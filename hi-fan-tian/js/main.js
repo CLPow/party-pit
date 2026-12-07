@@ -2,6 +2,7 @@ import { initVoice, isInCall, leaveCall, joinCall } from '../../shared/voice.js'
 import { initQuality, qualityMode, setQualityMode } from '../../shared/perf.js';
 import { initFeedback } from '../../shared/feedback.js';
 import { logo } from '../../shared/logos.js';
+import '../../shared/paper.js';
 import { joinHost, randomCode, RELAY_URL } from './net.js';
 import { startHost, savedHost, clearSavedHost } from './host.js';
 import { initPwa, keepAwake } from './pwa.js';

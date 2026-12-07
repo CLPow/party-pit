@@ -136,3 +136,21 @@ export function ui(k) {
   if (!c) return;
   try { SOUNDS[k]?.(c); } catch { /* audio failed */ }
 }
+
+function hScroller(el) {
+  for (; el && el !== document.body; el = el.parentElement) {
+    if (el.scrollWidth <= el.clientWidth + 2) continue;
+    const ox = getComputedStyle(el).overflowX;
+    if ((ox === 'auto' || ox === 'scroll') && el.scrollHeight <= el.clientHeight + 2) return el;
+  }
+  return null;
+}
+addEventListener('wheel', (e) => {
+  if (e.ctrlKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+  const el = hScroller(e.target);
+  if (!el) return;
+  const max = el.scrollWidth - el.clientWidth;
+  if ((e.deltaY < 0 && el.scrollLeft <= 0) || (e.deltaY > 0 && el.scrollLeft >= max - 1)) return;
+  e.preventDefault();
+  el.scrollLeft += e.deltaY * (e.deltaMode === 1 ? 32 : 1);
+}, { passive: false });

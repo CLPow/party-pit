@@ -230,7 +230,9 @@ function seatOpts(c, id) {
   return { cls, sub: esc(sub), pick, extra: showVotes ? votesHtml(c, g.last, id) : '' };
 }
 
+let cur = null;
 export function render(c) {
+  cur = c;
   const g = c.g;
   const s = slots(c.stage, 'uc:' + g.phase, ['now', 'word', 'table', 'ctl', 'log']);
   onAct(c.stage, (a) => act(c, a));
@@ -260,7 +262,7 @@ export function render(c) {
     s.table._clk = setInterval(() => {
       const el = document.getElementById('ucClock');
       if (!el) { clearInterval(s.table._clk); s.table._clk = 0; return; }
-      const left = Math.max(0, Math.ceil((c.g.deadline - c.now()) / 1000));
+      const left = Math.max(0, Math.ceil((cur.g.deadline - cur.now()) / 1000));
       el.textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
       el.classList.toggle('warn', left <= 15);
     }, 1000);

@@ -786,6 +786,15 @@ function hallItem(h, i = 0) {
   return `<div class="hi" style="--r:${tilt(h.round + ':' + i, 1.6).toFixed(1)}deg">${hallHtml(h.text)}<div class="by">${o ? avatar(o) + esc(o.name) : esc(t('someoneLeft'))} · ${t('roundN', { n: h.round })}</div></div>`;
 }
 
+function fitHand(el = $('#hand')) {
+  const cards = el.querySelectorAll('.mm-white');
+  const w = cards[0]?.offsetWidth;
+  if (cards.length < 2 || !w) return;
+  const ov = Math.max(46 - w, Math.min(10, (el.clientWidth - 32 - cards.length * w) / (cards.length - 1)));
+  el.style.setProperty('--ov', ov.toFixed(1) + 'px');
+}
+addEventListener('resize', () => fitHand());
+
 function renderHand() {
   const p = app.pub;
   const handEl = $('#hand');
@@ -807,6 +816,7 @@ function renderHand() {
       return `<div class="mm-white ${h.blank ? 'blank-card' : lenCls(h.t)} ${fresh ? 'deal' : ''}" data-card="${h.c}" style="${d}--r:${((i - mid) * 1.4).toFixed(1)}deg;--y:${(Math.abs(i - mid) ** 2 * 0.6).toFixed(0)}px">${h.blank ? `<span class="bl">${t('blankCard')}</span>` : esc(h.t)}<span class="brand">${esc(t('gameName'))}</span></div>`;
     }).join('');
   }
+  fitHand(handEl);
   $$('#hand .mm-white').forEach((el) => {
     const i = app.sel.indexOf(Number(el.dataset.card));
     el.classList.toggle('sel', i >= 0);

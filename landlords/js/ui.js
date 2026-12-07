@@ -622,7 +622,7 @@ function fitCam(keepZoom = false, whole = false) {
   cam.x = (r.width - 1000 * cam.s) / 2;
   cam.y = hs.top + (availH - 1000 * cam.s) / 2;
   applyCam();
-  cam.s = whole ? cam.fit : keepZoom ? cam.fit * Math.max(1, ratio) : cam.fit * (isLand() ? 1.5 : isPhone() ? 1.9 : 1);
+  cam.s = whole ? cam.fit : keepZoom ? cam.fit * Math.max(1, ratio) : cam.fit * (isLand() ? 1.5 : isPhone() ? 1.9 : 1.3);
   clampCam();
   applyCam();
 }
