@@ -404,6 +404,15 @@ function pMmcc() {
   return { bg: '#8e6cff', bg2: '#a58bff', art };
 }
 
+function pMahjong() {
+  const tileG = (x, y, rot, face) => `<g transform="rotate(${rot} ${x + 80} ${y + 105})"><rect x="${x}" y="${y}" width="160" height="210" rx="22" fill="${INK}" transform="translate(10 14)"/><rect x="${x}" y="${y + 14}" width="160" height="200" rx="22" fill="#e7c98f" stroke="${INK}" stroke-width="8"/><rect x="${x}" y="${y}" width="160" height="200" rx="22" fill="#fffaf0" stroke="${INK}" stroke-width="8"/>${face}</g>`;
+  const dots = [[-30, -40, '#1f5fae'], [30, -40, '#18885a'], [0, 0, '#d62839'], [-30, 40, '#18885a'], [30, 40, '#1f5fae']].map(([dx, dy, c]) => `<circle cx="${352 + dx}" cy="${244 + dy}" r="19" fill="${c}" stroke="${INK}" stroke-width="5"/><circle cx="${352 + dx}" cy="${244 + dy}" r="9" fill="#fffaf0"/>`).join('');
+  const art = `${tileG(272, 140, 14, dots)}${tileG(96, 120, -10, `<text x="176" y="268" text-anchor="middle" font-family="'Noto Serif SC','Songti SC','SimSun',serif" font-weight="900" font-size="150" fill="#d62839" stroke="${INK}" stroke-width="3">中</text>`)}
+    <g transform="translate(392 112) rotate(12)"><path d="M0 -34L9 -11L34 -11L14 4L21 28L0 14L-21 28L-14 4L-34 -11L-9 -11Z" fill="#ffd166" stroke="${INK}" stroke-width="7" stroke-linejoin="round"/></g>
+    <rect x="70" y="378" width="120" height="30" fill="#ff5c8a" opacity=".85" transform="rotate(-8 130 393)"/>`;
+  return { bg: '#18885a', bg2: '#2fb37a', art };
+}
+
 const word = (text, { font, fill, ink, size = 52, y = 450, spacing = 2 }) => `
   <rect x="40" y="${y - size - 18}" width="432" height="${size + 44}" fill="${ink}" opacity=".78"/>
   <text x="256" y="${y}" text-anchor="middle" font-family="${font}" font-weight="800" font-size="${size}" letter-spacing="${spacing}" fill="${fill}" stroke="${ink}" stroke-width="6" stroke-linejoin="round" paint-order="stroke">${text}</text>`;
@@ -433,9 +442,9 @@ const DESIGNS = {
   },
 };
 
-const PAPER = { 'party-pit': pPartyPit, 'hi-fan-tian': pHft, landlords: pLandlords, meowltdown: pMeow, 'tunnel-traitors': pTT, 'deal-rush': pDealRush, 'mean-meme-card-club': pMmcc };
+const PAPER = { 'party-pit': pPartyPit, 'hi-fan-tian': pHft, landlords: pLandlords, meowltdown: pMeow, 'tunnel-traitors': pTT, 'deal-rush': pDealRush, 'mean-meme-card-club': pMmcc, mahjong: pMahjong };
 
-export const CHOSEN = { 'hi-fan-tian': 'p', 'tunnel-traitors': 'p', meowltdown: 'p', 'party-pit': 'p', 'deal-rush': 'p', landlords: 'p', 'mean-meme-card-club': 'p' };
+export const CHOSEN = { 'hi-fan-tian': 'p', 'tunnel-traitors': 'p', meowltdown: 'p', 'party-pit': 'p', 'deal-rush': 'p', landlords: 'p', 'mean-meme-card-club': 'p', mahjong: 'p' };
 
 export function logo(game, { variant = CHOSEN[game], text = false, bleed = false } = {}) {
   if (variant === 'p' && PAPER[game]) return paper({ ...PAPER[game](), bleed });

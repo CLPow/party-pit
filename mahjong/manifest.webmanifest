@@ -1,0 +1,40 @@
+{
+  "id": "./",
+  "name": "麻将 Mahjong",
+  "short_name": "麻将",
+  "description": "麻将：马来西亚、港式、台湾十六张，多桌同开，还有全场同摸。Malaysian, Hong Kong and Taiwan mahjong for 2 to 40 friends.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f4ead8",
+  "theme_color": "#f4ead8",
+  "categories": [
+    "games",
+    "entertainment"
+  ],
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ]
+}

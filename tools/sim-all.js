@@ -7,6 +7,7 @@ const runs = [
   ['meowltdown', ['20', 'mixed']],
   ['deal-rush', ['20']],
   ['hi-fan-tian', ['2']],
+  ['mahjong', ['400']],
 ];
 let bad = 0;
 for (const [g, args] of runs) {
