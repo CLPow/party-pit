@@ -184,3 +184,12 @@ body.night.q-low .topbar { background: #1f1b2e; }
 *::-webkit-scrollbar { display: none; }
 body.night :is(.btn.gold, .chip.on, .chip-btn.on, .pre.on, .sno, .toast, .narr-sub, .turn-strip, .grp.herd) { --ink: #2b2a4c; --dim: #4a4870; --mute: #6b6890; color: #2b2a4c; border-color: #2b2a4c; }
 .ht-title { color: var(--ink); }
+.rolemini { margin: 12px auto 4px; padding: 7px 16px; min-height: 38px; border: 2px solid var(--ink); border-radius: 999px; background: #fffdf6; color: #2b2a4c; box-shadow: var(--shadow); font: 800 15px var(--display); transform: rotate(-.6deg); transition: transform .12s; }
+.rolemini:active { transform: translate(1px, 2px) rotate(-.6deg); box-shadow: none; }
+.rolemini.hid::before { content: "👁"; }
+body.night .rolemini { border-color: #f4ead8; }
+.phonedown { margin: 18px auto 8px; max-width: 420px; padding: 26px 18px; text-align: center; border: 2px dashed var(--ink); border-radius: 16px; background: var(--panel2, #fffdf6); }
+.phonedown .pd-ic { font-size: 52px; line-height: 1; }
+.phonedown .pd-t { font: 800 24px/1.25 var(--display); margin-top: 10px; }
+.phonedown .pd-s { font-size: 17px; font-weight: 800; margin-top: 10px; color: var(--dim); }
+[data-hold] { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; touch-action: none; }

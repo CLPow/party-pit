@@ -28,6 +28,7 @@ for (const gid of X.GAME_ORDER) {
         if (gid === 'undercover' && mode === 'offline' && r % 2) B.gset.undercover.pointVote = true;
         if (gid === 'wolf') B.gset.wolf.sheriff = r % 2 === 1;
         if (gid === 'wolf') B.gset.wolf.win = r % 3 === 2 ? 'all' : 'side';
+        if (gid === 'wolf') B.gset.wolf.phoneVote = r % 4 === 3;
         let t = 1e9;
         const t0 = t;
         const err = X.startGame(B, t, rng);

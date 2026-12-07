@@ -5,12 +5,11 @@ export const min = 6;
 export const max = MAX_PLAYERS;
 const DEAL_MS = 15000;
 const DAWN_MS = 7000;
-const FAKE_MS = 7000;
 export const ROLES = ['wolf', 'vill', 'seer', 'witch', 'hunter', 'guard', 'idiot'];
 export const GODS = ['seer', 'witch', 'hunter', 'guard', 'idiot'];
 
 export function defaults() {
-  return { judge: false, wolves: 0, witch: true, hunter: true, guard: true, idiot: true, sheriff: false, win: 'side', speakSecs: 45, voteSecs: 30, nightSecs: 15 };
+  return { judge: false, wolves: 0, witch: true, hunter: true, guard: true, idiot: true, sheriff: false, win: 'side', speakSecs: 45, voteSecs: 30, nightSecs: 15, phoneVote: false };
 }
 
 export function settle(s) {
@@ -26,6 +25,7 @@ export function settle(s) {
     speakSecs: clampInt(s.speakSecs, 15, 180, 45),
     voteSecs: clampInt(s.voteSecs, 15, 90, 30),
     nightSecs: clampInt(s.nightSecs, 10, 60, 15),
+    phoneVote: !!s.phoneVote,
   };
 }
 
@@ -56,6 +56,8 @@ export function start(B, set, ids, now, rng) {
     seats: [...ids],
     n0: ids.length,
     judge: set.judge ? B.hostId : null,
+    phys: B.mode === 'offline',
+    point: null,
     roles,
     present,
     alive: [...ids],
@@ -91,7 +93,11 @@ const aliveRole = (g, r) => g.alive.filter((x) => g.roles[x] === r);
 const isBot = (B, x) => B.players.find((p) => p.id === x)?.bot;
 const isOn = (B, x) => { const p = B.players.find((q) => q.id === x); return !!(p && (p.on || p.bot)); };
 const kills = (g) => (g.alive.length >= 36 ? 3 : g.alive.length >= 24 ? 2 : 1);
-const speakFor = (g) => Math.min(g.set.speakSecs, g.alive.length > 24 ? 25 : g.alive.length > 16 ? 35 : g.set.speakSecs);
+const FREE = 86400;
+const sec = (g, v) => (g.phys ? FREE : v);
+const speakFor = (g) => sec(g, Math.min(g.set.speakSecs, g.alive.length > 24 ? 25 : g.alive.length > 16 ? 35 : g.set.speakSecs));
+const waves = (g) => g.phys && !g.judge;
+const pointVote = (g) => g.phys && !g.set.phoneVote;
 const NIGHT_STEPS = ['guard', 'wolf', 'witch', 'seer'];
 
 function log(g, e) {
@@ -111,14 +117,21 @@ function startNight(g, now) {
 }
 
 function nextStep(g, now) {
+  if (waves(g)) {
+    g.step++;
+    g.botAt = {};
+    if (g.step === 0) { g.phase = 'n-all'; g.night.done = []; g.night.t0 = now; g.deadline = now + g.set.nightSecs * 2000; return; }
+    if (g.step === 1 && g.present.includes('witch')) { computeVictims(g); g.phase = 'n-witch'; g.night.done = []; g.night.t0 = now; g.deadline = now + g.set.nightSecs * 1000; return; }
+    resolveNight(g, now);
+    return;
+  }
   while (++g.step < NIGHT_STEPS.length) {
     const r = NIGHT_STEPS[g.step];
     if (!g.present.includes(r)) continue;
     g.phase = 'n-' + r;
     const actors = aliveRole(g, r);
     if (r === 'witch' && actors.length) computeVictims(g);
-    g.deadline = now + g.set.nightSecs * 1000;
-    void FAKE_MS;
+    g.deadline = g.phys && g.judge ? 0 : now + g.set.nightSecs * 1000;
     g.botAt = {};
     return;
   }
@@ -230,7 +243,7 @@ function runQueue(g, now) {
     const ids = q.ids.filter((x) => g.ids.includes(x));
     if (!ids.length) { runQueue(g, now); return; }
     g.phase = 'last';
-    g.turns = makeTurns(ids, Math.min(60, g.set.speakSecs), now);
+    g.turns = makeTurns(ids, sec(g, Math.min(60, g.set.speakSecs)), now);
     return;
   }
   if (q.k === 'speak') {
@@ -254,21 +267,23 @@ function startVote(g, now, pkIds) {
   const cands = pkIds || g.alive;
   const voters = voterList(g, pkIds);
   const weight = g.sheriff && isAlive(g, g.sheriff) ? { [g.sheriff]: 1.5 } : {};
+  if (pointVote(g)) { g.phase = 'point'; g.vote = null; g.point = { cands, pk: !!pkIds }; g.deadline = 0; return; }
   g.phase = 'vote';
   g.vote = makeVote({ voters, cands, secs: g.set.voteSecs, now, weight });
   g.deadline = g.vote.deadline;
   if (!voters.length) resolveVote(g, now);
 }
 
-function resolveVote(g, now) {
-  const r = tally(g.vote, 1);
-  const votes = { ...g.vote.votes };
+function resolveVote(g, now, r0) {
+  const r = r0 || tally(g.vote, 1);
+  const votes = r0 ? {} : { ...g.vote.votes };
+  g.point = null;
   g.lastVote = { votes, counts: r.counts, out: r.out, pk: r.pk, pkRound: !!g.pk };
   g.vote = null;
   if (r.pk.length && !g.pk) {
     g.pk = r.pk;
     g.phase = 'pk';
-    g.turns = makeTurns(r.pk, Math.min(60, g.set.speakSecs), now);
+    g.turns = makeTurns(r.pk, sec(g, Math.min(60, g.set.speakSecs)), now);
     return;
   }
   g.pk = null;
@@ -306,19 +321,21 @@ function sheriffVote(g, now) {
   if (cands.length === 1) { closeSheriff(g, cands[0], now); return; }
   const voters = g.alive.filter((x) => !g.enlist.cands.includes(x));
   if (!voters.length) { closeSheriff(g, null, now); return; }
+  if (pointVote(g)) { g.phase = 's-point'; g.vote = null; g.point = { cands, sheriff: true }; g.deadline = 0; return; }
   g.phase = 's-vote';
   g.vote = makeVote({ voters, cands, secs: g.set.voteSecs, now });
   g.deadline = g.vote.deadline;
 }
 
-function resolveSheriff(g, now) {
-  const r = tally(g.vote, 1);
-  g.lastVote = { votes: { ...g.vote.votes }, counts: r.counts, out: r.out, pk: r.pk, sheriff: true };
+function resolveSheriff(g, now, r0) {
+  const r = r0 || tally(g.vote, 1);
+  g.lastVote = { votes: r0 ? {} : { ...g.vote.votes }, counts: r.counts, out: r.out, pk: r.pk, sheriff: true };
+  g.point = null;
   g.vote = null;
   if (r.pk.length && !g.enlist.pk) {
     g.enlist.pk = r.pk;
     g.phase = 's-pk';
-    g.turns = makeTurns(r.pk, Math.min(60, g.set.speakSecs), now);
+    g.turns = makeTurns(r.pk, sec(g, Math.min(60, g.set.speakSecs)), now);
     return;
   }
   closeSheriff(g, r.out[0] || null, now);
@@ -342,6 +359,13 @@ export function act(B, g, pid, m, now, rng) {
     if (g.turns) { if (nextSpeaker(g.turns, now)) endSpeak(g, now); return null; }
     return 'not-now';
   }
+  if (a === 'point') {
+    if (pid !== B.hostId || (g.phase !== 'point' && g.phase !== 's-point')) return 'not-now';
+    const ids = [...new Set(Array.isArray(m.ids) ? m.ids : [])].filter((x) => g.point.cands.includes(x));
+    const r = { counts: {}, out: ids.length === 1 ? [ids[0]] : [], pk: ids.length > 1 ? ids : [] };
+    if (g.phase === 'point') resolveVote(g, now, r); else resolveSheriff(g, now, r);
+    return null;
+  }
   if (a === 'ready') {
     if (g.phase !== 'deal') return 'not-now';
     if (!g.ready.includes(pid)) g.ready.push(pid);
@@ -349,7 +373,7 @@ export function act(B, g, pid, m, now, rng) {
     return null;
   }
   if (a === 'explode') {
-    const day = ['speak', 'pk', 'vote', 'enlist', 's-speak', 's-pk', 's-vote', 'last'].includes(g.phase);
+    const day = ['speak', 'pk', 'vote', 'point', 'enlist', 's-speak', 's-pk', 's-vote', 's-point', 'last'].includes(g.phase);
     if (!day || roleOf(g, pid) !== 'wolf' || !isAlive(g, pid)) return 'not-now';
     kill(g, pid, 'explode');
     log(g, { k: 'explode', id: pid, day: g.day });
@@ -357,6 +381,7 @@ export function act(B, g, pid, m, now, rng) {
     if (g.enlist) { g.enlist = null; g.pendingDawn && dawn(g, g.pendingDawn, now); g.pendingDawn = null; }
     g.turns = null;
     g.vote = null;
+    g.point = null;
     g.pk = null;
     g.queue = [];
     const win = winCheck(g);
@@ -413,18 +438,28 @@ export function act(B, g, pid, m, now, rng) {
   }
   if (!g.phase.startsWith('n-')) return 'unknown';
   const r = g.phase.slice(2);
-  if (roleOf(g, pid) !== r || !isAlive(g, pid)) return 'not-now';
+  const byJudge = g.phys && g.judge && pid === g.judge && m.as;
+  if (g.phys && g.judge && !byJudge) return 'not-now';
+  const role = byJudge ? m.as : roleOf(g, pid);
+  if (!byJudge && !isAlive(g, pid)) return 'not-now';
+  const wave = waves(g);
+  const done = () => { if (wave) markDone(B, g, pid, now, rng); return null; };
+  if (a === 'decoy') { if (!wave || g.night.done.includes(pid)) return 'not-now'; return done(); }
+  if (!(r === 'all' ? ['wolf', 'seer', 'guard'] : [r]).includes(role)) return 'not-now';
+  if (wave && g.night.done.includes(pid)) return 'not-now';
   const t = m.target || null;
   if (t && !isAlive(g, t)) return 'bad-target';
-  if (r === 'guard' && a === 'guard') {
+  if (role === 'guard' && a === 'guard') {
     if (t && t === g.guardLast) return 'same-guard';
-    if (g.night.guardDone) return 'not-now';
+    if (g.night.guardDone && !byJudge) return 'not-now';
     g.night.guard = t;
     g.night.guardDone = true;
-    return null;
+    return done();
   }
-  if (r === 'wolf' && a === 'kill') {
+  if (role === 'wolf' && a === 'kill') {
+    if (byJudge) { g.night.picks = t ? { judge: t } : {}; computeVictims(g); return null; }
     g.night.picks[pid] = t;
+    if (wave) { if (m.lock) return done(); return null; }
     const wolves = aliveRole(g, 'wolf');
     if (wolves.every((x) => x in g.night.picks || !isOn(B, x))) {
       const ts = wolves.map((x) => g.night.picks[x]).filter(Boolean);
@@ -432,27 +467,35 @@ export function act(B, g, pid, m, now, rng) {
     }
     return null;
   }
-  if (r === 'witch' && a === 'witch') {
-    if (g.night.witchDone) return 'not-now';
+  if (role === 'witch' && a === 'witch') {
+    if (g.night.witchDone && !byJudge) return 'not-now';
+    const self = byJudge ? aliveRole(g, 'witch')[0] : pid;
     if (m.use === 'save') {
-      if (!g.potions.save || !g.night.victims.includes(t) || t === pid) return 'bad';
+      if (!g.potions.save || !g.night.victims.includes(t) || t === self) return 'bad';
       g.potions.save = false;
       g.night.save = t;
     } else if (m.use === 'poison') {
-      if (!g.potions.poison || !t || t === pid) return 'bad';
+      if (!g.potions.poison || !t || t === self) return 'bad';
       g.potions.poison = false;
       g.night.poison = t;
     }
     g.night.witchDone = m.use || 'none';
-    return null;
+    return done();
   }
-  if (r === 'seer' && a === 'check') {
-    if (!t || t === pid || g.night.seer) return 'bad';
+  if (role === 'seer' && a === 'check') {
+    const self = byJudge ? aliveRole(g, 'seer')[0] : pid;
+    if (!t || t === self || g.night.seer) return 'bad';
     g.night.seer = t;
     g.checks[t] = roleOf(g, t) === 'wolf' ? 'wolf' : 'good';
-    return null;
+    return done();
   }
   return 'unknown';
+}
+
+function markDone(B, g, pid, now, rng) {
+  if (!g.night.done.includes(pid)) g.night.done.push(pid);
+  const live = g.alive.filter((x) => x === B.hostId || isOn(B, x));
+  if (live.every((x) => g.night.done.includes(x))) g.deadline = Math.min(g.deadline, Math.max(now, g.night.t0 + 8000) + 2000 + Math.floor((rng ? rng() : Math.random()) * 2500));
 }
 
 export function tick(B, g, now, rng) {
@@ -462,19 +505,19 @@ export function tick(B, g, now, rng) {
   }
   if (g.turns) {
     const sp = speaker(g.turns);
-    if (sp && !isOn(B, sp) && now >= g.turns.deadline - (g.turns.secs - 4) * 1000) { if (nextSpeaker(g.turns, now)) endSpeak(g, now); return true; }
+    if (!g.phys && sp && !isOn(B, sp) && now >= g.turns.deadline - (g.turns.secs - 4) * 1000) { if (nextSpeaker(g.turns, now)) endSpeak(g, now); return true; }
     return false;
   }
   if (!g.deadline || now < g.deadline) return false;
   switch (g.phase) {
     case 'deal': startNight(g, now); return true;
     case 'n-guard': case 'n-witch': case 'n-seer': nextStep(g, now); return true;
-    case 'n-wolf': computeVictims(g); nextStep(g, now); return true;
+    case 'n-wolf': case 'n-all': computeVictims(g); nextStep(g, now); return true;
     case 'enlist': {
       g.enlist.cands = g.enlist.cands.filter((x) => isAlive(g, x) || (g.pendingDawn || []).includes(x));
       if (!g.enlist.cands.length) { closeSheriff(g, null, now); return true; }
       g.phase = 's-speak';
-      g.turns = makeTurns(g.enlist.cands, Math.min(60, g.set.speakSecs), now);
+      g.turns = makeTurns(g.enlist.cands, sec(g, Math.min(60, g.set.speakSecs)), now);
       return true;
     }
     case 's-vote': resolveSheriff(g, now); return true;
@@ -506,7 +549,25 @@ export function bot(B, g, now, rng) {
     if (sp && isBot(B, sp) && due('sp' + g.turns.i, 1500, 3500)) run(sp, { a: 'done' });
     return changed;
   }
+  if (waves(g) && g.phase.startsWith('n-')) {
+    const prey = g.alive.filter((y) => roleOf(g, y) !== 'wolf');
+    for (const x of g.alive) {
+      if (!isBot(B, x) || g.night.done.includes(x) || !due(x, 1500, 6000)) continue;
+      const r = roleOf(g, x);
+      if (g.phase === 'n-all' && r === 'wolf') { const lead = aliveRole(g, 'wolf').map((w) => g.night.picks[w]).find(Boolean); run(x, { a: 'kill', target: lead && rng() < 0.85 ? lead : pick(prey, rng), lock: true }); }
+      else if (g.phase === 'n-all' && r === 'seer') { const fresh = others(x).filter((y) => !g.checks[y]); run(x, { a: 'check', target: pick(fresh.length ? fresh : others(x), rng) }); }
+      else if (g.phase === 'n-all' && r === 'guard') run(x, { a: 'guard', target: pick(others(null).filter((y) => y !== g.guardLast), rng) || null });
+      else if (g.phase === 'n-witch' && r === 'witch') {
+        const v = g.night.victims.find((y) => y !== x);
+        if (g.potions.save && v && rng() < (g.day === 1 ? 0.8 : 0.4)) run(x, { a: 'witch', use: 'save', target: v });
+        else if (g.potions.poison && g.day > 1 && rng() < 0.25) run(x, { a: 'witch', use: 'poison', target: pick(others(x), rng) });
+        else run(x, { a: 'witch', use: 'none' });
+      } else run(x, { a: 'decoy' });
+    }
+    return changed;
+  }
   switch (g.phase) {
+    case 'point': case 's-point': if (isBot(B, B.hostId) && due('pt', 1500, 4000)) { const c = g.point.cands; const roll = rng(); run(B.hostId, { a: 'point', ids: roll < 0.12 ? [] : roll < 0.22 && c.length > 1 && !g.point.pk ? [c[0], c[1]] : [pick(c, rng)] }); } break;
     case 'n-guard': for (const x of aliveRole(g, 'guard')) if (isBot(B, x) && due(x, 1500, 4000)) run(x, { a: 'guard', target: pick(others(null).filter((y) => y !== g.guardLast), rng) || null }); break;
     case 'n-wolf': {
       const wolves = aliveRole(g, 'wolf');
@@ -550,6 +611,7 @@ export function leave(B, g, pid, now) {
   if (isAlive(g, pid)) kill(g, pid, 'left');
   if (g.sheriff === pid) g.sheriff = null;
   if (g.pk) g.pk = g.pk.filter((x) => x !== pid);
+  if (g.point) g.point.cands = g.point.cands.filter((x) => x !== pid);
   if (g.enlist) { g.enlist.cands = g.enlist.cands.filter((x) => x !== pid); if (g.enlist.pk) g.enlist.pk = g.enlist.pk.filter((x) => x !== pid); }
   if (g.pendingDawn) g.pendingDawn = g.pendingDawn.filter((x) => x !== pid);
   g.queue = g.queue.filter((q) => q.id !== pid).map((q) => (q.ids ? { ...q, ids: q.ids.filter((x) => x !== pid) } : q));
@@ -588,6 +650,9 @@ export function pub(B, g) {
     log: g.log.slice(-20),
     roles: over ? g.roles : null,
     judge: g.judge,
+    phys: !!g.phys,
+    point: g.point,
+    ndone: g.night && g.night.done && g.phase.startsWith('n-') ? g.night.done.length : null,
     exploded: g.phase === 'boom' ? g.exploded : null,
     kills: kills(g),
   };
@@ -610,16 +675,17 @@ export function priv(B, g, pid) {
   const out = { playing: true, role: r, alive: isAlive(g, pid), ready: g.ready.includes(pid) };
   if (r === 'wolf') {
     out.pack = g.ids.filter((x) => g.roles[x] === 'wolf');
-    if (g.phase === 'n-wolf') out.picks = g.night.picks;
+    if (g.phase === 'n-wolf' || g.phase === 'n-all') out.picks = g.night.picks;
   }
   if (r === 'seer') out.checks = g.checks;
   if (r === 'witch') {
     out.potions = g.potions;
     if (g.phase === 'n-witch' && isAlive(g, pid)) out.victims = g.potions.save ? g.night.victims : [];
   }
-  if (r === 'guard') { out.guardLast = g.guardLast; if (g.phase === 'n-guard') out.done = !!g.night.guardDone; }
+  if (r === 'guard') { out.guardLast = g.guardLast; if (g.phase === 'n-guard' || g.phase === 'n-all') out.done = !!g.night.guardDone; }
   if (r === 'witch' && g.phase === 'n-witch') out.done = g.night.witchDone || null;
   if (g.vote) out.vote = g.vote.votes[pid] || null;
-  if (g.phase === 'n-seer' && r === 'seer' && g.night.seer) out.lastCheck = { id: g.night.seer, res: g.checks[g.night.seer] };
+  if (g.night && g.night.done && g.phase.startsWith('n-')) out.ndone = g.night.done.includes(pid);
+  if ((g.phase === 'n-seer' || g.phase === 'n-all') && r === 'seer' && g.night.seer) out.lastCheck = { id: g.night.seer, res: g.checks[g.night.seer] };
   return out;
 }

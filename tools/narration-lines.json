@@ -45,7 +45,11 @@
     "md_reveal": "看看大家的答案吧！",
     "dr_turn": "轮到你画了。",
     "bo_boom": "砰！炸弹爆炸了！",
-    "gameover": "游戏结束！"
+    "gameover": "游戏结束！",
+    "all_open": "所有人请拿起手机，按提示操作。完成后放下手机，闭上眼睛。",
+    "witch_wave": "请所有人再拿起一次手机，按提示操作，完成后放下手机。",
+    "point": "发言结束。三，二，一，请大家同时指向要放逐的人。",
+    "s_point": "三，二，一，请大家同时指向你支持的警长。"
   },
   "en": {
     "start": "Let the game begin!",
@@ -93,6 +97,10 @@
     "md_reveal": "Let's see everyone's answers!",
     "dr_turn": "Your turn to draw.",
     "bo_boom": "Boom! The bomb went off!",
-    "gameover": "Game over!"
+    "gameover": "Game over!",
+    "all_open": "Everyone, pick up your phone and follow the prompt. When you're done, put it down and close your eyes.",
+    "witch_wave": "Everyone, pick up your phone once more and follow the prompt, then put it down.",
+    "point": "Speeches are over. Three, two, one, everyone point at who you want to banish.",
+    "s_point": "Three, two, one, everyone point at who you want as sheriff."
   }
 }

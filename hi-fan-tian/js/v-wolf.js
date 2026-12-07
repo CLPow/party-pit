@@ -22,6 +22,9 @@ export const roleName = (r) => t('ww_r_' + r);
 let showRole = false;
 let witchMode = null;
 let decoy = null;
+let sel = null;
+let pointSel = [];
+let cur = null;
 
 export function settingsUI(s) {
   return [
@@ -33,6 +36,7 @@ export function settingsUI(s) {
     { k: 'sheriff', type: 'tog', label: t('ww_sheriff'), sub: t('ww_sheriffSub'), val: s.sheriff },
     { k: 'win', type: 'seg', label: t('ww_win'), opts: [['side', t('ww_side')], ['all', t('ww_all')]], val: s.win },
     { k: 'speakSecs', type: 'step', label: t('uc_speak'), min: 15, max: 180, step: 15, val: s.speakSecs, fmt: (v) => t('secs', { n: v }) },
+    { k: 'phoneVote', type: 'tog', label: t('ww_phoneVote'), sub: t('ww_phoneVoteSub'), val: s.phoneVote },
     { k: 'nightSecs', type: 'step', label: t('ww_night'), min: 10, max: 60, step: 5, val: s.nightSecs, fmt: (v) => t('secs', { n: v }) },
   ];
 }
@@ -53,12 +57,14 @@ export function title(c) {
   const sub = t('ww_sub', { d: g.day, n: g.alive.length });
   const ph = g.phase;
   if (ph === 'deal') return { title: t('ww_tDeal'), sub: '' };
-  if (ph.startsWith('n-')) return { title: t('ww_tNight', { d: g.day }), sub: t('ww_nStep_' + ph.slice(2)) };
+  if (ph.startsWith('n-')) return { title: t('ww_tNight', { d: g.day }), sub: t('ww_nStep_' + (g.phys && !g.judge ? 'all' : ph.slice(2))) };
   if (ph === 'dawn') return { title: t('ww_tDawn', { d: g.day }), sub };
   if (ph === 'enlist') return { title: t('ww_tEnlist'), sub };
   if (['speak', 'pk', 'last', 's-speak', 's-pk'].includes(ph)) return { title: t('ww_tSpeak_' + ph, { name: c.name(spk(g)) }), sub };
   if (ph === 'vote') return { title: g.pk ? t('ww_tPkVote') : t('ww_tVote'), sub };
   if (ph === 's-vote') return { title: t('ww_tSVote'), sub };
+  if (ph === 'point') return { title: g.point?.pk ? t('ww_tPkVote') : t('ww_tPoint'), sub };
+  if (ph === 's-point') return { title: t('ww_tSPoint'), sub };
   if (ph === 'verdict') return { title: t('ww_tVerdict'), sub };
   if (ph === 'shoot') return { title: t('ww_tShoot', { name: c.name(g.shooter) }), sub };
   if (ph === 'badge') return { title: t('ww_tBadge', { name: c.name(g.badgeFrom) }), sub };
@@ -82,7 +88,11 @@ const no = (g, id) => `n${g.seats.indexOf(id) + 1}`;
 export function narration(c) {
   const g = c.g;
   const ph = g.phase;
-  if (g.judge) return '';
+  if (g.judge && !g.phys) return '';
+  if (ph === 'n-all') return { seq: ['dark', 'all_open'], sub: t('ww_nDark') + t('ww_nAllOpen') };
+  if (ph === 'n-witch' && g.phys && !g.judge) return { seq: ['witch_wave'], sub: t('ww_nWitchWave') };
+  if (ph === 'point') return { seq: ['point'], sub: t('ww_pointQ') };
+  if (ph === 's-point') return { seq: ['s_point'], sub: t('ww_sPointQ') };
   if (ph === 'deal') return { seq: ['deal'], sub: t('ww_nDeal') };
   if (ph.startsWith('n-')) {
     const r = ph.slice(2);
@@ -116,7 +126,7 @@ export function card(c) {
   const ph = g.phase;
   if (ph === 'deal') return { icon: '🐺', title: t('ww_name'), sub: t('ww_nDeal') };
   const first = STEPS.find((x) => g.present.includes(x));
-  if (ph === 'n-' + first) return { icon: '🌙', title: t('ww_tNight', { d: g.day }).replace('🌙 ', ''), sub: t('ww_closeEyes'), tone: 'night' };
+  if (ph === 'n-' + first || ph === 'n-all') return { icon: '🌙', title: t('ww_tNight', { d: g.day }).replace('🌙 ', ''), sub: t('ww_closeEyes'), tone: 'night' };
   if (ph === 'dawn') return { icon: '☀️', title: t('ww_tDawn', { d: g.day }).replace('☀️ ', ''), sub: g.lastDeaths.length ? t('ww_deadMsg', { names: g.lastDeaths.map((x) => `${g.seats.indexOf(x) + 1}号`).join('、') }) : t('ww_peace') };
   if (ph === 'vote') return { icon: '🗳️', title: g.pk ? t('ww_tPkVote') : t('ww_tVote'), sub: t('ww_voteQ') };
   if (ph === 'boom') return { icon: '💥', title: t('ww_tBoom'), sub: t('ww_nExplode', { n: g.seats.indexOf(g.exploded) + 1 }), tone: 'danger' };
@@ -127,11 +137,14 @@ export function onPhase(c) {
   const g = c.g;
   witchMode = null;
   decoy = null;
+  sel = null;
+  pointSel = [];
   if (g.phase === 'deal') showRole = false;
   if (g.phase.startsWith('n-')) {
     c.sfx('night');
     const r = g.phase.slice(2);
     if (c.mode === 'online' && c.priv.role === r && c.priv.alive) c.buzz(120);
+    if (g.phys && !g.judge && c.priv.playing && c.priv.alive) c.buzz(90);
   }
   if (g.phase === 'dawn') c.sfx('day');
   if (g.turn && spk(g) === c.me) { c.sfx('turn'); c.buzz(60); }
@@ -142,7 +155,13 @@ function roleCard(c, mini) {
   const pv = c.priv;
   if (!pv.playing) return c.display ? '' : `<div class="hint">${t('spectating')}</div>`;
   const r = pv.role;
-  if (mini) return `<div class="center"><span class="rolemini" data-a="role">${showRole ? `${RI[r]} ${roleName(r)}` : t('ww_tapRole')}</span>${showRole && pv.pack ? ` <span class="hint">🐺 ${esc(pv.pack.filter((x) => x !== c.me).map(c.name).join('、'))}</span>` : ''}</div>`;
+  if (c.g.phys) {
+    const on = showRole;
+    if (mini) return `<div class="center"><span class="rolemini ${on ? '' : 'hid'}" data-hold role="button">${on ? `${RI[r]} ${roleName(r)}` : t('ww_holdRole')}</span>${on && pv.pack ? ` <span class="hint">🐺 ${esc(pv.pack.filter((x) => x !== c.me).map(c.name).join('、'))}</span>` : ''}</div>`;
+    const [c1, c2] = RC[r];
+    return `<div class="rolecard ${on ? '' : 'hide'}" data-hold ${on ? `style="--rc1:${c1};--rc2:${c2}"` : ''}><div class="ri">${on ? RI[r] : '✋'}</div><div class="rn">${on ? roleName(r) : t('ww_holdRole')}</div><div class="rd">${on ? t('ww_d_' + r) : t('ww_secret')}</div>${on && pv.pack ? `<div class="rd">🐺 ${t('ww_pack')}: ${esc(pv.pack.filter((x) => x !== c.me).map(c.name).join('、') || '—')}</div>` : ''}</div>`;
+  }
+  if (mini) return `<div class="center"><span class="rolemini ${showRole ? '' : 'hid'}" data-a="role" role="button">${showRole ? `${RI[r]} ${roleName(r)}` : t('ww_tapRole')}</span>${showRole && pv.pack ? ` <span class="hint">🐺 ${esc(pv.pack.filter((x) => x !== c.me).map(c.name).join('、'))}</span>` : ''}</div>`;
   const [c1, c2] = RC[r];
   return `<div class="rolecard ${showRole ? '' : 'hide'}" data-a="role" ${showRole ? `style="--rc1:${c1};--rc2:${c2}"` : ''}><div class="ri">${showRole ? RI[r] : '❓'}</div><div class="rn">${showRole ? roleName(r) : t('ww_tapRole')}</div><div class="rd">${showRole ? t('ww_d_' + r) : t('ww_secret')}</div>${showRole && pv.pack ? `<div class="rd">🐺 ${t('ww_pack')}: ${esc(pv.pack.filter((x) => x !== c.me).map(c.name).join('、') || '—')}</div>` : ''}</div>`;
 }
@@ -239,8 +258,10 @@ function nightUi(c) {
 function judgeRender(c) {
   const g = c.g;
   const pv = c.priv;
-  const s = slots(c.stage, 'wwj', ['script', 'info', 'seats']);
-  onAct(c.stage, (a) => { if (a === 'next') c.send({ a: 'next', host: true }); });
+  cur = c;
+  const s = slots(c.stage, 'wwj', ['script', 'info', 'mid', 'seats']);
+  onAct(c.stage, (a) => { if (a === 'next') c.send({ a: 'next', host: true }); else judgeAct(c, a); });
+  onPick(c.stage, (id) => judgePick(c, id));
   document.body.classList.toggle('night', g.phase.startsWith('n-'));
   c.timer(g.deadline, 0);
   const ph = g.phase;
@@ -255,8 +276,133 @@ function judgeRender(c) {
     if (g.present.includes('witch')) rows.push(`🧪 ${t('ww_r_witch')}: ${n.save ? '💊 ' + esc(name(n.save)) : ''} ${n.poison ? '☠️ ' + esc(name(n.poison)) : ''} (${pv.potions?.save ? '💊' : '—'} ${pv.potions?.poison ? '☠️' : '—'})`);
     if (g.present.includes('seer')) rows.push(`🔮 ${t('ww_r_seer')}: ${esc(name(n.seer))}${n.seer ? (pv.checks[n.seer] === 'wolf' ? ' 🔴' : ' 🟢') : ''}`);
   }
+  let mid = '';
+  let pickFn = null;
+  let chosen = null;
+  if (g.phys && ph.startsWith('n-')) {
+    const r = ph.slice(2);
+    const actors = g.seats.filter((x) => pv.roles[x] === r);
+    const live = actors.filter((x) => g.alive.includes(x));
+    rows.unshift(`<b>${RI[r]} ${roleName(r)}: ${esc(actors.map(name).join('、') || '—')}</b> ${live.length ? `· ${t('ww_jTap')}` : `· ${t('ww_jDead')}`}`);
+    if (live.length) {
+      if (r === 'wolf') { pickFn = (id) => g.alive.includes(id); chosen = n.victims?.[0]; }
+      if (r === 'seer' && !n.seer) pickFn = (id) => g.alive.includes(id) && !live.includes(id);
+      if (r === 'seer' && n.seer) mid = `<div class="big-msg">${pv.checks[n.seer] === 'wolf' ? '👎 ' + t('ww_bad') : '👍 ' + t('ww_good')}</div><div class="hint">${t('ww_jSeerTell')}</div>`;
+      if (r === 'guard') { pickFn = (id) => g.alive.includes(id) && id !== pv.guardLast; chosen = n.guard; }
+      if (r === 'witch' && !n.save && !n.poison) {
+        const v = (n.victims || []).filter((x) => !live.includes(x));
+        mid = `<div class="actions ctl">${pv.potions?.save ? v.map((x) => `<button class="btn good" data-a="jsave:${esc(x)}">💊 ${esc(name(x))}</button>`).join('') : ''}${pv.potions?.poison ? `<button class="btn ${witchMode === 'poison' ? 'bad' : 'ghost'}" data-a="poisonmode">☠️ ${t('ww_poison')}</button>` : ''}</div>`;
+        if (witchMode === 'poison') pickFn = (id) => g.alive.includes(id) && !live.includes(id);
+      }
+    }
+  }
+  if (ph === 'point' || ph === 's-point') { const u = pointUi(c); mid = u.mid; pickFn = u.pick; }
   patch(s.info, rows.length ? `<div class="card judge-info">${rows.map((r) => `<div>${r}</div>`).join('')}</div>` : logHtml(c));
-  patch(s.seats, seatsHtml(c, { votes: ['verdict', 'pk'].includes(ph), voted: g.vote ? g.vote.voted : null }));
+  patch(s.mid, mid);
+  patch(s.seats, seatsHtml(c, { votes: ['verdict', 'pk'].includes(ph), voted: ph === 'point' || ph === 's-point' ? pointSel : g.vote ? g.vote.voted : null, pick: pickFn, chosen }));
+}
+
+function judgeAct(c, a) {
+  if (a.startsWith('jsave:')) { c.send({ a: 'witch', as: 'witch', use: 'save', target: a.slice(6), host: true }); return; }
+  if (a === 'poisonmode') { witchMode = witchMode === 'poison' ? null : 'poison'; judgeRender(c); return; }
+  pointAct(c, a);
+}
+
+function judgePick(c, id) {
+  const g = c.g;
+  const ph = g.phase;
+  c.sfx('tap');
+  if (ph === 'point' || ph === 's-point') { togglePoint(c, id); judgeRender(c); return; }
+  const r = ph.slice(2);
+  if (r === 'wolf') c.send({ a: 'kill', as: 'wolf', target: id, host: true });
+  else if (r === 'seer') c.send({ a: 'check', as: 'seer', target: id, host: true });
+  else if (r === 'guard') c.send({ a: 'guard', as: 'guard', target: id, host: true });
+  else if (r === 'witch' && witchMode === 'poison') { c.send({ a: 'witch', as: 'witch', use: 'poison', target: id, host: true }); witchMode = null; }
+}
+
+function togglePoint(c, id) {
+  pointSel = pointSel.includes(id) ? pointSel.filter((x) => x !== id) : [...pointSel, id];
+  if (c.g.point?.pk) pointSel = pointSel.slice(-1);
+}
+
+function pointUi(c) {
+  const g = c.g;
+  const P = g.point || { cands: [] };
+  const n = pointSel.length;
+  const solo = P.pk;
+  const label = n === 0 ? (P.sheriff ? t('ww_pNoSheriff') : t('ww_pNone')) : n === 1 ? (P.sheriff ? t('ww_pSheriff', { name: esc(c.name(pointSel[0])) }) : t('ww_pOut', { name: esc(c.name(pointSel[0])) })) : t('ww_pPk', { n });
+  const ok = !(solo && n > 1);
+  return {
+    top: `<div class="big-msg">☝️ ${P.sheriff ? t('ww_sPointQ') : t('ww_pointQ')}</div><div class="hint">${solo ? t('ww_pointHintPk') : t('ww_pointHint')}</div>`,
+    mid: `<div class="actions ctl"><button class="btn big ${n === 1 ? 'bad' : 'hot'}" data-a="pointgo" ${ok ? '' : 'disabled'}>${label}</button>${n ? `<button class="btn ghost" data-a="pointclr">${t('ww_pClear')}</button>` : ''}</div>`,
+    pick: (id) => P.cands.includes(id),
+  };
+}
+
+function pointAct(c, a) {
+  if (a === 'pointgo') { c.send({ a: 'point', ids: pointSel, host: true }); pointSel = []; return true; }
+  if (a === 'pointclr') { pointSel = []; (c.priv.judge ? judgeRender : render)(c); return true; }
+  return false;
+}
+
+function waveUi(c) {
+  const g = c.g;
+  const pv = c.priv;
+  const me = c.me;
+  if (!pv.playing || !pv.alive) return { top: `<div class="nightbox"><div class="moon">🌙</div><div class="nt">${pv.playing ? t('ww_outQuiet') : t('ww_closeEyes')}</div></div>`, mid: '', seats: '' };
+  const real = g.phase === 'n-all' ? ['wolf', 'seer', 'guard'].includes(pv.role) && pv.role : g.phase === 'n-witch' && pv.role === 'witch' && 'witch';
+  if (pv.ndone) {
+    const lc = pv.lastCheck;
+    return { top: `<div class="nightbox"><div class="moon">🌙</div><div class="nt">${real === 'seer' && lc ? t('ww_checkRes', { name: esc(c.name(lc.id)), res: lc.res === 'wolf' ? t('ww_bad') : t('ww_good') }) : t('ww_nightDone')}</div><div class="ns">${real === 'seer' && lc ? t('ww_nightDone') : ''}</div></div>`, mid: '', seats: '' };
+  }
+  const box = (q, sub) => `<div class="nightbox"><div class="moon">🌙</div><div class="nt">${q}</div><div class="ns">${sub || ''}</div></div>`;
+  const go = (label) => `<div class="actions ctl"><button class="btn big hot" data-a="wgo" ${sel ? '' : 'disabled'}>${label || t('ww_confirm')}</button>`;
+  if (real === 'witch') {
+    const v = pv.victims || [];
+    const pot = pv.potions || {};
+    const vt = v.length ? t('ww_victim', { names: esc(v.map(c.name).join('、')) }) : pot.save ? t('ww_noVictim') : t('ww_usedSave');
+    return {
+      top: box(vt, t('ww_potions', { s: pot.save ? '✅' : '❌', p: pot.poison ? '✅' : '❌' })),
+      mid: `<div class="actions ctl">${pot.save ? v.filter((x) => x !== me).map((x) => `<button class="btn good" data-a="save:${esc(x)}">${t('ww_save', { name: esc(c.name(x)) })}</button>`).join('') : ''}${pot.poison ? `<button class="btn ${witchMode === 'poison' ? 'bad' : 'ghost'}" data-a="poisonmode">☠️ ${witchMode === 'poison' ? t('ww_poisonPick') : t('ww_poison')}</button>` : ''}<button class="btn ghost" data-a="pass">${t('ww_pass')}</button></div>`,
+      seats: seatsHtml(c, { pick: witchMode === 'poison' ? (id) => g.alive.includes(id) && id !== me : null }),
+    };
+  }
+  if (real === 'wolf') {
+    const picks = pv.picks || {};
+    const rows = Object.entries(picks).filter(([w]) => w !== me).map(([w, tg]) => `${esc(c.name(w))} → ${tg ? esc(c.name(tg)) : t('ww_noKill')}`).join(' · ');
+    return { top: box(t('ww_wolfQ', { n: g.kills }), rows || t('ww_wolfHint')), mid: `${go(t('ww_wolfConfirm'))}<button class="btn ghost" data-a="nokill">${t('ww_noKill')}</button></div>`, seats: seatsHtml(c, { pick: (id) => g.alive.includes(id), chosen: sel }) };
+  }
+  if (real === 'seer') return { top: box(t('ww_seerQ')), mid: `${go()}</div>`, seats: seatsHtml(c, { pick: (id) => g.alive.includes(id) && id !== me, chosen: sel }) };
+  if (real === 'guard') return { top: box(t('ww_guardQ'), pv.guardLast ? t('ww_guardLast', { name: esc(c.name(pv.guardLast)) }) : ''), mid: `${go()}<button class="btn ghost" data-a="noguard">${t('ww_noGuard')}</button></div>`, seats: seatsHtml(c, { pick: (id) => g.alive.includes(id) && id !== pv.guardLast, chosen: sel }) };
+  return { top: box(t('ww_decoyQ'), t('ww_decoySub')), mid: `${go()}</div>`, seats: seatsHtml(c, { pick: (id) => g.alive.includes(id) && id !== me, chosen: sel }) };
+}
+
+function phoneDown(c) {
+  const g = c.g;
+  const pv = c.priv;
+  const me = c.me;
+  const ph = g.phase;
+  const myRole = roleCard(c, true);
+  const card = (ic, tt, sub) => `<div class="phonedown"><div class="pd-ic">${ic}</div><div class="pd-t">${tt}</div>${sub ? `<div class="pd-s">${sub}</div>` : ''}</div>`;
+  const boom = pv.role === 'wolf' && pv.alive ? `<button class="btn small bad" data-a="explode">💥 ${t('ww_explode')}</button>` : '';
+  if (g.turn && spk(g) === me) return { top: card('🎤', t('ww_yourSpeak'), t('ww_what_' + ph)) + myRole, mid: `<div class="actions ctl"><button class="btn big hot" data-a="done">${t('uc_done')}</button>${boom}</div>` };
+  if (ph === 'shoot' && g.shooter === me) return null;
+  if (ph === 'badge' && g.badgeFrom === me) return null;
+  if (ph === 'vote' || ph === 's-vote') return null;
+  let sub = '';
+  if (g.turn) sub = t('ww_speaking', { name: esc(c.name(spk(g))), i: g.turn.i + 1, n: g.turn.order.length });
+  else if (ph === 'dawn') sub = g.lastDeaths.length ? t('ww_deadMsg', { names: esc(g.lastDeaths.map(c.name).join('、')) }) : t('ww_peace');
+  else if (ph === 'point' || ph === 's-point') return { top: card('☝️', ph === 'point' ? t('ww_pointQ') : t('ww_sPointQ'), '') + myRole, mid: boom ? `<div class="actions ctl">${boom}</div>` : '' };
+  else if (ph === 'verdict' && g.lastVote) { const L = g.lastVote; sub = L.idiot ? t('ww_idiotMsg', { name: esc(c.name(L.idiot)) }) : L.out[0] ? t('ww_outMsg', { name: esc(c.name(L.out[0])) }) : t('ww_noOut'); }
+  else if (ph === 'shoot') sub = t('ww_shooting', { name: esc(c.name(g.shooter)) });
+  else if (ph === 'badge') sub = t('ww_badging', { name: esc(c.name(g.badgeFrom)) });
+  else if (ph === 'boom') sub = t('ww_tBoom');
+  let mid = '';
+  if (ph === 'enlist' && pv.playing) { const on = g.enlist.cands.includes(me); mid = `<div class="actions ctl"><button class="btn ${on ? 'ghost' : 'gold'}" data-a="enlist">${on ? t('ww_unenlist') : t('ww_enlist')}</button></div>`; sub = t('ww_enlistQ'); }
+  const quit = (ph === 's-speak' || ph === 's-pk') && g.enlist?.cands.includes(me) && !g.enlist.quit.includes(me);
+  if (quit) mid = `<div class="actions ctl"><button class="btn ghost" data-a="quit">${t('ww_quit')}</button></div>`;
+  if (boom && !mid) mid = `<div class="actions ctl">${boom}</div>`;
+  return { top: card('📱', pv.playing && !pv.alive ? t('ww_outQuiet') : t('ww_phoneDown'), sub) + myRole, mid };
 }
 
 function scriptLine(c) {
@@ -273,13 +419,16 @@ export function render(c) {
   const pv = c.priv;
   const me = c.me;
   if (pv.judge) { judgeRender(c); return; }
+  cur = c;
+  holdSetup(c);
   const night = g.phase.startsWith('n-') || g.phase === 'deal';
   document.body.classList.toggle('night', night);
   const s = slots(c.stage, 'ww:' + g.phase, ['top', 'mid', 'seats', 'log']);
   onAct(c.stage, (a) => act(c, a));
   onPick(c.stage, (id) => pick(c, id));
+  if (g.phys && (g.turn || g.phase === 'point' || g.phase === 's-point')) c.timer(0, 0);
   const tot = g.turn ? g.turn.secs * 1000 : g.phase.startsWith('n-') ? g.set.nightSecs * 1000 : g.phase === 'vote' || g.phase === 's-vote' ? g.set.voteSecs * 1000 : 0;
-  c.timer(g.deadline, tot);
+  if (!(g.phys && (g.turn || g.phase === 'point' || g.phase === 's-point'))) c.timer(g.deadline, tot);
   const ph = g.phase;
   let top = '';
   let mid = '';
@@ -288,9 +437,20 @@ export function render(c) {
     top = `${roleCard(c, false)}<div class="hint">${t('ww_dealHint')}</div>`;
     mid = pv.playing ? `<div class="actions ctl"><button class="btn big ${pv.ready ? 'ghost' : 'hot'}" data-a="ready" ${pv.ready ? 'disabled' : ''}>${pv.ready ? t('uc_readyDone') : t('uc_ready')}</button></div><div class="hint">${t('everyoneIn', { n: g.ready.length, m: g.ids.length })}</div>` : '';
     seats = `${lineup(g.set, g.seats.length)}`;
+  } else if (ph.startsWith('n-') && g.phys && !c.display) {
+    const u = g.judge ? { top: `<div class="nightbox"><div class="moon">🌙</div><div class="nt">${t('ww_eyesClosed')}</div></div>`, mid: '', seats: '' } : waveUi(c);
+    top = u.top; mid = u.mid; seats = u.seats;
   } else if (ph.startsWith('n-')) {
     const u = nightUi(c);
     top = u.top; mid = u.mid; seats = u.seats;
+  } else if (g.phys && !c.host && !c.display && phoneDown(c)) {
+    const u = phoneDown(c);
+    top = u.top; mid = u.mid;
+  } else if (ph === 'point' || ph === 's-point') {
+    const u = pointUi(c);
+    top = u.top + roleCard(c, true);
+    mid = c.host ? u.mid : '';
+    seats = seatsHtml(c, { voted: pointSel, pick: c.host ? u.pick : null });
   } else {
     const myRole = roleCard(c, true);
     if (ph === 'dawn') {
@@ -306,7 +466,7 @@ export function render(c) {
       const mine = cur === me;
       top = `<div class="spot-card">${avatar(c.P(cur))}<div class="grow"><div class="who">${esc(c.name(cur))}</div><div class="what">${t('ww_what_' + ph)}${mine ? ' · ' + t('ww_yourTurn') : ''}</div></div><div class="hint">${g.turn.i + 1}/${g.turn.order.length}</div></div>${myRole}`;
       const quit = (ph === 's-speak' || ph === 's-pk') && g.enlist?.cands.includes(me) && !g.enlist.quit.includes(me);
-      mid = `<div class="actions ctl">${mine ? `<button class="btn big hot" data-a="done">${t('uc_done')}</button>` : ''}${pv.role === 'wolf' && pv.alive ? `<button class="btn small bad" data-a="explode">💥 ${t('ww_explode')}</button>` : ''}${quit ? `<button class="btn ghost" data-a="quit">${t('ww_quit')}</button>` : ''}${c.host && !mine ? `<button class="btn small ghost" data-a="next">${t('hostSkip')}</button>` : ''}</div>`;
+      mid = `<div class="actions ctl">${mine ? `<button class="btn big hot" data-a="done">${t('uc_done')}</button>` : ''}${pv.role === 'wolf' && pv.alive ? `<button class="btn small bad" data-a="explode">💥 ${t('ww_explode')}</button>` : ''}${quit ? `<button class="btn ghost" data-a="quit">${t('ww_quit')}</button>` : ''}${c.host && !mine ? (g.phys ? `<button class="btn big gold" data-a="next">${t('ww_nextSpk')}</button>` : `<button class="btn small ghost" data-a="next">${t('hostSkip')}</button>`) : ''}</div>`;
       seats = seatsHtml(c, { votes: ph === 'pk' || ph === 's-pk' });
     } else if (ph === 'vote' || ph === 's-vote') {
       const canVote = g.vote.voters.includes(me);
@@ -353,8 +513,30 @@ function logHtml(c) {
   return rows.length ? `<div class="card"><div class="loglist">${rows.map((r) => `<div>${esc(r)}</div>`).join('')}</div></div>` : '';
 }
 
+function holdSetup(c) {
+  const st = c.stage;
+  if (st._wwHold) return;
+  st._wwHold = true;
+  st.addEventListener('pointerdown', (e) => { if (e.target.closest('[data-hold]') && cur && !showRole) { showRole = true; render(cur); } });
+  st.addEventListener('contextmenu', (e) => { if (e.target.closest('[data-hold]')) e.preventDefault(); });
+  const off = () => { if (showRole && cur && cur.g.phys) { showRole = false; render(cur); } };
+  addEventListener('pointerup', off);
+  addEventListener('pointercancel', off);
+}
+
 function act(c, a) {
   const g = c.g;
+  if (pointAct(c, a)) return;
+  if (a === 'wgo') {
+    if (!sel) return;
+    const r = c.priv.role;
+    if (g.phase === 'n-all' && r === 'wolf') c.send({ a: 'kill', target: sel, lock: true });
+    else if (g.phase === 'n-all' && r === 'seer') c.send({ a: 'check', target: sel });
+    else if (g.phase === 'n-all' && r === 'guard') c.send({ a: 'guard', target: sel });
+    else c.send({ a: 'decoy' });
+    c.sfx('tap');
+    return;
+  }
   if (a === 'role') { showRole = !showRole; c.sfx('tap'); render(c); return; }
   if (a === 'ready') { showRole = false; c.send({ a: 'ready' }); return; }
   if (a === 'done') { c.send({ a: 'done' }); return; }
@@ -378,6 +560,14 @@ function pick(c, id) {
   const pv = c.priv;
   const ph = g.phase;
   c.sfx('tap');
+  if (ph === 'point' || ph === 's-point') { if (c.host) { togglePoint(c, id); render(c); } return; }
+  if (g.phys && !g.judge && ph.startsWith('n-')) {
+    if (ph === 'n-witch' && pv.role === 'witch' && witchMode === 'poison') { c.send({ a: 'witch', use: 'poison', target: id }); witchMode = null; return; }
+    sel = id;
+    if (ph === 'n-all' && pv.role === 'wolf') c.send({ a: 'kill', target: id });
+    render(c);
+    return;
+  }
   if (ph.startsWith('n-')) {
     const r = ph.slice(2);
     if (pv.role !== r || !pv.alive) { decoy = id; render(c); return; }
@@ -404,6 +594,38 @@ export function resultDetail(c, r) {
 
 addStrings({
   zh: {
+    ww_nStep_all: '所有人行动中',
+    ww_nAllOpen: '所有人请拿起手机，按提示操作。完成后放下手机，闭上眼睛。',
+    ww_nWitchWave: '请所有人再拿起一次手机，按提示操作，完成后放下手机。',
+    ww_decoyQ: '选一个你最怀疑的人',
+    ww_decoySub: '每个人都要操作，这样没人看得出谁有技能',
+    ww_confirm: '确认',
+    ww_wolfConfirm: '确认袭击',
+    ww_nightDone: '完成！放下手机，闭上眼睛',
+    ww_outQuiet: '你已出局，请保持安静',
+    ww_phoneDown: '放下手机，抬头聊天',
+    ww_eyesClosed: '天黑请闭眼，手机放下',
+    ww_holdRole: '按住查看身份',
+    ww_yourSpeak: '轮到你发言！',
+    ww_speaking: '{name} 发言中 · {i}/{n}',
+    ww_nextSpk: '下一位 ▶',
+    ww_tPoint: '现场指认',
+    ww_tSPoint: '指认警长',
+    ww_pointQ: '3、2、1，大家同时指向要放逐的人',
+    ww_sPointQ: '3、2、1，大家同时指向支持的警长',
+    ww_pointHint: '房主点选被指最多的人；平票就全部点上，进入 PK',
+    ww_pointHintPk: 'PK 后再指一次：点选被指最多的人，仍平票就选“无人出局”',
+    ww_pOut: '放逐 {name}',
+    ww_pPk: '{n} 人平票 → PK',
+    ww_pNone: '无人出局',
+    ww_pSheriff: '{name} 当选警长',
+    ww_pNoSheriff: '没有警长',
+    ww_pClear: '重选',
+    ww_phoneVote: '实体局用手机投票',
+    ww_phoneVoteSub: '默认是大家现场指认、房主记录结果',
+    ww_jTap: '看他们指谁，点那个人',
+    ww_jDead: '已出局，停几秒再按下一步',
+    ww_jSeerTell: '用手势告诉预言家：👍 好人，👎 狼人',
     ww_name: '狼人杀',
     ww_dayN: '第 {d} 天',
     ww_aliveN: '存活 {n} 人',
@@ -533,6 +755,38 @@ addStrings({
 <h3>线下</h3><p>大家围坐，旁白只从房主手机或大屏播放。夜晚请真的闭眼，轮到你时睁眼看手机。</p>`,
   },
   en: {
+    ww_nStep_all: 'Everyone acts',
+    ww_nAllOpen: "Everyone, pick up your phone and follow the prompt. When you're done, put it down and close your eyes.",
+    ww_nWitchWave: 'Everyone, pick up your phone once more and follow the prompt, then put it down.',
+    ww_decoyQ: 'Pick the player you suspect most',
+    ww_decoySub: 'Everyone taps, so nobody can tell who has a power',
+    ww_confirm: 'Confirm',
+    ww_wolfConfirm: 'Confirm attack',
+    ww_nightDone: 'Done! Put your phone down and close your eyes',
+    ww_outQuiet: "You're out. Please stay quiet",
+    ww_phoneDown: 'Phones down, eyes up',
+    ww_eyesClosed: 'Night: close your eyes, phone down',
+    ww_holdRole: 'Hold to see your role',
+    ww_yourSpeak: 'Your turn to speak!',
+    ww_speaking: '{name} is speaking · {i}/{n}',
+    ww_nextSpk: 'Next speaker ▶',
+    ww_tPoint: 'Point to vote',
+    ww_tSPoint: 'Point for sheriff',
+    ww_pointQ: '3, 2, 1: everyone point at who to banish',
+    ww_sPointQ: '3, 2, 1: everyone point at your sheriff pick',
+    ww_pointHint: 'Host: tap whoever got the most fingers. A tie? Tap them all for a tie-break.',
+    ww_pointHintPk: 'Point again after the tie-break. Still tied? Choose "Nobody".',
+    ww_pOut: 'Banish {name}',
+    ww_pPk: '{n}-way tie → tie-break',
+    ww_pNone: 'Nobody',
+    ww_pSheriff: '{name} becomes sheriff',
+    ww_pNoSheriff: 'No sheriff',
+    ww_pClear: 'Clear',
+    ww_phoneVote: 'Phone voting in person',
+    ww_phoneVoteSub: 'Default: everyone points, the host taps the result',
+    ww_jTap: 'Watch who they point at and tap that player',
+    ww_jDead: 'Out of the game: wait a few seconds, then Next',
+    ww_jSeerTell: 'Signal the seer: 👍 good, 👎 werewolf',
     ww_name: 'Werewolf',
     ww_dayN: 'Day {d}',
     ww_aliveN: '{n} alive',
