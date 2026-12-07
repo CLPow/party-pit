@@ -138,10 +138,11 @@ function act(s, now) {
   stage(s, 'act', houseOn(s, 'timer') ? s.settings.turnSecs * 1000 : 0, now, s.turn);
 }
 
-function beginTurn(s, pid, turns, now) {
+function beginTurn(s, pid, turns, now, attacked = false) {
   if (s.sudden) turns = Math.max(turns, 2);
   s.turn = pid;
   s.turnsLeft = turns;
+  s.attacked = attacked;
   s.acts = 0;
   act(s, now);
 }
@@ -352,10 +353,10 @@ function resolve(s, now) {
     case 'overload':
     case 'target': {
       const to = pd.k === 'target' && P(s, pd.target) && !P(s, pd.target).out ? pd.target : nextAlive(s, by);
-      const carry = s.turnsLeft > 1 ? s.turnsLeft : s.sudden ? 2 : 0;
+      const carry = s.attacked || s.turnsLeft > 1 ? s.turnsLeft : s.sudden ? 2 : 0;
       const n = carry + 2;
       ev(s, 'overload', { by, to, n, carry }, now);
-      beginTurn(s, to, n, now);
+      beginTurn(s, to, n, now, true);
       return;
     }
     case 'reverse':
