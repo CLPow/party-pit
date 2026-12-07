@@ -41,7 +41,7 @@ h1, h2, h3, .big-msg, .phase-title, .ctr-title { font-family: var(--round); font
 
 .btn { border: 2px solid var(--ink); background: var(--panel); color: var(--ink); border-radius: 12px; box-shadow: var(--shadow); font-family: var(--round); font-weight: 800; }
 .btn:active { transform: translate(2px, 3px); box-shadow: 1px 1px 0 rgba(43, 42, 76, .28); }
-.btn.hot { background: var(--hot); color: #fff; box-shadow: var(--shadow); }
+.btn.hot { background: var(--hot); color: #2b2a4c; box-shadow: var(--shadow); }
 .btn.cool { background: var(--cool); color: #fff; }
 .btn.gold { background: #ffd166; color: var(--ink); }
 .btn.good { background: #06d6a0; color: var(--ink); }
@@ -182,3 +182,5 @@ body.night.q-low .topbar { background: #1f1b2e; }
 
 * { scrollbar-width: none; }
 *::-webkit-scrollbar { display: none; }
+body.night :is(.btn.gold, .chip.on, .chip-btn.on, .pre.on, .sno, .toast, .narr-sub, .turn-strip, .grp.herd) { --ink: #2b2a4c; --dim: #4a4870; --mute: #6b6890; color: #2b2a4c; border-color: #2b2a4c; }
+.ht-title { color: var(--ink); }

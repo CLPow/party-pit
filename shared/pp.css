@@ -45,6 +45,7 @@
   --shadow-l: 5px 7px 0 rgba(0, 0, 0, .45);
   --grain: radial-gradient(rgba(244, 234, 216, .06) 1px, transparent 1.4px);
 }
+[data-theme="night"] :is(.pp-btn:not(.ghost):not(.danger), .fb-tab, .fb-btn.go, .fb-stars button.on, .ppv-close, .sh-pre.on, .sh-pseat.turn) { --ink: #2b2a4c; --ink-soft: #4a4870; --ink-mute: #6b6890; color: #2b2a4c; }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; }
 body.pp {
