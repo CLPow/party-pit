@@ -295,11 +295,122 @@ function hftMic() {
   return { ink, defs, art, frame: 'url(#frame)', panel: 'url(#panel)' };
 }
 
+
+const INK = '#2b2a4c';
+const DISPLAY = "'Baloo 2', 'Fredoka', system-ui, sans-serif";
+const ZH = "'ZCOOL KuaiLe', 'PingFang SC', 'Microsoft YaHei', sans-serif";
+
+function paper({ bg, bg2, art, bleed }) {
+  const defs = `<pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse"><circle cx="5" cy="5" r="3.4" fill="#fff" opacity=".22"/><circle cx="16" cy="16" r="3.4" fill="#fff" opacity=".22"/></pattern>
+    <linearGradient id="pbg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${bg2 || bg}"/><stop offset="1" stop-color="${bg}"/></linearGradient>
+    <clipPath id="pin"><rect x="40" y="40" width="432" height="432" rx="92"/></clipPath>`;
+  if (bleed) {
+    return scope(`<svg viewBox="0 0 512 512" class="logo-svg" aria-hidden="true"><defs>${defs}</defs><rect width="512" height="512" fill="url(#pbg)"/><rect width="512" height="512" fill="url(#dots)"/><g transform="translate(256 256) scale(.78) translate(-256 -256)">${art}</g></svg>`);
+  }
+  return scope(`<svg viewBox="0 0 512 512" class="logo-svg" aria-hidden="true"><defs>${defs}</defs>
+    <rect x="26" y="32" width="480" height="472" rx="112" fill="${INK}" opacity=".28"/>
+    <rect x="12" y="12" width="480" height="480" rx="112" fill="#fff" stroke="${INK}" stroke-width="7"/>
+    <rect x="40" y="40" width="432" height="432" rx="92" fill="url(#pbg)"/>
+    <rect x="40" y="40" width="432" height="432" rx="92" fill="url(#dots)"/>
+    <g clip-path="url(#pin)">${art}</g>
+    <rect x="40" y="40" width="432" height="432" rx="92" fill="none" stroke="${INK}" stroke-width="6"/></svg>`);
+}
+
+const confettiBits = (pts) => pts.map(([x, y, c, r, k]) => (k === 'c' ? `<circle cx="${x}" cy="${y}" r="${r}" fill="${c}" stroke="${INK}" stroke-width="4"/>` : `<rect x="${x - r}" y="${y - r / 2.4}" width="${r * 2}" height="${r / 1.2}" rx="3" fill="${c}" stroke="${INK}" stroke-width="4" transform="rotate(${(x * 7 + y) % 90 - 45} ${x} ${y})"/>`)).join('');
+
+function pPartyPit() {
+  const art = `${confettiBits([[110, 120, '#ffd166', 16, 'r'], [400, 110, '#06d6a0', 14, 'c'], [420, 400, '#ff8c42', 16, 'r'], [100, 410, '#8e6cff', 13, 'c'], [380, 250, '#ffd166', 10, 'c']])}
+    <g transform="rotate(-8 256 256)">
+      <text x="268" y="250" text-anchor="middle" font-family="${DISPLAY}" font-weight="800" font-size="150" fill="#2e86de">PARTY</text>
+      <text x="256" y="238" text-anchor="middle" font-family="${DISPLAY}" font-weight="800" font-size="150" fill="#fff" stroke="${INK}" stroke-width="10" paint-order="stroke">PARTY</text>
+      <text x="268" y="392" text-anchor="middle" font-family="${DISPLAY}" font-weight="800" font-size="170" fill="#2e86de">PIT</text>
+      <text x="256" y="380" text-anchor="middle" font-family="${DISPLAY}" font-weight="800" font-size="170" fill="#ffd166" stroke="${INK}" stroke-width="10" paint-order="stroke">PIT</text>
+    </g>`;
+  return { bg: '#ff5c8a', bg2: '#ff7aa0', art };
+}
+
+function pHft() {
+  const art = `${confettiBits([[105, 110, '#ffd166', 15, 'r'], [410, 120, '#06d6a0', 13, 'c'], [95, 400, '#2e86de', 14, 'c'], [420, 410, '#ffd166', 16, 'r']])}
+    <g transform="rotate(-7 256 256)">
+      <path d="M126 160Q126 112 174 112H338Q386 112 386 160V292Q386 340 338 340H262L198 398L210 340H174Q126 340 126 292Z" fill="${INK}" transform="translate(12 14)"/>
+      <path d="M126 160Q126 112 174 112H338Q386 112 386 160V292Q386 340 338 340H262L198 398L210 340H174Q126 340 126 292Z" fill="#fff" stroke="${INK}" stroke-width="9" stroke-linejoin="round"/>
+      <text x="264" y="300" text-anchor="middle" font-family="${ZH}" font-size="170" fill="#2e86de">嗨</text>
+      <text x="256" y="292" text-anchor="middle" font-family="${ZH}" font-size="170" fill="#ff5c8a" stroke="${INK}" stroke-width="6" paint-order="stroke">嗨</text>
+    </g>`;
+  return { bg: '#ff5c8a', bg2: '#ff86a8', art };
+}
+
+function pLandlords() {
+  const art = `<g transform="rotate(-6 256 270)">
+      <rect x="150" y="240" width="220" height="170" rx="10" fill="${INK}" transform="translate(12 14)"/>
+      <path d="M118 252L256 130L394 252Z" fill="${INK}" transform="translate(12 14)"/>
+      <rect x="150" y="240" width="220" height="170" rx="10" fill="#ffd166" stroke="${INK}" stroke-width="9"/>
+      <path d="M118 252L256 130L394 252Z" fill="#ef476f" stroke="${INK}" stroke-width="9" stroke-linejoin="round"/>
+      <rect x="230" y="320" width="56" height="90" rx="6" fill="#2e86de" stroke="${INK}" stroke-width="7"/>
+      <rect x="172" y="272" width="44" height="40" rx="5" fill="#fff" stroke="${INK}" stroke-width="6"/>
+      <rect x="304" y="272" width="44" height="40" rx="5" fill="#fff" stroke="${INK}" stroke-width="6"/>
+    </g>
+    <g transform="translate(372 132)"><circle r="54" fill="${INK}" transform="translate(8 10)"/><circle r="54" fill="#ffd166" stroke="${INK}" stroke-width="8"/><text y="22" text-anchor="middle" font-family="${DISPLAY}" font-weight="800" font-size="64" fill="${INK}">$</text></g>`;
+  return { bg: '#2e86de', bg2: '#4da0ec', art };
+}
+
+function pMeow() {
+  const art = `<g transform="rotate(-5 256 270)">
+      <path d="M140 210L150 110L222 168Q256 158 290 168L362 110L372 210Q392 250 384 300Q368 388 256 398Q144 388 128 300Q120 250 140 210Z" fill="${INK}" transform="translate(12 14)"/>
+      <path d="M140 210L150 110L222 168Q256 158 290 168L362 110L372 210Q392 250 384 300Q368 388 256 398Q144 388 128 300Q120 250 140 210Z" fill="#ff8c42" stroke="${INK}" stroke-width="9" stroke-linejoin="round"/>
+      <rect x="146" y="232" width="220" height="74" rx="37" fill="#ffd166" stroke="${INK}" stroke-width="8"/>
+      <circle cx="206" cy="269" r="27" fill="#06d6a0" stroke="${INK}" stroke-width="7"/><circle cx="306" cy="269" r="27" fill="#06d6a0" stroke="${INK}" stroke-width="7"/>
+      <circle cx="206" cy="269" r="9" fill="${INK}"/><circle cx="306" cy="269" r="9" fill="${INK}"/>
+      <path d="M236 334Q256 352 276 334" fill="none" stroke="${INK}" stroke-width="8" stroke-linecap="round"/>
+      <path d="M150 330H96M150 350H100M362 330H416M362 350H412" stroke="${INK}" stroke-width="6" stroke-linecap="round"/>
+    </g>
+    <g transform="translate(118 404)"><circle r="38" fill="#ffd166" stroke="${INK}" stroke-width="7"/><path d="M0 -6L-20 -30A38 38 0 0 1 20 -30Z M6 4L32 -2A38 38 0 0 1 12 32Z M-6 4L-12 32A38 38 0 0 1 -32 -2Z" fill="${INK}"/><circle r="7" fill="#ffd166" stroke="${INK}" stroke-width="4"/></g>`;
+  return { bg: '#06d6a0', bg2: '#3ae0b4', art };
+}
+
+function pTT() {
+  const art = `<g transform="rotate(-8 256 256)">
+      <path d="M150 400L338 140" stroke="${INK}" stroke-width="34" stroke-linecap="round" transform="translate(10 12)"/>
+      <path d="M150 400L338 140" stroke="#8a5a2b" stroke-width="26" stroke-linecap="round"/>
+      <path d="M262 112Q350 104 406 176Q352 150 300 160Z" fill="#c9d1e0" stroke="${INK}" stroke-width="8" stroke-linejoin="round"/>
+    </g>
+    <g transform="translate(330 300)">
+      <rect x="-56" y="-70" width="112" height="140" rx="16" fill="${INK}" transform="translate(10 12)"/>
+      <rect x="-56" y="-70" width="112" height="140" rx="16" fill="#ffd166" stroke="${INK}" stroke-width="8"/>
+      <path d="M-30 -70V-96H30V-70" fill="none" stroke="${INK}" stroke-width="8"/>
+      <circle r="30" fill="#fff6c8" stroke="${INK}" stroke-width="6"/><path d="M0 -14Q12 0 0 16Q-12 0 0 -14Z" fill="#ff8c42"/>
+    </g>
+    <text x="150" y="196" text-anchor="middle" font-family="${DISPLAY}" font-weight="800" font-size="110" fill="#fff" stroke="${INK}" stroke-width="8" paint-order="stroke" transform="rotate(-10 150 196)">?</text>`;
+  return { bg: '#ff8c42', bg2: '#ffa462', art };
+}
+
+function pDealRush() {
+  const card = (rot, fill, sym) => `<g transform="rotate(${rot} 256 420)"><rect x="178" y="120" width="156" height="216" rx="18" fill="${INK}" transform="translate(9 11)"/><rect x="178" y="120" width="156" height="216" rx="18" fill="${fill}" stroke="${INK}" stroke-width="8"/><text x="256" y="252" text-anchor="middle" font-family="${DISPLAY}" font-weight="800" font-size="80" fill="${INK}">${sym}</text></g>`;
+  const art = `${card(-24, '#ffd166', '$')}${card(0, '#fff', '')}<g transform="translate(256 240)"><rect x="-44" y="-20" width="26" height="60" fill="#2e86de" stroke="${INK}" stroke-width="5"/><rect x="-14" y="-50" width="28" height="90" fill="#ff8c42" stroke="${INK}" stroke-width="5"/><rect x="18" y="-8" width="26" height="48" fill="#06d6a0" stroke="${INK}" stroke-width="5"/></g>${card(24, '#ff5c8a', '⇄')}
+    <path d="M300 70L232 200H284L246 320L364 160H304L344 70Z" fill="#ffd166" stroke="${INK}" stroke-width="12" stroke-linejoin="round" transform="translate(196 18) scale(.6)"/>`;
+  return { bg: '#2e86de', bg2: '#14b5d6', art };
+}
+
+function pMmcc() {
+  const art = `<g transform="rotate(-9 256 270)">
+      <rect x="150" y="120" width="212" height="280" rx="22" fill="${INK}" transform="translate(12 14)"/>
+      <rect x="150" y="120" width="212" height="280" rx="22" fill="#fff" stroke="${INK}" stroke-width="9"/>
+      <circle cx="256" cy="262" r="72" fill="#ffd166" stroke="${INK}" stroke-width="8"/>
+      <path d="M212 270Q256 330 300 270Z" fill="${INK}"/><path d="M220 276Q256 300 292 276" fill="#fff"/>
+      <path d="M222 236L244 246M290 236L268 246" stroke="${INK}" stroke-width="9" stroke-linecap="round"/>
+      <path d="M196 206L208 168L230 200M316 206L304 168L282 200" fill="#ef476f" stroke="${INK}" stroke-width="7" stroke-linejoin="round"/>
+      <path d="M176 360H336" stroke="${INK}" stroke-width="7" stroke-dasharray="14 12"/>
+    </g>`;
+  return { bg: '#8e6cff', bg2: '#a58bff', art };
+}
+
 const word = (text, { font, fill, ink, size = 52, y = 450, spacing = 2 }) => `
   <rect x="40" y="${y - size - 18}" width="432" height="${size + 44}" fill="${ink}" opacity=".78"/>
   <text x="256" y="${y}" text-anchor="middle" font-family="${font}" font-weight="800" font-size="${size}" letter-spacing="${spacing}" fill="${fill}" stroke="${ink}" stroke-width="6" stroke-linejoin="round" paint-order="stroke">${text}</text>`;
 
 const DESIGNS = {
+  landlords: {},
+  'mean-meme-card-club': {},
   'hi-fan-tian': {
     a: [hftBubble, (k) => word('嗨翻天', { font: CJK, fill: '#ffcf3d', ink: k, size: 62, spacing: 8 })],
     b: [hftMic, (k) => word('嗨翻天', { font: CJK, fill: '#fffbe6', ink: k, size: 62, spacing: 8 })],
@@ -322,9 +433,12 @@ const DESIGNS = {
   },
 };
 
-export const CHOSEN = { 'hi-fan-tian': 'a', 'tunnel-traitors': 'a', meowltdown: 'a', 'party-pit': 'c', 'deal-rush': 'a' };
+const PAPER = { 'party-pit': pPartyPit, 'hi-fan-tian': pHft, landlords: pLandlords, meowltdown: pMeow, 'tunnel-traitors': pTT, 'deal-rush': pDealRush, 'mean-meme-card-club': pMmcc };
+
+export const CHOSEN = { 'hi-fan-tian': 'p', 'tunnel-traitors': 'p', meowltdown: 'p', 'party-pit': 'p', 'deal-rush': 'p', landlords: 'p', 'mean-meme-card-club': 'p' };
 
 export function logo(game, { variant = CHOSEN[game], text = false, bleed = false } = {}) {
+  if (variant === 'p' && PAPER[game]) return paper({ ...PAPER[game](), bleed });
   const [make, wm] = DESIGNS[game][variant];
   const d = make();
   return tile({ ...d, bleed, word: text && !bleed ? wm(d.ink) : '' });

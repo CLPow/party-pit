@@ -8,15 +8,13 @@
   <link rel="icon" type="image/png" sizes="64x64" href="hub/favicon-64.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@600;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
   <style>
-    :root { --bg: #140b1f; --panel: rgba(255,255,255,.05); --line: rgba(255,255,255,.1); --ink: #f6f1ff; --muted: #b3a6c9; --gold: #ff3d8b; --green: #c6ff3d; --red: #ff5a5a; --blue: #7c5cff; color-scheme: dark; }
-    :root[data-theme="light"] { --bg: #f7f4fb; --panel: #fff; --line: #e6dff0; --ink: #1d1428; --muted: #6b5d80; --gold: #d81b6a; --green: #4f7a00; --red: #c9184a; --blue: #5b3ee0; color-scheme: light; }
-    @media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) { --bg: #f7f4fb; --panel: #fff; --line: #e6dff0; --ink: #1d1428; --muted: #6b5d80; --gold: #d81b6a; --green: #4f7a00; --red: #c9184a; --blue: #5b3ee0; color-scheme: light; } }
+    :root { --bg: #f4ead8; --panel: #fffdf6; --line: rgba(43,42,76,.18); --ink: #2b2a4c; --muted: #5e5b86; --gold: #ff5c8a; --green: #079b75; --red: #ef476f; --blue: #2e86de; color-scheme: light; }
     * { box-sizing: border-box; }
-    body { margin: 0; background: var(--bg); color: var(--ink); font-family: Inter, system-ui, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--ink); font-family: Nunito, system-ui, sans-serif; background-image: radial-gradient(rgba(43,42,76,.07) 1px, transparent 1.4px); background-size: 6px 6px; }
     .wrap { max-width: 1180px; margin: 0 auto; padding: 20px 16px 48px; }
-    h1 { font-family: 'Bricolage Grotesque', sans-serif; margin: 0; font-size: 1.7rem; }
+    h1 { font-family: 'Baloo 2', sans-serif; margin: 0; font-size: 1.7rem; }
     h1 span { color: var(--gold); }
     header { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 18px; }
     .grow { flex: 1; }
@@ -28,10 +26,10 @@
     .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(125px, 1fr)); gap: 12px; margin-bottom: 16px; }
     .tile { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px; }
     .tile .k { color: var(--muted); font-size: .76rem; text-transform: uppercase; letter-spacing: .06em; font-weight: 600; }
-    .tile .v { font-family: 'Bricolage Grotesque', sans-serif; font-size: 2rem; font-weight: 700; }
+    .tile .v { font-family: 'Baloo 2', sans-serif; font-size: 2rem; font-weight: 700; }
     .tile.hl .v { color: var(--gold); }
     .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 16px; margin-bottom: 16px; }
-    .panel h2 { margin: 0 0 4px; font-size: 1.08rem; font-family: 'Bricolage Grotesque', sans-serif; }
+    .panel h2 { margin: 0 0 4px; font-size: 1.08rem; font-family: 'Baloo 2', sans-serif; }
     .panel .sub { color: var(--muted); font-size: .85rem; margin: 0 0 12px; }
     .chart { display: flex; align-items: flex-end; gap: 3px; height: 150px; border-bottom: 1px solid var(--line); }
     .bar { flex: 1; background: var(--blue); border-radius: 4px 4px 0 0; min-height: 2px; opacity: .85; }
@@ -66,6 +64,11 @@
     .tabs { display: flex; gap: 6px; margin-bottom: 12px; flex-wrap: wrap; }
     .tab { border: 1px solid var(--line); background: transparent; border-radius: 999px; padding: 6px 14px; cursor: pointer; font-weight: 600; color: var(--muted); }
     .tab.on { background: var(--gold); color: #fff; border-color: transparent; }
+    .tile, .panel { border: 2px solid var(--ink); box-shadow: 3px 4px 0 rgba(43,42,76,.28); }
+    .btn, input, .tab { border: 2px solid var(--ink); }
+    .btn { box-shadow: 2px 3px 0 rgba(43,42,76,.28); font-family: 'Baloo 2', sans-serif; font-weight: 800; }
+    .btn:active { transform: translate(2px, 3px); box-shadow: none; }
+    .btn.gold, .tab.on { border-color: var(--ink); }
     @media (max-width: 700px) {
       .wrap { padding: 16px 14px 40px; }
       h1 { font-size: 1.35rem; width: 100%; }
@@ -96,7 +99,7 @@
   <div class="wrap">
     <div id="login" class="panel login" hidden>
       <h1>Party Pit <span>stats</span></h1>
-      <p class="muted">Enter the admin key to see who has been playing Landlords, Mean Meme Card Club, Tunnel Traitors and Meow-ltdown.</p>
+      <p class="muted">Enter the admin key to see who has been playing Party Pit games.</p>
       <form id="loginForm" style="display:flex;gap:8px"><input id="key" type="password" placeholder="Admin key" style="flex:1" autocomplete="current-password"><button class="btn gold">Open</button></form>
       <p id="loginErr" class="err"></p>
     </div>
@@ -127,7 +130,7 @@
     </div>
   </div>
   <div id="tip"></div>
-  <script type="importmap">{"imports":{"./shared/feedback.js":"./shared/feedback.js?v=mxc0tkip","./shared/logos.js":"./shared/logos.js?v=mxc0tkip","./shared/net.js":"./shared/net.js?v=mxc0tkip","./shared/perf.js":"./shared/perf.js?v=mxc0tkip","./shared/pwa.js":"./shared/pwa.js?v=mxc0tkip","./shared/voice.js":"./shared/voice.js?v=mxc0tkip"}}</script>
-  <script type="module" src="stats.js?v=mxc0tkip"></script>
+  <script type="importmap">{"imports":{"./shared/feedback.js":"./shared/feedback.js?v=mxd7rhzu","./shared/i18n.js":"./shared/i18n.js?v=mxd7rhzu","./shared/logos.js":"./shared/logos.js?v=mxd7rhzu","./shared/net.js":"./shared/net.js?v=mxd7rhzu","./shared/paper.js":"./shared/paper.js?v=mxd7rhzu","./shared/perf.js":"./shared/perf.js?v=mxd7rhzu","./shared/pwa.js":"./shared/pwa.js?v=mxd7rhzu","./shared/voice.js":"./shared/voice.js?v=mxd7rhzu"}}</script>
+  <script type="module" src="stats.js?v=mxd7rhzu"></script>
 </body>
 </html>

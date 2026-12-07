@@ -1,4 +1,8 @@
+import { note, confetti as ppConfetti } from '../../shared/paper.js';
+import { particleScale } from '../../shared/perf.js';
+
 const gsap = window.gsap;
+const lowFx = () => document.body.classList.contains('q-low') || matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 let actx = null;
 let muted = false;
@@ -174,7 +178,9 @@ function loop() {
   else running = false;
 }
 
-export function burst(x, y, { colors = ['#ffd166', '#fff'], n = 26, speed = 5, g = 0.12, size = 4, life = 55, shape = 'circle' } = {}) {
+export function burst(x, y, { colors = ['#ffd166', '#2e86de'], n = 26, speed = 5, g = 0.12, size = 4, life = 55, shape = 'circle' } = {}) {
+  if (lowFx()) return;
+  n = Math.max(4, Math.round(n * particleScale()));
   for (let i = 0; i < n; i++) {
     const a = Math.random() * Math.PI * 2;
     const v = speed * (0.3 + Math.random());
@@ -192,7 +198,7 @@ export const center = (el) => {
   return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
 };
 
-export function floatText(x, y, text, { color = '#fff', size = 22, rise = 70, dur = 1.5 } = {}) {
+export function floatText(x, y, text, { color = '#2b2a4c', size = 22, rise = 70, dur = 1.2 } = {}) {
   const d = document.createElement('div');
   d.className = 'float-text';
   d.textContent = text;
@@ -201,41 +207,54 @@ export function floatText(x, y, text, { color = '#fff', size = 22, rise = 70, du
   layer().append(d);
   gsap.set(d, { x, y, xPercent: -50, yPercent: -50 });
   gsap.timeline({ onComplete: () => d.remove() })
-    .from(d, { scale: 0.3, duration: 0.3, ease: 'back.out(3)' })
+    .from(d, { scale: 0.4, duration: 0.22, ease: 'back.out(3)' })
     .to(d, { y: y - rise, duration: dur, ease: 'power2.out' }, 0)
-    .to(d, { opacity: 0, duration: 0.4 }, dur - 0.3);
+    .to(d, { opacity: 0, duration: 0.3 }, dur - 0.3);
+}
+
+export function stampAt(x, y, text, tone = 'gold') {
+  const d = document.createElement('div');
+  d.className = 'fx-stamp ' + tone;
+  d.textContent = text;
+  layer().append(d);
+  gsap.set(d, { x, y, xPercent: -50, yPercent: -50, rotation: -8 });
+  gsap.timeline({ onComplete: () => d.remove() })
+    .from(d, { scale: 2.2, opacity: 0, duration: 0.18, ease: 'power4.in' })
+    .to(d, { opacity: 0, y: y - 16, duration: 0.3 }, 1.1);
 }
 
 export function flyCoins(a, b, n = 6, speed = 1) {
   if (!a || !b) return Promise.resolve();
+  if (lowFx()) { sfx.coin(); return wait(200); }
   const jobs = [];
   for (let k = 0; k < n; k++) {
     const c = document.createElement('div');
-    c.className = 'coin';
-    c.textContent = '$';
+    c.className = 'note-bill';
+    c.innerHTML = '<b>$</b>';
     layer().append(c);
-    const mx = (a.x + b.x) / 2 + (Math.random() - 0.5) * 160;
-    const my = Math.min(a.y, b.y) - 70 - Math.random() * 90;
-    gsap.set(c, { x: a.x - 12, y: a.y - 12, scale: 0.3, opacity: 0 });
+    const mx = (a.x + b.x) / 2 + (Math.random() - 0.5) * 120;
+    const my = Math.min(a.y, b.y) - 40 - Math.random() * 60;
+    gsap.set(c, { x: a.x - 18, y: a.y - 10, scale: 0.4, opacity: 0, rotation: (Math.random() - 0.5) * 30 });
     jobs.push(
       gsap.timeline({ delay: (k * 0.06) / speed, onComplete: () => { c.remove(); if (k % 2 === 0) sfx.coin(); } })
-        .to(c, { opacity: 1, scale: 1, duration: 0.12 })
-        .to(c, { keyframes: { x: [mx - 12, b.x - 12], y: [my - 12, b.y - 12] }, rotation: 540, duration: 0.7 / speed, ease: 'power1.inOut' }, 0)
-        .to(c, { scale: 0.5, opacity: 0, duration: 0.12 }, `>-0.08`)
+        .to(c, { opacity: 1, scale: 1, duration: 0.1 })
+        .to(c, { keyframes: { x: [mx - 18, b.x - 18], y: [my - 10, b.y - 10] }, rotation: (Math.random() - 0.5) * 40, duration: 0.55 / speed, ease: 'power1.inOut' }, 0)
+        .to(c, { scale: 0.5, opacity: 0, duration: 0.1 }, '>-0.06')
         .then(),
     );
   }
   return Promise.all(jobs);
 }
 
-export function banner(title, sub = '', color = '#ffd166', hold = 1.1) {
+const TONES = { gold: '#ffd166', red: '#ef476f', blue: '#2e86de', green: '#06d6a0', orange: '#ff8c42' };
+export function banner(title, sub = '', tone = 'gold', hold = 1.1) {
   const b = document.createElement('div');
   b.className = 'banner';
-  b.style.setProperty('--c', color);
-  const t = document.createElement('div');
-  t.className = 'banner-title';
-  t.textContent = title;
-  b.append(t);
+  b.style.setProperty('--c', TONES[tone] || tone);
+  const tt = document.createElement('div');
+  tt.className = 'banner-title';
+  tt.textContent = title;
+  b.append(tt);
   if (sub) {
     const s = document.createElement('div');
     s.className = 'banner-sub';
@@ -243,46 +262,35 @@ export function banner(title, sub = '', color = '#ffd166', hold = 1.1) {
     b.append(s);
   }
   layer().append(b);
+  const h = Math.min(1, hold);
+  if (lowFx()) return wait(400 + h * 1000).then(() => b.remove());
   return gsap.timeline({ onComplete: () => b.remove() })
-    .fromTo(b, { scale: 0.2, rotation: -8, opacity: 0 }, { scale: 1, rotation: 0, opacity: 1, duration: 0.5, ease: 'back.out(2.2)' })
-    .fromTo(t, { letterSpacing: '0.4em' }, { letterSpacing: '0.04em', duration: 0.6, ease: 'power3.out' }, 0)
-    .to(b, { y: -40, opacity: 0, scale: 0.9, duration: 0.35, ease: 'power2.in' }, 0.5 + hold)
+    .fromTo(b, { scale: 1.8, rotation: -14, opacity: 0 }, { scale: 1, rotation: -3, opacity: 1, duration: 0.22, ease: 'power4.in' })
+    .to(b, { y: -30, opacity: 0, duration: 0.22, ease: 'power2.in' }, 0.22 + h)
     .then();
 }
 
 export function shake(el, power = 10) {
-  gsap.fromTo(el, { x: -power, y: power / 2 }, { x: 0, y: 0, duration: 0.6, ease: 'elastic.out(1.2, 0.2)' });
+  if (!el || lowFx()) return;
+  gsap.fromTo(el, { x: -power * 0.6 }, { x: 0, duration: 0.38, ease: 'elastic.out(1.2, 0.25)', clearProps: 'x' });
 }
 
-export function confetti(x, y, colors) {
-  if (window.confetti) {
-    window.confetti({ particleCount: 110, spread: 85, startVelocity: 38, origin: { x: x / innerWidth, y: y / innerHeight }, colors, zIndex: 9999 });
-  } else burst(x, y, { colors: colors || ['#ffd166', '#ef476f', '#06d6a0', '#118ab2'], n: 80, speed: 9, shape: 'shard', size: 5 });
+export function confetti(x, y) {
+  ppConfetti(x, y, 40);
 }
 
-export function fireworks(seconds = 4) {
-  const end = Date.now() + seconds * 1000;
-  const colors = ['#ffd166', '#ef476f', '#06d6a0', '#4cc9f0', '#f72585', '#fff'];
-  const id = setInterval(() => {
-    if (Date.now() > end) { clearInterval(id); return; }
-    const x = innerWidth * (0.15 + Math.random() * 0.7);
-    const y = innerHeight * (0.15 + Math.random() * 0.4);
-    if (window.confetti) {
-      window.confetti({ particleCount: 60, spread: 360, startVelocity: 28, gravity: 0.9, ticks: 120, origin: { x: x / innerWidth, y: y / innerHeight }, colors, zIndex: 9999 });
-    } else burst(x, y, { colors, n: 60, speed: 7, shape: 'star', size: 5 });
-    sfx.pop();
-  }, 380);
+export function fireworks(seconds = 3) {
+  const shots = Math.max(1, Math.round(seconds * 1.4));
+  for (let k = 0; k < shots; k++) {
+    setTimeout(() => { ppConfetti(innerWidth * (0.2 + Math.random() * 0.6), innerHeight * (0.2 + Math.random() * 0.3), 36); sfx.pop(); }, 1500 + k * 420);
+  }
 }
 
 export function toast(msg, kind = '') {
-  const box = document.getElementById('toasts');
-  const t = document.createElement('div');
-  t.className = 'toast ' + kind;
-  t.textContent = msg;
-  box.append(t);
-  gsap.timeline({ onComplete: () => t.remove() })
-    .from(t, { y: -30, opacity: 0, scale: 0.8, duration: 0.35, ease: 'back.out(2)' })
-    .to(t, { opacity: 0, y: -10, duration: 0.3 }, 3.2);
+  note(msg);
+  const box = document.querySelector('.pp-toasts');
+  const last = box && box.lastElementChild;
+  if (last && kind) last.classList.add(kind);
 }
 
 export const wait = (ms) => new Promise((r) => setTimeout(r, ms));

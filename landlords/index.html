@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="zh-Hans">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, interactive-widget=resizes-content, viewport-fit=cover">
@@ -9,202 +9,190 @@
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="Landlords">
-  <meta name="description" content="Landlords: an animated online property-trading board game for up to 32 players. Free, in your browser.">
-  <meta name="theme-color" content="#0c1222">
-  <title>Landlords</title>
+  <meta name="apple-mobile-web-app-title" content="大地主">
+  <meta name="description" content="大地主 Landlords：2–32 人的线上地产大亨棋盘游戏，买城市、盖房子、收租金，免下载免注册。An online property-trading board game for 2–32 players.">
+  <meta name="theme-color" content="#f4ead8">
+  <title>大地主 Landlords</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=mxc0tkip">
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@600;800&family=ZCOOL+KuaiLe&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="../shared/pp.css?v=mxd7rhzu">
+  <link rel="stylesheet" href="../shared/shell.css?v=mxd7rhzu">
+  <link rel="stylesheet" href="css/style.css?v=mxd7rhzu">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
-  <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+  <script async src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
+  <script async src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 </head>
-<body>
-  <div id="bg" aria-hidden="true"></div>
-
-  <section id="home" class="screen active">
-    <a href="../" class="pp-back" style="position:absolute;left:max(12px,env(safe-area-inset-left));top:max(10px,env(safe-area-inset-top));z-index:50;padding:6px 12px;border-radius:999px;background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.18);color:#fff;font:700 13px Inter,system-ui,sans-serif;text-decoration:none">◀ Party Pit</a>
-    <form id="homeForm" class="home-card" autocomplete="off" novalidate>
-      <button type="submit" id="implicitSubmit" class="sr-only" tabindex="-1" aria-hidden="true"></button>
-      <h1 class="logo-big"><span class="l1">LAND</span><span class="l2">LORDS</span></h1>
-      <p class="tag">Buy the world, one city at a time. 2 to 32 players, right in your browser.</p>
-      <label class="field">Your name
-        <input id="nameIn" maxlength="16" autocomplete="nickname" enterkeyhint="go" placeholder="e.g. Mogul Mia">
-      </label>
-      <div class="field">Pick your token</div>
-      <div id="emojiPick" class="emoji-pick"></div>
-      <div class="home-actions">
-        <button id="createBtn" type="button" class="btn primary big">✨ Create a room</button>
-        <div class="or">or join a friend</div>
-        <div class="join-row">
-          <input id="codeIn" placeholder="ROOM CODE" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go">
-          <button id="joinBtn" type="button" class="btn big">Join</button>
-        </div>
+<body class="pp">
+  <section id="home" class="screen sh-screen active">
+    <div class="sh-home">
+      <div class="sh-home-top">
+        <a class="sh-back" href="../" data-t="back"></a>
+        <button class="pp-chip" data-act="lang" id="homeLang" type="button"></button>
       </div>
-      <p id="homeStatus" class="status"></p>
-      <div id="installBox" class="install-box" hidden>
-        <button id="installBtn" type="button" class="btn install-btn">📲 Install Landlords as an app</button>
-        <p id="installHint" class="install-hint" hidden></p>
+      <div class="sh-home-grid">
+        <form id="homeForm" class="pp-card sh-home-card" autocomplete="off" novalidate>
+          <button type="submit" class="sr-only" tabindex="-1" aria-hidden="true"></button>
+          <div id="heroLogo" class="sh-logo" role="img"></div>
+          <h1 class="sh-gname" data-t="gameName"></h1>
+          <p class="sh-tagline" data-t="tagline"></p>
+          <div class="sh-me">
+            <button type="button" id="meAv" class="ll-av big sh-av" data-t-title="pickToken"></button>
+            <div class="grow">
+              <label class="sh-label" for="nameIn" data-t="yourName"></label>
+              <div class="sh-row">
+                <input id="nameIn" class="pp-input grow" maxlength="16" autocomplete="nickname" enterkeyhint="go">
+                <button type="button" id="randName" class="sh-icon" data-t-title="randomName">🎲</button>
+              </div>
+            </div>
+          </div>
+          <button id="createBtn" type="button" class="pp-btn primary big wide" data-t="create"></button>
+          <div class="sh-row">
+            <input id="codeIn" class="pp-input pp-code grow" placeholder="ABCDE" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go">
+            <button id="joinBtn" type="button" class="pp-btn big ll-join" data-t="join"></button>
+          </div>
+          <p id="homeStatus" class="ll-status"></p>
+          <div id="resumeBox" class="pp-note ll-resume" hidden><span id="resumeTxt"></span><button type="button" class="pp-btn small" id="resumeBtn" data-t="resume"></button><button type="button" class="sh-link" id="forgetBtn" data-t="forget"></button></div>
+          <div id="installBox" hidden><button id="installBtn" type="button" class="pp-btn ghost wide" data-t="install"></button><p id="installHint" class="sh-fine" hidden></p></div>
+          <p class="sh-fine"><button type="button" class="sh-link" data-act="rules" data-t="howToPlay"></button> · <button type="button" class="sh-link" data-act="credits" data-t="credits"></button></p>
+        </form>
+        <div class="pp-tape both sh-how" id="howCard"></div>
       </div>
-    </form>
+    </div>
   </section>
 
-  <section id="lobby" class="screen">
-    <div class="lobby-card">
-      <div class="room-head">
-        <div class="kicker">Room code</div>
-        <div id="roomCode" class="room-code">-----</div>
-        <button id="copyLink" class="btn small">🔗 Copy invite link</button>
-        <button class="btn small" data-ppv hidden>🎙 Voice</button>
+  <section id="lobby" class="screen sh-screen">
+    <header class="sh-top">
+      <div class="sh-brand"><span data-t="gameName"></span><button class="sh-code" id="topCode" type="button"></button></div>
+      <div class="sh-tools">
+        <button class="sh-icon" data-ppv hidden>🎙</button>
+        <button class="sh-icon txt" data-act="lang" id="lobbyLang" type="button"></button>
+        <button class="sh-icon" data-act="menu" data-t-title="menu" type="button">☰</button>
       </div>
-      <div id="lobbyCount" class="lobby-count"></div>
-      <div id="lobbyPlayers" class="lobby-players"></div>
-      <div class="mode-title">Game mode</div>
-      <div id="modePick" class="mode-pick"></div>
-      <div class="mode-title packs-title">Expansion packs <button id="packAll" type="button" class="btn tiny">Turn all on</button></div>
-      <div id="packPick" class="pack-pick"></div>
-      <div id="housePick" class="house-pick" hidden></div>
-      <div id="hostControls" class="host-controls">
-        <div class="settings">
-          <label id="minutesWrap">Time limit
-            <select id="setMinutes">
-              <option value="5">5 min</option>
-              <option value="10">10 min</option>
-              <option value="15">15 min</option>
-              <option value="20">20 min</option>
-              <option value="30">30 min</option>
-              <option value="45">45 min</option>
-              <option value="60">60 min</option>
-            </select>
-          </label>
-          <label id="roundsWrap">Rounds
-            <select id="setRounds">
-              <option value="5">5 rounds</option>
-              <option value="10">10 rounds</option>
-              <option value="15">15 rounds</option>
-              <option value="20">20 rounds</option>
-              <option value="30">30 rounds</option>
-            </select>
-          </label>
-          <label>Starting cash
-            <select id="setCash">
-              <option value="1000">$1,000</option>
-              <option value="1500">$1,500</option>
-              <option value="2000">$2,000</option>
-              <option value="3000">$3,000</option>
-            </select>
-          </label>
-          <label>Turn timer
-            <select id="setTimer">
-              <option value="20">20 s</option>
-              <option value="30">30 s</option>
-              <option value="45">45 s</option>
-              <option value="60">60 s</option>
-              <option value="90">90 s</option>
-            </select>
-          </label>
-        </div>
-        <div class="host-buttons">
-          <button id="addBotBtn" class="btn">🤖 Add a bot</button>
-          <button id="startBtn" class="btn primary big">🚀 Start game</button>
+    </header>
+    <div class="sh-lobby">
+      <div class="sh-col">
+        <div class="pp-card sh-panel">
+          <div class="sh-head"><h2 data-t="players"></h2><span id="lobbyCount" class="sh-count"></span></div>
+          <div id="lobbyPlayers" class="sh-seats"></div>
+          <div class="ll-lob-btns"><button id="addBotBtn" type="button" class="pp-btn small ghost" data-t="addBot"></button></div>
         </div>
       </div>
-      <div id="waitMsg" class="wait-msg"><span class="dots">Waiting for the host to start</span></div>
+      <div class="sh-col">
+        <div class="pp-card sh-panel ll-setpanel">
+          <div class="ll-sethead">
+            <div class="ll-mini-logo" id="lobbyLogo"></div>
+            <div class="grow"><h2 data-t="gameName"></h2><p class="ll-blurb" data-t="blurb"></p></div>
+            <button type="button" class="pp-btn small ghost" data-act="rules" data-t="howToPlay"></button>
+          </div>
+          <div id="presets" class="sh-presets"></div>
+          <div class="ll-sub" data-t="packsTitle"></div>
+          <div id="packChips" class="sh-chips"></div>
+          <div id="setSummary" class="ll-summary"></div>
+        </div>
+      </div>
+    </div>
+    <div class="sh-foot">
+      <button type="button" class="pp-btn big ghost ll-invite" id="inviteBtn"><span>🔗</span><b data-t="invite"></b></button>
+      <div class="sh-start">
+        <button type="button" class="pp-btn big primary" id="startBtn" data-t="start"></button>
+        <div id="startWhy" class="sh-why"></div>
+      </div>
     </div>
   </section>
 
   <section id="game" class="screen">
-    <div id="hudTop" class="hud-top"></div>
-    <div id="viewport">
-      <div id="stage">
-        <div id="board">
-          <div id="center">
-            <div class="center-bg"></div>
-            <div id="logo" class="logo"><span>LAND</span><span>LORDS</span></div>
-            <div id="turnBanner" class="turn-banner">
-              <div class="tb-avatar avatar"></div>
-              <div class="tb-text"><div class="tb-name"></div><div class="tb-round"></div></div>
-              <svg class="ring" viewBox="0 0 44 44"><circle class="ring-bg" cx="22" cy="22" r="19"/><circle class="ring-fg" cx="22" cy="22" r="19"/></svg>
-              <button id="accuseBtn" class="accuse-btn" type="button" hidden title="Accuse someone of cheating">🚨</button>
+    <header class="sh-top" id="gTop">
+      <div class="sh-title"><b id="phaseTitle"></b><small id="phaseSub"></small></div>
+      <div class="sh-tools">
+        <div id="timer" class="sh-timer" hidden><i></i><b></b></div>
+        <button id="accuseBtn" class="sh-icon" type="button" hidden data-t-title="accuse">🚨</button>
+        <button class="sh-icon" data-ppv hidden>🎙</button>
+        <button class="sh-icon" id="scoreBtn" type="button" data-t-title="scoreboard">🏆</button>
+        <button class="sh-icon" data-act="menu" type="button" data-t-title="menu">☰</button>
+      </div>
+    </header>
+    <div id="turnStrip" class="sh-turn-strip" hidden></div>
+    <div class="g-main">
+      <div id="viewport">
+        <div id="stage">
+          <div id="board">
+            <div id="center">
+              <div class="map-bg" aria-hidden="true"><i class="river"></i><i class="park p1"></i><i class="park p2"></i><i class="lake"></i></div>
+              <div class="skyline-wrap"></div>
+              <div id="logo" class="center-logo"></div>
+              <div id="diceArea" class="dice-area">
+                <div class="die-wrap"><div id="die1" class="die"></div></div>
+                <div class="die-wrap"><div id="die2" class="die"></div></div>
+                <div class="die-wrap speed-wrap" hidden><div id="die3" class="die speed"></div></div>
+              </div>
+              <div class="decks">
+                <div class="deck fortune"><div class="deck-card"></div><div class="deck-card"></div><div class="deck-card top"><span>🍀</span><b data-t="fortune"></b></div></div>
+                <div class="deck treasury"><div class="deck-card"></div><div class="deck-card"></div><div class="deck-card top"><span>🏦</span><b data-t="treasury"></b></div></div>
+              </div>
             </div>
-            <div id="modeBar" class="mode-bar"><div class="mb-fill"></div><span class="mb-text"></span></div>
-            <div id="marketBar" class="market-bar" hidden></div>
-            <div id="diceArea" class="dice-area">
-              <div class="die-wrap"><div id="die1" class="die"></div></div>
-              <div class="die-wrap"><div id="die2" class="die"></div></div>
-              <div class="die-wrap speed-wrap" hidden><div id="die3" class="die speed"></div></div>
-            </div>
-            <div id="actions" class="actions"></div>
-            <div class="decks">
-              <div class="deck fortune"><div class="deck-card"></div><div class="deck-card"></div><div class="deck-card top"><span>❓</span>FORTUNE</div></div>
-              <div class="deck treasury"><div class="deck-card"></div><div class="deck-card"></div><div class="deck-card top"><span>💰</span>TREASURY</div></div>
-            </div>
-            <div id="buyBox" class="overlay-box"></div>
-            <div id="auctionBox" class="overlay-box"></div>
-            <div id="cardBox" class="overlay-box"></div>
+            <div id="ambient" aria-hidden="true"></div>
+            <div id="tokens"></div>
           </div>
-          <div id="ambient" aria-hidden="true"></div>
-          <div id="tokens"></div>
+        </div>
+        <div id="nowLine" class="sh-now idle"></div>
+        <div id="marketBar" class="market-bar" hidden></div>
+        <div class="cam-ctrls">
+          <button id="zoomIn" class="sh-icon" type="button" data-t-title="zoomIn">＋</button>
+          <button id="zoomOut" class="sh-icon" type="button" data-t-title="zoomOut">－</button>
+          <button id="zoomFit" class="sh-icon" type="button" data-t-title="zoomFit">⤢</button>
+          <button id="followBtn" class="sh-icon on" type="button" data-t-title="follow">🎯</button>
+        </div>
+        <div id="dock" class="g-dock">
+          <div id="meMini" class="me-mini"></div>
+          <div id="dockDice" class="dock-dice"></div>
+          <div id="actions" class="actions"></div>
         </div>
       </div>
-      <div id="deskTop" class="desk-top"></div>
-      <div id="deskDock" class="desk-dock"></div>
-      <div id="deskOverlay" class="desk-overlay"></div>
-      <div class="cam-ctrls">
-        <button id="zoomIn" class="icon-btn" title="Zoom in">＋</button>
-        <button id="zoomOut" class="icon-btn" title="Zoom out">－</button>
-        <button id="zoomFit" class="icon-btn" title="Fit board">⤢</button>
-        <button id="followBtn" class="icon-btn on" title="Follow the action">🎯</button>
-      </div>
-    </div>
-    <aside id="side">
-      <div class="sheet-head"><span class="sheet-title"></span><button id="sheetClose" class="icon-btn" type="button" title="Close">✕</button></div>
-      <div id="meBar" class="me-bar">
-        <div class="me-avatar avatar"></div>
-        <div class="me-info"><div class="me-name"></div><div class="me-cash">$0</div><div class="me-worth"></div></div>
-        <div class="me-btns">
-          <button class="icon-btn" data-ppv hidden>🎙</button>
-          <button id="tradeBtn" class="icon-btn" title="Trade">🤝</button>
-          <button id="endBtn" class="icon-btn" title="End game" hidden>🏁</button>
-          <button id="rulesBtn" class="icon-btn" title="How to play">📜</button>
-          <button id="muteBtn" class="icon-btn" title="Sound & motion">🔊</button>
+      <aside id="side">
+        <div class="sheet-head"><span class="sheet-title"></span><button id="sheetClose" class="sh-icon" type="button">✕</button></div>
+        <div id="meBar" class="me-bar">
+          <div class="me-avatar ll-av"></div>
+          <div class="me-info"><div class="me-name"></div><div class="me-cash">$0</div><div class="me-worth"></div></div>
+          <button id="tradeBtn" class="pp-btn small" type="button"><span>🤝</span><b data-t="trade"></b></button>
         </div>
-      </div>
-      <div id="myOffers" class="my-offers"></div>
-      <div class="side-title">Landlords <span id="aliveCount"></span></div>
-      <div id="players" class="players"></div>
-      <div id="emotes" class="emotes"></div>
-      <div id="feed" class="feed"></div>
-      <form id="chatForm" class="chat-form" autocomplete="off">
-        <input id="chatIn" maxlength="140" placeholder="Say something…">
-        <button class="btn small">Send</button>
-      </form>
-    </aside>
-    <div id="hudBottom" class="hud-bottom">
-      <div class="hb-main"></div>
-      <nav class="tabbar">
-        <button id="playersTab" class="tab" type="button"><span>👥</span>Players</button>
-        <button id="chatTab" class="tab" type="button"><span>💬</span>Chat<b id="chatBadge" class="badge" hidden>0</b></button>
-        <button id="tradeTab" class="tab" type="button"><span>🤝</span>Trade</button>
-        <button class="tab" type="button" data-ppv hidden><span>🎙</span>Voice</button>
-        <button id="rulesTab" class="tab" type="button"><span>📜</span>Rules</button>
-        <button id="muteTab" class="tab" type="button"><span>🔊</span>Sound</button>
-        <button id="endTab" class="tab" type="button" hidden><span>🏁</span>End</button>
-      </nav>
+        <div id="myOffers" class="my-offers"></div>
+        <div class="side-title"><span data-t="landlords"></span><span id="aliveCount"></span></div>
+        <div id="players" class="players"></div>
+        <div id="emotes" class="emotes"></div>
+        <div id="feed" class="feed"></div>
+        <form id="chatForm" class="chat-form" autocomplete="off">
+          <input id="chatIn" class="pp-input" maxlength="140" data-t-ph="sayPh">
+          <button class="pp-btn small primary" data-t="send"></button>
+        </form>
+      </aside>
     </div>
-    <div id="phoneOverlay"></div>
+    <nav class="tabbar">
+      <button id="playersTab" class="tab" type="button"><span>👥</span><b data-t="tabPlayers"></b></button>
+      <button id="chatTab" class="tab" type="button"><span>💬</span><b data-t="tabChat"></b><i id="chatBadge" class="badge" hidden>0</i></button>
+      <button id="tradeTab" class="tab" type="button"><span>🤝</span><b data-t="trade"></b></button>
+    </nav>
     <div id="sheetBackdrop"></div>
   </section>
 
-  <div id="modalRoot"></div>
+  <section id="results" class="screen sh-screen">
+    <header class="sh-top">
+      <div class="sh-title"><b id="resTitle"></b><small id="resSub"></small></div>
+      <div class="sh-tools">
+        <button class="sh-icon" data-ppv hidden>🎙</button>
+        <button class="sh-icon" data-act="menu" type="button" data-t-title="menu">☰</button>
+      </div>
+    </header>
+    <div class="sh-stage"><div id="resBody" class="sh-results"></div></div>
+  </section>
+
+  <div id="overlay" class="ll-overlay"><div id="buyBox" class="overlay-box"></div><div id="auctionBox" class="overlay-box"></div><div id="cardBox" class="overlay-box"></div></div>
   <canvas id="fxCanvas"></canvas>
   <div id="fxLayer"></div>
-  <div id="toasts"></div>
+  <div class="sh-turn-glow" aria-hidden="true"></div>
+  <div id="turnSplash" class="turn-splash" hidden></div>
 
-  <script type="importmap">{"imports":{"./js/board.js":"./js/board.js?v=mxc0tkip","./js/bot.js":"./js/bot.js?v=mxc0tkip","./js/fx.js":"./js/fx.js?v=mxc0tkip","./js/main.js":"./js/main.js?v=mxc0tkip","./js/music.js":"./js/music.js?v=mxc0tkip","./js/net.js":"./js/net.js?v=mxc0tkip","./js/packs.js":"./js/packs.js?v=mxc0tkip","./js/pwa.js":"./js/pwa.js?v=mxc0tkip","./js/rules.js":"./js/rules.js?v=mxc0tkip","./js/ui.js":"./js/ui.js?v=mxc0tkip","../shared/feedback.js":"../shared/feedback.js?v=mxc0tkip","../shared/logos.js":"../shared/logos.js?v=mxc0tkip","../shared/net.js":"../shared/net.js?v=mxc0tkip","../shared/perf.js":"../shared/perf.js?v=mxc0tkip","../shared/pwa.js":"../shared/pwa.js?v=mxc0tkip","../shared/voice.js":"../shared/voice.js?v=mxc0tkip"}}</script>
-  <script type="module" src="js/main.js?v=mxc0tkip"></script>
+  <script type="importmap">{"imports":{"./js/board.js":"./js/board.js?v=mxd7rhzu","./js/bot.js":"./js/bot.js?v=mxd7rhzu","./js/fx.js":"./js/fx.js?v=mxd7rhzu","./js/main.js":"./js/main.js?v=mxd7rhzu","./js/music.js":"./js/music.js?v=mxd7rhzu","./js/net.js":"./js/net.js?v=mxd7rhzu","./js/packs.js":"./js/packs.js?v=mxd7rhzu","./js/pwa.js":"./js/pwa.js?v=mxd7rhzu","./js/rules.js":"./js/rules.js?v=mxd7rhzu","./js/strings.js":"./js/strings.js?v=mxd7rhzu","./js/ui.js":"./js/ui.js?v=mxd7rhzu","../shared/feedback.js":"../shared/feedback.js?v=mxd7rhzu","../shared/i18n.js":"../shared/i18n.js?v=mxd7rhzu","../shared/logos.js":"../shared/logos.js?v=mxd7rhzu","../shared/net.js":"../shared/net.js?v=mxd7rhzu","../shared/paper.js":"../shared/paper.js?v=mxd7rhzu","../shared/perf.js":"../shared/perf.js?v=mxd7rhzu","../shared/pwa.js":"../shared/pwa.js?v=mxd7rhzu","../shared/voice.js":"../shared/voice.js?v=mxd7rhzu"}}</script>
+  <script type="module" src="js/main.js?v=mxd7rhzu"></script>
 </body>
 </html>

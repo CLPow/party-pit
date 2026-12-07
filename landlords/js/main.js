@@ -1,11 +1,13 @@
 import { initVoice } from '../../shared/voice.js';
-import { initQuality, onQuality } from '../../shared/perf.js';
+import { initQuality } from '../../shared/perf.js';
 import { initFeedback } from '../../shared/feedback.js';
 import { newState, addPlayer, removePlayer, startGame, act, tick, endNow, P, MAX_PLAYERS, StaleAction, TURN_ACTS, actCtx } from './rules.js';
 import { botStep, BOT_NAMES } from './bot.js';
 import { createHost, joinHost, randomCode, RELAY_URL } from './net.js';
 import * as ui from './ui.js';
 import { PACKS, HOUSE_RULES } from './packs.js';
+import { t } from '../../shared/i18n.js';
+import { botNames, trErr } from './strings.js';
 
 const app = { role: null, code: null, me: null, hostPid: null, offset: 0, state: null, net: null, conns: {}, keys: {} };
 const params = new URLSearchParams(location.search);
@@ -36,10 +38,10 @@ function clientKey() {
 }
 
 function errText(e) {
-  const t = e && e.type;
-  if (t === 'peer-unavailable') return 'Room not found. Check the code, and make sure the host still has the game open.';
-  if (t === 'network') return 'Could not reach the game relay. Check your internet connection and try again.';
-  return (e && e.message) || 'Connection problem';
+  const ty = e && e.type;
+  if (ty === 'peer-unavailable') return t('errNotFound');
+  if (ty === 'network') return t('errNetwork');
+  return (e && e.message) || t('errConn');
 }
 
 /* ---------- host ---------- */
@@ -87,7 +89,7 @@ function runAct(pid, a, connId = null) {
   } catch (e) {
     if (e instanceof StaleAction) return;
     if (connId) app.net.send(connId, { t: 'error', msg: e.message });
-    else if (pid === app.me) ui.toast(e.message, 'bad');
+    else if (pid === app.me) ui.toast(trErr(e.message), 'bad');
     return;
   }
   commit(ev);
@@ -97,7 +99,7 @@ function addBot() {
   const s = app.state;
   if (s.phase !== 'lobby' || s.players.length >= MAX_PLAYERS) return;
   const used = new Set(s.players.map((p) => p.name));
-  const name = BOT_NAMES.find((n) => !used.has(n)) || 'Bot';
+  const name = (botNames() || BOT_NAMES).find((n) => !used.has(n)) || BOT_NAMES.find((n) => !used.has(n)) || 'Bot';
   addPlayer(s, { name, emoji: ui.EMOJIS[Math.floor(Math.random() * ui.EMOJIS.length)], bot: true });
 }
 
@@ -112,7 +114,7 @@ function handleHostMsg(id, msg) {
         p.connected = true;
       } else if (s.phase === 'lobby') {
         if (s.players.length >= MAX_PLAYERS) {
-          app.net.send(id, { t: 'error', msg: 'This room is full (32 players).' });
+          app.net.send(id, { t: 'error', msg: 'roomFull' });
           return;
         }
         p = addPlayer(s, { name: msg.name, emoji: String(msg.emoji || '🙂').slice(0, 8) });
@@ -148,7 +150,7 @@ function handleHostMsg(id, msg) {
 
 function host({ name, emoji }) {
   const code = randomCode();
-  ui.setHomeStatus('Opening a room…', 'busy');
+  ui.setHomeStatus(t('opening'), 'busy');
   app.net = createHost(code, {
     onReady() {
       if (app.role) return;
@@ -173,7 +175,7 @@ function host({ name, emoji }) {
     },
     onError(e) {
       if (!app.role) ui.setHomeStatus(errText(e), 'bad');
-      else ui.toast('Connection to the relay dropped — reconnecting…', 'bad');
+      else ui.toast(t('relayDrop'), 'bad');
     },
     onData: handleHostMsg,
     onClose(id) {
@@ -235,13 +237,13 @@ function sendAct(a) {
 }
 
 function join({ code, name, emoji }) {
-  ui.setHomeStatus(`Connecting to room ${code}…`, 'busy');
+  ui.setHomeStatus(t('connecting', { code }), 'busy');
   app.code = code;
   let lost = false;
   const sendJoin = () => app.net.send({ t: 'join', key: clientKey(), name, emoji });
   app.net = joinHost(code, {
     onOpen() {
-      if (lost) { lost = false; ui.toast('Reconnected!', 'good'); }
+      if (lost) { lost = false; ui.toast(t('reconnected'), 'good'); }
       sendJoin();
     },
     onData(msg) {
@@ -256,7 +258,8 @@ function join({ code, name, emoji }) {
             hit('join', { name, room: code });
           }
           history.replaceState(null, '', `?room=${code}`);
-          if (!msg.you) ui.toast('The game has already started — you are spectating.');
+          ui.rememberRoom(code);
+          if (!msg.you) ui.toast(t('spectateNow'));
           if (app.state) ui.pushUpdate(app.state, []);
           break;
         case 'rejoin':
@@ -268,6 +271,7 @@ function join({ code, name, emoji }) {
             if (msg.seq < lastSeq) break;
             lastSeq = msg.seq;
           }
+          if (msg.s.phase === 'lobby') clientLog = [];
           if (Array.isArray(msg.s.log)) clientLog = msg.s.log.slice(-60);
           else if (Array.isArray(msg.lg)) {
             const top = clientLog.length ? clientLog[clientLog.length - 1].id : 0;
@@ -282,17 +286,19 @@ function join({ code, name, emoji }) {
         }
         case 'chat': ui.addChat(msg.pid, msg.text); break;
         case 'emote': ui.showEmote(msg.pid, msg.e); break;
-        case 'error':
-          ui.toast(msg.msg, 'bad');
-          if (!app.role) ui.setHomeStatus(msg.msg, 'bad');
+        case 'error': {
+          const m = msg.msg === 'roomFull' ? t('roomFull') : trErr(msg.msg);
+          ui.toast(m, 'bad');
+          if (!app.role) ui.setHomeStatus(m, 'bad');
           break;
+        }
         default: break;
       }
     },
     onClose() {
       if (!app.role || lost) return;
       lost = true;
-      ui.toast('Connection lost — reconnecting…', 'bad');
+      ui.toast(t('connLost'), 'bad');
     },
     onError(e) {
       if (app.role) return;
@@ -338,13 +344,34 @@ ui.initUI({
     addBot();
     commit([]);
   },
+  kick(pid) {
+    if (app.role !== 'host' || app.state.phase !== 'lobby') return;
+    const p = P(app.state, pid);
+    if (!p || !p.bot) return;
+    removePlayer(app.state, pid);
+    commit([]);
+  },
+  toLobby(again) {
+    if (app.role !== 'host' || app.state.phase !== 'over') return;
+    const old = app.state;
+    const s = newState(old.settings);
+    s.nextId = old.nextId;
+    s.players = old.players.filter((p) => p.bot || p.connected).map((p) => ({
+      ...p, cash: 0, pos: 0, inJail: false, jailTurns: 0, jailCards: 0, bankrupt: false,
+    }));
+    app.state = s;
+    lastLogSent = 0;
+    gameHit = false;
+    commit([]);
+    if (again && s.players.length >= 2) setTimeout(() => this.start(), 400);
+  },
   endGame() {
     if (app.role !== 'host') return;
     const ev = [];
     try {
       endNow(app.state, ev);
     } catch (e) {
-      ui.toast(e.message, 'bad');
+      ui.toast(trErr(e.message), 'bad');
       return;
     }
     commit(ev);
@@ -355,7 +382,7 @@ ui.initUI({
     try {
       startGame(app.state, ev, Date.now());
     } catch (e) {
-      ui.toast(e.message, 'bad');
+      ui.toast(trErr(e.message), 'bad');
       return;
     }
     commit(ev);
@@ -367,5 +394,4 @@ hit('visit');
 
 initFeedback({ game: 'landlords' });
 initVoice({ talkSelector: '.prow', me: () => app.me, enabled: () => !!app.state && !!app.net, players: () => app.state?.players || [], toast: ui.toast });
-onQuality((t) => { if (t === 'low') document.body.classList.add('lite'); });
-initQuality();
+initQuality({ low: ['lite'] });

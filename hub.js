@@ -1,38 +1,190 @@
-import { logo } from './shared/logos.js';
 import { initFeedback } from './shared/feedback.js';
 import { initPwa } from './shared/pwa.js';
+import { RELAY_URL } from './shared/net.js';
+import { t, addStrings, getLang, toggleLang, onLang, applyI18n, L } from './shared/i18n.js';
+import { tilt, note, sheet, ui } from './shared/paper.js';
 
 export const GAMES = [
-  { id: 'landlords', name: 'Landlords', players: '2–32', tag: 'Property trading', desc: 'Roll, buy world cities, build skyscrapers and bankrupt your friends on an animated board.', color: '#2f7de1' },
-  { id: 'mean-meme-card-club', name: 'Mean Meme Card Club', players: '3–50', tag: 'Fill-in-the-blank', desc: 'One judge, one prompt, everyone plays their worst card. Hundreds of packs, English and Chinese.', color: '#7a3cff' },
-  { id: 'tunnel-traitors', name: 'Tunnel Traitors', players: '3–32', tag: 'Hidden traitors', desc: 'Dig toward the gold together, while the traitors among you quietly cave the tunnels in.', color: '#e8912a' },
-  { id: 'deal-rush', name: 'Landlords: Deal Rush', players: '2–32', tag: 'Set collecting', desc: 'The fast card spin-off of Landlords. Bank cash, collect city sets, charge rent and steal the deals your friends were counting on.', color: '#e8a317' },
-  { id: 'hi-fan-tian', name: '嗨翻天 Hi Fan Tian', players: '2–40', tag: '派对合集 Party box', desc: '一个房间玩一整晚：谁是卧底、你画我猜、数字炸弹、真心话大冒险、心有灵犀、狼人杀。线上线下都能玩。One room, six party games, online or in person.', color: '#ff3d7f' },
-  { id: 'meowltdown', name: 'Meow-ltdown', players: '2–40', tag: 'Push-your-luck', desc: 'Lab cats draw from a reactor until someone pulls the Meltdown. Hiss, overload and bribe to survive.', color: '#2aa86a' },
+  { id: 'hi-fan-tian', name: { zh: '嗨翻天', en: 'Hi Fan Tian' }, players: '2–40', mins: '10–60', tags: ['big', 'voice', 'zh', 'room', 'quick'], color: '#ff5c8a', isNew: true, mood: { zh: '派对合集', en: 'Party box' }, desc: { zh: '一个房间玩一整晚：谁是卧底、你画我猜、数字炸弹、真心话大冒险、心有灵犀、狼人杀。', en: 'One room, a whole night: Undercover, Draw & Guess, Number Bomb, Truth or Dare, Mind Meld and Werewolf.' } },
+  { id: 'landlords', name: { zh: '大地主', en: 'Landlords' }, players: '2–32', mins: '30–60', tags: ['big', 'voice'], color: '#2e86de', mood: { zh: '买地盖楼', en: 'Property trading' }, desc: { zh: '掷骰子买下世界城市，盖摩天楼，让朋友破产。', en: 'Roll, buy world cities, build skyscrapers and bankrupt your friends.' } },
+  { id: 'meowltdown', name: { zh: '喵爆实验室', en: 'Meow-ltdown' }, players: '2–40', mins: '10–20', tags: ['big', 'voice', 'quick'], color: '#06d6a0', mood: { zh: '抽卡别爆', en: 'Push your luck' }, desc: { zh: '实验室猫咪轮流从反应堆抽卡，谁抽到熔毁谁出局。', en: 'Lab cats draw from a reactor until someone pulls the Meltdown.' } },
+  { id: 'tunnel-traitors', name: { zh: '矿道叛徒', en: 'Tunnel Traitors' }, players: '3–32', mins: '20–40', tags: ['big', 'voice'], color: '#ff8c42', mood: { zh: '找出内鬼', en: 'Hidden traitors' }, desc: { zh: '大家一起挖金矿，叛徒却偷偷弄塌矿道。', en: 'Dig toward the gold together while traitors quietly cave the tunnels in.' } },
+  { id: 'deal-rush', name: { zh: '抢地契', en: 'Deal Rush' }, players: '2–32', mins: '15–30', tags: ['big', 'quick'], color: '#2e86de', mood: { zh: '集齐城市', en: 'Set collecting' }, desc: { zh: '大地主的卡牌版：存钱、集齐城市、收租、抢走朋友的好牌。', en: 'The fast card spin-off of Landlords: bank cash, collect city sets, steal deals.' } },
+  { id: 'mean-meme-card-club', name: { zh: '毒舌卡牌', en: 'Mean Meme Card Club' }, players: '3–50', mins: '15–45', tags: ['big', 'zh', 'quick'], color: '#8e6cff', mood: { zh: '填空搞笑', en: 'Fill in the blank' }, desc: { zh: '一个裁判一道题，大家出最毒的牌，看谁最好笑。', en: 'One judge, one prompt, everyone plays their worst card.' } },
 ];
 
-const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const FILTERS = [['all', '🎲'], ['big', '👥'], ['voice', '🎙'], ['quick', '⚡'], ['room', '🏠'], ['zh', '🀄']];
+let filter = 'all';
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const icon = (id) => `${id}/icons/icon-192.png`;
 
-document.getElementById('heroLogo').innerHTML = logo('party-pit', { text: true });
-document.getElementById('games').innerHTML = GAMES.map((g) => `
-  <a class="game" href="${g.id}/" style="--gc:${g.color}">
-    <img src="${g.id}/icons/icon-192.png" alt="" width="96" height="96" loading="lazy">
-    <div class="gi">
-      <div class="gt"><h2>${esc(g.name)}</h2><span class="pp">${esc(g.players)} players</span></div>
-      <div class="tag">${esc(g.tag)}</div>
-      <p>${esc(g.desc)}</p>
-    </div>
-    <span class="play">Play ▶</span>
-  </a>`).join('');
-
-
-initFeedback({ game: 'hub', always: true });
-
-function toast(msg) {
-  const t = document.createElement('div');
-  t.className = 'toast';
-  t.textContent = msg;
-  document.getElementById('toasts').appendChild(t);
-  setTimeout(() => t.remove(), 4000);
+function recent() {
+  try { return (JSON.parse(localStorage.getItem('pp-recent') || '[]') || []).filter((id) => GAMES.some((g) => g.id === id)).slice(0, 5); } catch { return []; }
 }
-initPwa({ toast });
+function remember(id) {
+  try { localStorage.setItem('pp-recent', JSON.stringify([id, ...recent().filter((x) => x !== id)].slice(0, 6))); } catch { /* storage unavailable */ }
+}
+
+function render() {
+  applyI18n();
+  document.getElementById('langBtn').textContent = getLang() === 'zh' ? 'EN' : '中文';
+  document.title = getLang() === 'zh' ? 'Party Pit 派对坑' : 'Party Pit';
+  const f = GAMES[0];
+  const feat = document.getElementById('featured');
+  feat.style.setProperty('--fc', f.color);
+  feat.innerHTML = `<div><span class="kicker">${t('featured')}</span><h1>${esc(L(f.name))}</h1><p>${esc(L(f.desc))}</p><div class="tags"><span>👥 ${f.players}</span><span>⏱ ${f.mins} ${t('min')}</span><span>${esc(L(f.mood))}</span></div><a class="pp-btn big" href="${f.id}/" data-go="${f.id}">🎉 ${t('hostRoom')}</a></div><div class="art"><img src="${icon(f.id)}" alt="" width="192" height="192"></div>`;
+  const rec = recent();
+  document.getElementById('recentWrap').hidden = !rec.length;
+  document.getElementById('recent').innerHTML = rec.map((id) => { const g = GAMES.find((x) => x.id === id); return `<a href="${id}/" data-go="${id}"><img src="${icon(id)}" alt="" width="34" height="34">${esc(L(g.name))}</a>`; }).join('');
+  document.getElementById('filters').innerHTML = FILTERS.map(([k, ic]) => `<button class="pp-chip ${filter === k ? 'on' : ''}" data-filter="${k}">${ic} ${t('f_' + k)}</button>`).join('');
+  document.getElementById('board').innerHTML = GAMES.filter((g) => filter === 'all' || g.tags.includes(filter)).map((g) => `
+    <a class="gcard pp-card ${g.isNew ? 'new' : ''}" data-new="${t('new')}" href="${g.id}/" data-go="${g.id}" style="--gc:${g.color};--tilt:${tilt(g.id).toFixed(2)}deg">
+      <span class="pin"></span>
+      <div class="cover"><img src="${icon(g.id)}" alt="" width="108" height="108" loading="lazy"></div>
+      <div class="meta"><b>${esc(L(g.name))}</b><p>${esc(L(g.desc))}</p>
+        <div class="facts"><span>👥 ${g.players}</span><span>⏱ ${g.mins}${t('minShort')}</span><span>${esc(L(g.mood))}</span></div>
+        <span class="pp-btn small primary play" style="--accent:${g.color}">${t('play')} ▶</span></div>
+    </a>`).join('');
+  document.getElementById('howSteps').innerHTML = [1, 2, 3].map((i) => `<li><b>${t('how' + i)}</b> ${t('howd' + i)}</li>`).join('');
+}
+
+async function joinCode(code) {
+  let game = null;
+  try {
+    const r = await fetch(`${RELAY_URL}/whichgame?code=${encodeURIComponent(code)}`, { mode: 'cors' });
+    if (r.ok) game = (await r.json()).game;
+  } catch { /* offline */ }
+  if (game) { remember(game); location.href = `${game}/?room=${code}`; return; }
+  const s = sheet(`<h2>${t('whichGame')}</h2><p>${t('whichGameSub', { code })}</p><div class="pick-games">${GAMES.map((g) => `<button data-pick="${g.id}"><img src="${icon(g.id)}" alt="" width="34" height="34">${esc(L(g.name))}</button>`).join('')}</div><div style="margin-top:12px;text-align:right"><button class="pp-btn ghost small" data-close>${t('cancel')}</button></div>`);
+  s.el.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-pick]');
+    if (!b) return;
+    remember(b.dataset.pick);
+    location.href = `${b.dataset.pick}/?room=${code}`;
+  });
+}
+
+document.getElementById('joinForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  ui('stamp');
+  const code = document.getElementById('code').value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
+  if (code.length !== 5) { note(t('codeBad')); ui('error'); document.getElementById('code').focus(); return; }
+  joinCode(code);
+});
+
+document.addEventListener('click', (e) => {
+  const go = e.target.closest('[data-go]');
+  if (go) { remember(go.dataset.go); ui('peel'); return; }
+  const f = e.target.closest('[data-filter]');
+  if (f) { filter = f.dataset.filter; ui('tap'); render(); return; }
+  const a = e.target.closest('[data-act]');
+  if (!a) return;
+  if (a.dataset.act === 'lang') { ui('rustle'); toggleLang(); }
+  if (a.dataset.act === 'settings') openSettings();
+});
+
+function openSettings() {
+  const big = document.documentElement.classList.contains('pp-big');
+  const s = sheet(`<h2>⚙️ ${t('settings')}</h2>
+    <div style="display:grid;gap:10px;margin-top:14px">
+      <button class="pp-btn ghost wide" data-s="lang">🔤 ${t('language')}: ${getLang() === 'zh' ? '中文' : 'English'}</button>
+      <button class="pp-btn ghost wide" data-s="big">🔍 ${t('bigText')}: ${big ? t('on') : t('off')}</button>
+    </div><div style="margin-top:14px;text-align:right"><button class="pp-btn primary small" data-close>${t('done')}</button></div>`);
+  s.el.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-s]');
+    if (!b) return;
+    if (b.dataset.s === 'lang') toggleLang();
+    if (b.dataset.s === 'big') {
+      const on = !document.documentElement.classList.contains('pp-big');
+      document.documentElement.classList.toggle('pp-big', on);
+      try { localStorage.setItem('pp-big', on ? '1' : '0'); } catch { /* storage unavailable */ }
+    }
+    s.close();
+    openSettings();
+  });
+}
+
+addStrings({
+  zh: {
+    joinLabel: '朋友给了你房间号？在这里输入',
+    join: '加入',
+    featured: '新游戏',
+    hostRoom: '开房间',
+    recent: '再玩一次',
+    allGames: '全部游戏',
+    play: '开玩',
+    new: '新！',
+    min: '分钟',
+    minShort: '分钟',
+    f_all: '全部',
+    f_big: '大团体',
+    f_voice: '语音',
+    f_quick: '快速',
+    f_room: '线下',
+    f_zh: '中文',
+    howTitle: '怎么玩？三步就好',
+    how1: '选游戏，开房间。',
+    howd1: '不用下载，不用注册。',
+    how2: '把房间号或链接发到 WhatsApp。',
+    howd2: '朋友用手机打开就能加入，最多 40 人。',
+    how3: '开语音或面对面，开玩！',
+    howd3: '每个游戏都支持线上、线下和混合玩法。',
+    install: '📲 安装到手机',
+    privacy: '隐私政策',
+    madeFor: '为一大群朋友而做',
+    whichGame: '这个房间是哪个游戏？',
+    whichGameSub: '找不到房间 {code} 的游戏，请选择朋友在玩的游戏：',
+    cancel: '取消',
+    codeBad: '房间号是 5 个字母或数字',
+    settings: '设置',
+    language: '语言',
+    bigText: '大字模式',
+    on: '开',
+    off: '关',
+    done: '完成',
+  },
+  en: {
+    joinLabel: 'Got a room code from a friend? Enter it here',
+    join: 'Join',
+    featured: 'New game',
+    hostRoom: 'Host a room',
+    recent: 'Play again',
+    allGames: 'All games',
+    play: 'Play',
+    new: 'NEW!',
+    min: 'min',
+    minShort: 'm',
+    f_all: 'All',
+    f_big: 'Big groups',
+    f_voice: 'Voice',
+    f_quick: 'Quick',
+    f_room: 'In person',
+    f_zh: 'Chinese',
+    howTitle: 'How it works: three steps',
+    how1: 'Pick a game and host a room.',
+    howd1: 'No download, no sign-up.',
+    how2: 'Share the code or link on WhatsApp.',
+    howd2: 'Friends join from their phones, up to 40 players.',
+    how3: 'Hop on a call or sit together and play!',
+    howd3: 'Every game supports online, in-person and mixed play.',
+    install: '📲 Install the app',
+    privacy: 'Privacy',
+    madeFor: 'Made for big groups of friends',
+    whichGame: 'Which game is this room?',
+    whichGameSub: 'We couldn’t find room {code}. Pick the game your friends are playing:',
+    cancel: 'Cancel',
+    codeBad: 'Room codes are 5 letters or numbers',
+    settings: 'Settings',
+    language: 'Language',
+    bigText: 'Large text',
+    on: 'On',
+    off: 'Off',
+    done: 'Done',
+  },
+});
+
+try { if (localStorage.getItem('pp-big') === '1') document.documentElement.classList.add('pp-big'); } catch { /* storage unavailable */ }
+onLang(render);
+render();
+initFeedback({ game: 'hub', always: true });
+initPwa({ toast: (m) => note(m) });

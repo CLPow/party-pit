@@ -39,6 +39,16 @@ export default {
     const origin = request.headers.get('Origin') || '';
     if (url.pathname === '/') return new Response('Party Pit relay is running.');
 
+    if (url.pathname === '/whichgame') {
+      if (request.method === 'OPTIONS') return cors(origin, new Response(null, { status: 204 }));
+      if (!allowed(origin)) return new Response('Forbidden origin', { status: 403 });
+      const code = String(url.searchParams.get('code') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
+      if (code.length !== 5) return cors(origin, Response.json({ game: null }));
+      const stats = env.STATS.get(env.STATS.idFromName('global'));
+      const game = await stats.gameFor(code);
+      return cors(origin, Response.json({ game }, { headers: { 'Cache-Control': 'no-store' } }));
+    }
+
     if (url.pathname === '/hit' || url.pathname === '/feedback' || url.pathname === '/stats' || url.pathname === '/stats/reset') {
       if (request.method === 'OPTIONS') return cors(origin, new Response(null, { status: 204 }));
       const stats = env.STATS.get(env.STATS.idFromName('global'));
@@ -134,6 +144,11 @@ export class Stats extends DurableObject {
     return list.length > HITS_PER_MINUTE;
   }
 
+  async gameFor(code) {
+    const row = this.sql.exec("SELECT game FROM events WHERE kind = 'host' AND room = ? AND ts > ? ORDER BY ts DESC LIMIT 1", code, Date.now() - 12 * 3600 * 1000).toArray()[0];
+    return row ? row.game : null;
+  }
+
   async hit({ game, ip, kind, name, room, players, country, city, ua }) {
     const now = Date.now();
     if (this.limited(ip, now)) return;
@@ -155,7 +170,13 @@ export class Stats extends DurableObject {
       this.sql.exec(`UPDATE names SET ${col} = ${col} + 1 WHERE game = ? AND name = ? AND ip = ?`, game, name, ip);
     }
     this.sql.exec('INSERT INTO events (ts, game, ip, kind, name, room, players) VALUES (?, ?, ?, ?, ?, ?, ?)', now, game, ip, kind, name || null, room || null, players || null);
-    if (Math.random() < 0.02) this.sql.exec('DELETE FROM events WHERE ts < ?', now - KEEP_DAYS * 86400000);
+    if (Math.random() < 0.02) {
+      const cut = now - KEEP_DAYS * 86400000;
+      this.sql.exec('DELETE FROM events WHERE ts < ?', cut);
+      this.sql.exec('DELETE FROM visitors WHERE last_seen < ?', cut);
+      this.sql.exec('DELETE FROM names WHERE last_seen < ?', cut);
+      this.sql.exec('DELETE FROM feedback WHERE ts < ?', cut);
+    }
   }
 
   async feedback({ game, ip, name, contact, rating, text, country, city, ua }) {

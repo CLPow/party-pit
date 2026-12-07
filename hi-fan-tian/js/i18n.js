@@ -1,12 +1,9 @@
+import { getLang, setLang as setShared, onLang as onShared } from '../../shared/i18n.js';
+
 const dict = { zh: {}, en: {} };
-let lang = (() => {
-  try {
-    const v = localStorage.getItem('hft-lang');
-    if (v === 'zh' || v === 'en') return v;
-  } catch { /* storage unavailable */ }
-  return 'zh';
-})();
+let lang = getLang();
 const listeners = [];
+onShared((l) => { lang = l; listeners.forEach((f) => f(l)); });
 
 export function addStrings(s) {
   Object.assign(dict.zh, s.zh || {});
@@ -16,10 +13,8 @@ export function addStrings(s) {
 export const uiLang = () => lang;
 export function setLang(l) {
   if (l !== 'zh' && l !== 'en') return;
-  lang = l;
-  try { localStorage.setItem('hft-lang', l); } catch { /* storage unavailable */ }
-  document.documentElement.lang = l === 'zh' ? 'zh-Hans' : 'en';
-  listeners.forEach((f) => f(l));
+  if (l === lang) { listeners.forEach((f) => f(l)); return; }
+  setShared(l);
 }
 export const onLang = (f) => listeners.push(f);
 

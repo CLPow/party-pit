@@ -1,14 +1,14 @@
 {
   "id": "./",
-  "name": "Mean Meme Card Club",
-  "short_name": "Meme Club",
+  "name": "毒舌卡牌 Mean Meme Card Club",
+  "short_name": "毒舌卡牌",
   "description": "Online fill-in-the-blank party card game for up to 50 players.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#140b1f",
-  "theme_color": "#140b1f",
+  "background_color": "#f4ead8",
+  "theme_color": "#f4ead8",
   "categories": [
     "games",
     "entertainment"

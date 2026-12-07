@@ -1,14 +1,14 @@
 {
   "id": "./",
-  "name": "Landlords: Deal Rush",
-  "short_name": "Deal Rush",
-  "description": "Fast online city-trading card game for 2 to 32 players. Collect full sets, charge rent, steal deals.",
+  "name": "抢地契 Deal Rush",
+  "short_name": "抢地契",
+  "description": "抢地契：大地主的卡牌版，2–32 人。Collect city sets, charge rent, steal deals.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#0c1222",
-  "theme_color": "#0c1222",
+  "background_color": "#f4ead8",
+  "theme_color": "#f4ead8",
   "categories": [
     "games",
     "entertainment"

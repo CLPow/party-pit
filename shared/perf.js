@@ -1,3 +1,9 @@
+import { addStrings, t } from './i18n.js';
+
+addStrings({
+  zh: { q_gfx: '画质', q_now: '当前：{q}', q_auto: '自动', q_high: '高', q_med: '中', q_low: '低' },
+  en: { q_gfx: 'Graphics', q_now: 'now: {q}', q_auto: 'Auto', q_high: 'High', q_med: 'Medium', q_low: 'Low' },
+});
 const TIERS = ['low', 'med', 'high'];
 const coarse = matchMedia('(pointer: coarse)').matches;
 const cores = navigator.hardwareConcurrency || 4;
@@ -117,7 +123,7 @@ export function initQuality(opts = {}) {
 export const qualityCheck = () => watch(6000);
 
 export function qualityPicker() {
-  return `<div class="pp-q"><span>Graphics <small>(now: ${quality()})</small></span><div class="pp-q-seg">${['auto', 'high', 'med', 'low'].map((m) => `<button type="button" data-ppq="${m}" class="${mode === m ? 'on' : ''}">${{ auto: 'Auto', high: 'High', med: 'Medium', low: 'Low' }[m]}</button>`).join('')}</div></div>`;
+  return `<div class="pp-q"><span>${t('q_gfx')} <small>(${t('q_now', { q: t('q_' + quality()) })})</small></span><div class="pp-q-seg">${['auto', 'high', 'med', 'low'].map((m) => `<button type="button" data-ppq="${m}" class="${mode === m ? 'on' : ''}">${t('q_' + m)}</button>`).join('')}</div></div>`;
 }
 
 document.addEventListener('click', (e) => {
@@ -126,5 +132,5 @@ document.addEventListener('click', (e) => {
   setQualityMode(b.dataset.ppq);
   const box = b.closest('.pp-q');
   box.querySelectorAll('[data-ppq]').forEach((x) => x.classList.toggle('on', x === b));
-  box.querySelector('small').textContent = `(now: ${quality()})`;
+  box.querySelector('small').textContent = `(${t('q_now', { q: t('q_' + quality()) })})`;
 });

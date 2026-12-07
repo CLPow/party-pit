@@ -528,6 +528,7 @@ export function bot(B, g, now, rng) {
     } break;
     case 'enlist': for (const x of g.alive) if (isBot(B, x) && due(x, 1000, 9000) && !g.botAt['e' + x]) { g.botAt['e' + x] = 1; if (rng() < 0.25) run(x, { a: 'enlist', on: true }); } break;
     case 'vote': case 's-vote': for (const x of g.vote.voters) {
+      if (!g.vote) break;
       if (!isBot(B, x) || g.vote.votes[x] || !due(x, 1200, 7000)) continue;
       let pool = g.vote.cands.filter((y) => y !== x);
       if (roleOf(g, x) === 'wolf') pool = pool.filter((y) => roleOf(g, y) !== 'wolf').concat(pool.length ? [] : g.vote.cands);

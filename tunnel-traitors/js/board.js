@@ -1,27 +1,18 @@
 import { CARDS, placed, key } from './rules.js';
 
-const gsap = window.gsap;
 export const CELL = 72;
 const svgCache = new Map();
 const SEG = { 1: [50, 0], 2: [100, 50], 4: [50, 100], 8: [0, 50] };
+const INK = '#2b1d12';
+const CHALK = '#f4ead8';
 
 (function defs() {
   if (document.getElementById('ttDefs')) return;
   const d = document.createElement('div');
   d.innerHTML = `<svg id="ttDefs" width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
-    <radialGradient id="ttEarth" cx="40%" cy="30%" r="85%"><stop offset="0" stop-color="#5a4030"/><stop offset=".55" stop-color="#3a281c"/><stop offset="1" stop-color="#21160f"/></radialGradient>
-    <linearGradient id="ttBevel" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".18"/><stop offset=".35" stop-color="#fff" stop-opacity="0"/><stop offset=".7" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".45"/></linearGradient>
-    <linearGradient id="ttRim" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c79a5b"/><stop offset=".5" stop-color="#6b4626"/><stop offset="1" stop-color="#2e1d10"/></linearGradient>
-    <linearGradient id="ttFloorH" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9c7752"/><stop offset=".5" stop-color="#e4c69c"/><stop offset="1" stop-color="#9c7752"/></linearGradient>
-    <linearGradient id="ttFloorV" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#9c7752"/><stop offset=".5" stop-color="#e4c69c"/><stop offset="1" stop-color="#9c7752"/></linearGradient>
-    <radialGradient id="ttHub" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#e9cda4"/><stop offset="1" stop-color="#a8835c"/></radialGradient>
-    <radialGradient id="ttLamp" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#fff2c4" stop-opacity=".95"/><stop offset=".35" stop-color="#ffc94d" stop-opacity=".55"/><stop offset="1" stop-color="#ff9a1f" stop-opacity="0"/></radialGradient>
-    <radialGradient id="ttGold" cx="35%" cy="30%" r="70%"><stop offset="0" stop-color="#fff6c8"/><stop offset=".4" stop-color="#ffd23f"/><stop offset="1" stop-color="#b87807"/></radialGradient>
-    <radialGradient id="ttRock" cx="35%" cy="30%" r="75%"><stop offset="0" stop-color="#a9a29a"/><stop offset=".6" stop-color="#6c665f"/><stop offset="1" stop-color="#3b3733"/></radialGradient>
-    <linearGradient id="ttGem" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f4e3ff"/><stop offset=".45" stop-color="#b86bff"/><stop offset="1" stop-color="#5b1fa8"/></linearGradient>
-    <linearGradient id="ttRail" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e8ecf2"/><stop offset="1" stop-color="#6b7280"/></linearGradient>
-    <pattern id="ttBack" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="14" height="14" fill="#1d1824"/><rect width="7" height="14" fill="#231d2c"/></pattern>
-    <linearGradient id="ttFoil" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff0b8"/><stop offset=".3" stop-color="#e0a23a"/><stop offset=".55" stop-color="#ffe08a"/><stop offset=".8" stop-color="#9a6214"/><stop offset="1" stop-color="#ffd36b"/></linearGradient>
+    <pattern id="ttGrain" width="7" height="7" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".9" fill="${INK}" opacity=".16"/><circle cx="5.5" cy="5" r=".6" fill="#fff" opacity=".18"/></pattern>
+    <linearGradient id="ttFoil" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff3b8"/><stop offset=".28" stop-color="#e9a93a"/><stop offset=".5" stop-color="#ffe28e"/><stop offset=".75" stop-color="#b9781c"/><stop offset="1" stop-color="#ffd36b"/></linearGradient>
+    <linearGradient id="ttGemP" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f1e3ff"/><stop offset=".5" stop-color="#a87bff"/><stop offset="1" stop-color="#5b2fb0"/></linearGradient>
   </defs></svg>`;
   document.body.prepend(d.firstChild);
 })();
@@ -31,50 +22,35 @@ function rng(seed) {
   return () => { h = (h * 9301 + 49297) % 233280; return h / 233280; };
 }
 
-function earth(seed) {
+function paper(seed, fill = '#c9a46e') {
   const r = rng(seed);
-  let o = '<rect width="100" height="100" rx="8" fill="url(#ttEarth)"/>';
-  for (let i = 0; i < 3; i++) {
-    const y = 18 + i * 28 + r() * 10;
-    o += `<path d="M0 ${y} Q25 ${y - 6 + r() * 12} 50 ${y} T100 ${y + r() * 6 - 3}" stroke="${i % 2 ? '#6a4c36' : '#2a1b12'}" stroke-width="${1.5 + r() * 2}" fill="none" opacity=".55"/>`;
-  }
-  for (let i = 0; i < 10; i++) o += `<ellipse cx="${(r() * 100).toFixed(1)}" cy="${(r() * 100).toFixed(1)}" rx="${(1 + r() * 2.6).toFixed(1)}" ry="${(0.8 + r() * 1.6).toFixed(1)}" fill="${r() > 0.5 ? '#7b5b43' : '#1b120c'}" opacity=".8"/>`;
-  return o;
+  const j = () => (r() * 2.4 - 1.2).toFixed(1);
+  const pts = [[4, 4], [50, 3], [96, 4], [97, 50], [96, 96], [50, 97], [4, 96], [3, 50]].map(([x, y]) => `${x + +j()},${y + +j()}`).join(' ');
+  return `<polygon points="${pts}" fill="#000" opacity=".38" transform="translate(2.2 3)"/><polygon points="${pts}" fill="${fill}" stroke="${INK}" stroke-width="2.2" stroke-linejoin="round"/><polygon points="${pts}" fill="url(#ttGrain)"/>`;
 }
 
-function stub(b, len, w = 30) {
+function stub(b, len) {
   const [ex, ey] = SEG[b];
-  return { ex, ey, x2: ex + (50 - ex) * (len / 50), y2: ey + (50 - ey) * (len / 50), w, horiz: ey === 50 };
+  return { ex, ey, x2: ex + (50 - ex) * (len / 50), y2: ey + (50 - ey) * (len / 50) };
 }
 
 function tunnel(segs, hub) {
+  const ln = (s, w, c, cls = '', extra = '') => `<line ${cls ? `class="${cls}" ` : ''}x1="${s.ex}" y1="${s.ey}" x2="${s.x2}" y2="${s.y2}" stroke="${c}" stroke-width="${w}" stroke-linecap="butt"${extra}/>`;
   let o = '';
-  const cap = hub ? 'round' : 'butt';
-  for (const s of segs) o += `<line x1="${s.ex}" y1="${s.ey}" x2="${s.x2}" y2="${s.y2}" stroke="#1a110b" stroke-width="${s.w + 12}" stroke-linecap="${cap}" opacity=".85"/>`;
-  if (hub) o += `<circle cx="50" cy="50" r="${(segs[0].w + 12) / 2}" fill="#1a110b" opacity=".85"/>`;
-  for (const s of segs) o += `<line x1="${s.ex}" y1="${s.ey}" x2="${s.x2}" y2="${s.y2}" stroke="#7a5a3c" stroke-width="${s.w + 4}" stroke-linecap="${cap}"/>`;
-  if (hub) o += `<circle cx="50" cy="50" r="${(segs[0].w + 4) / 2}" fill="#7a5a3c"/>`;
-  for (const s of segs) o += `<line x1="${s.ex}" y1="${s.ey}" x2="${s.x2}" y2="${s.y2}" stroke="url(#${s.horiz ? 'ttFloorH' : 'ttFloorV'})" stroke-width="${s.w}" stroke-linecap="${cap}"/>`;
-  if (hub) o += `<circle cx="50" cy="50" r="${segs[0].w / 2}" fill="url(#ttHub)"/>`;
-  for (const s of segs) {
-    for (let t = 0.1; t < 1; t += 0.22) {
-      const x = s.ex + (s.x2 - s.ex) * t, y = s.ey + (s.y2 - s.ey) * t;
-      o += s.horiz ? `<rect x="${(x - 2.2).toFixed(1)}" y="${y - 11}" width="4.4" height="22" rx="1.2" fill="#5b3a20" stroke="#2e1c0e" stroke-width=".6"/>` : `<rect x="${x - 11}" y="${(y - 2.2).toFixed(1)}" width="22" height="4.4" rx="1.2" fill="#5b3a20" stroke="#2e1c0e" stroke-width=".6"/>`;
-    }
-    const off = 6.5;
-    const rail = (dx, dy) => `<line x1="${s.ex + dx}" y1="${s.ey + dy}" x2="${s.x2 + dx}" y2="${s.y2 + dy}" stroke="#3b3f46" stroke-width="3.2"/><line x1="${s.ex + dx}" y1="${s.ey + dy}" x2="${s.x2 + dx}" y2="${s.y2 + dy}" stroke="url(#ttRail)" stroke-width="1.8"/>`;
-    o += s.horiz ? rail(0, -off) + rail(0, off) : rail(-off, 0) + rail(off, 0);
-  }
+  for (const s of segs) o += ln(s, 37, CHALK, 'co');
+  if (hub) o += `<circle class="co" cx="50" cy="50" r="18.5" fill="${CHALK}"/>`;
+  for (const s of segs) o += ln(s, 31, '#3a2a1d', 'cv');
+  if (hub) o += '<circle class="cv" cx="50" cy="50" r="15.5" fill="#3a2a1d"/>';
+  for (const s of segs) o += ln(s, 2.6, CHALK, 'ch', ' stroke-dasharray="6 5" opacity=".85"');
   return o;
 }
 
-const boulder = (x, y, r = 9) => `<g><ellipse cx="${x + 1.5}" cy="${y + r * 0.7}" rx="${r}" ry="${r * 0.35}" fill="#000" opacity=".35"/><circle cx="${x}" cy="${y}" r="${r}" fill="url(#ttRock)"/><ellipse cx="${x - r * 0.35}" cy="${y - r * 0.4}" rx="${r * 0.35}" ry="${r * 0.22}" fill="#d6d0c8" opacity=".55"/></g>`;
-const gem = (x, y, s = 1) => `<g transform="translate(${x} ${y}) scale(${s})"><polygon points="0,-12 9,-3 5,11 -5,11 -9,-3" fill="url(#ttGem)" stroke="#f8eaff" stroke-width="1.2"/><polygon points="0,-12 3,-3 0,11 -3,-3" fill="#fff" opacity=".45"/><circle cx="-3" cy="-6" r="1.6" fill="#fff"/></g>`;
-const nugget = (x, y, r) => `<g><ellipse cx="${x + 1}" cy="${y + r * 0.6}" rx="${r}" ry="${r * 0.3}" fill="#000" opacity=".35"/><path d="M${x - r} ${y} Q${x - r * 0.8} ${y - r * 0.9} ${x} ${y - r * 0.8} Q${x + r} ${y - r * 0.7} ${x + r} ${y + r * 0.1} Q${x + r * 0.5} ${y + r * 0.75} ${x - r * 0.3} ${y + r * 0.6} Q${x - r * 1.05} ${y + r * 0.4} ${x - r} ${y}Z" fill="url(#ttGold)" stroke="#8a5a05" stroke-width=".8"/><ellipse cx="${x - r * 0.3}" cy="${y - r * 0.35}" rx="${r * 0.3}" ry="${r * 0.16}" fill="#fff" opacity=".8"/></g>`;
-const lamp = '<g class="lamp"><circle cx="50" cy="50" r="30" fill="url(#ttLamp)"/><circle cx="50" cy="50" r="3.2" fill="#fff6d6"/></g>';
+const chalkRock = (x, y, r) => `<path d="M${x - r} ${y + r * 0.4} Q${x - r * 0.9} ${y - r * 0.7} ${x - r * 0.1} ${y - r * 0.85} Q${x + r} ${y - r * 0.6} ${x + r * 0.95} ${y + r * 0.3} Q${x + r * 0.4} ${y + r * 0.9} ${x - r * 0.4} ${y + r * 0.8}Z" fill="#7b746b" stroke="${CHALK}" stroke-width="1.8" stroke-linejoin="round"/><path d="M${x - r * 0.4} ${y - r * 0.3} q${r * 0.3} ${-r * 0.25} ${r * 0.6} 0" stroke="${CHALK}" stroke-width="1.2" fill="none" opacity=".7"/>`;
+const gem = (x, y, s = 1) => `<g transform="translate(${x} ${y}) scale(${s})"><polygon points="0,-13 10,-3 6,12 -6,12 -10,-3" fill="#fff" stroke="#fff" stroke-width="5" stroke-linejoin="round"/><polygon points="0,-13 10,-3 6,12 -6,12 -10,-3" fill="url(#ttGemP)" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round"/><polygon points="0,-13 3,-3 0,12 -3,-3" fill="#fff" opacity=".4"/></g>`;
+const star = (x, y, r) => { let p = ''; for (let k = 0; k < 10; k++) { const rr = k % 2 ? r * 0.45 : r; p += `${(x + Math.sin(k * Math.PI / 5) * rr).toFixed(1)},${(y - Math.cos(k * Math.PI / 5) * rr).toFixed(1)} `; } return p; };
 
 function frame(inner) {
-  return `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">${inner}<rect width="100" height="100" rx="8" fill="url(#ttBevel)"/><rect x="1.2" y="1.2" width="97.6" height="97.6" rx="7.4" fill="none" stroke="url(#ttRim)" stroke-width="2.4"/>${[[6, 6], [94, 6], [6, 94], [94, 94]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.9" fill="#d7b27a" stroke="#3a2514" stroke-width=".6"/>`).join('')}</svg>`;
+  return `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">${inner}</svg>`;
 }
 
 export function tileSvg(k, r = 0) {
@@ -83,51 +59,43 @@ export function tileSvg(k, r = 0) {
   const seed = [...id].reduce((a, c) => a * 31 + c.charCodeAt(0), 7) % 233280;
   let out = '';
   if (k === 'start') {
-    const segs = [1, 2, 4, 8].map((b) => stub(b, 50));
-    out = frame(earth(seed) + tunnel(segs, true) + `<circle cx="50" cy="52" r="34" fill="url(#ttLamp)"/>
-      <path d="M26 74 V38 Q50 12 74 38 V74" fill="none" stroke="#2e1c0e" stroke-width="11"/>
-      <path d="M26 74 V38 Q50 12 74 38 V74" fill="none" stroke="#8a5a30" stroke-width="7"/>
-      <path d="M28 38 Q50 15 72 38" fill="none" stroke="#c98d4c" stroke-width="2.2"/>
-      <rect x="44" y="26" width="12" height="8" rx="1.5" fill="#2e1c0e"/><text x="50" y="32.5" text-anchor="middle" font-size="6" fill="#ffd36b" font-weight="900">IN</text>
-      <circle cx="50" cy="52" r="5" fill="#fff6d6"/><circle cx="50" cy="52" r="9" fill="none" stroke="#ffd36b" stroke-width="1.2" opacity=".7"/>`);
+    out = frame(paper(seed, '#d9b98a') + tunnel([1, 2, 4, 8].map((b) => stub(b, 50)), true)
+      + '<circle cx="50" cy="50" r="27" fill="#fff"/><circle cx="50" cy="50" r="23" fill="#ff8c42" stroke="' + INK + '" stroke-width="2.2"/>'
+      + `<path d="M38 64 V46 Q50 30 62 46 V64" fill="#3a2a1d" stroke="${INK}" stroke-width="2.4" stroke-linejoin="round"/><path d="M38 46 Q50 30 62 46" fill="none" stroke="#ffd166" stroke-width="3"/><rect x="34" y="62" width="32" height="5" rx="2" fill="${INK}"/><circle cx="50" cy="54" r="3.4" fill="#ffd166"/>`);
   } else if (k === 'back') {
-    out = `<svg viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="8" fill="url(#ttBack)"/><rect x="5" y="5" width="90" height="90" rx="6" fill="none" stroke="url(#ttFoil)" stroke-width="2.2"/><rect x="10" y="10" width="80" height="80" rx="4" fill="none" stroke="#e0a23a" stroke-width=".8" stroke-dasharray="2 3" opacity=".7"/>
-      <path d="M50 20 L76 50 L50 80 L24 50 Z" fill="#14101a" stroke="url(#ttFoil)" stroke-width="2.6"/><path d="M50 28 L68 50 L50 72 L32 50 Z" fill="none" stroke="#e0a23a" stroke-width=".8" opacity=".6"/>
-      <text x="50" y="60" text-anchor="middle" font-size="28" font-weight="900" fill="url(#ttFoil)" font-family="Cinzel, Georgia, serif">?</text>
-      <rect width="100" height="100" rx="8" fill="url(#ttBevel)"/></svg>`;
+    out = frame(paper(seed, '#6b5038') + `<rect x="13" y="13" width="74" height="74" rx="5" fill="none" stroke="${CHALK}" stroke-width="2" stroke-dasharray="5 4" opacity=".8"/>`
+      + `<circle cx="50" cy="50" r="22" fill="none" stroke="#ff8c42" stroke-width="3.4" stroke-dasharray="2 3"/><text x="50" y="62" text-anchor="middle" font-size="34" font-weight="800" fill="${CHALK}" font-family="Baloo 2, Nunito, sans-serif">?</text>`);
   } else if (k === 'gold' || k === 'rockL' || k === 'rockR') {
     const mask = k === 'gold' ? 15 : k === 'rockL' ? 9 : 12;
     const m = r ? ((mask << 2) | (mask >> 2)) & 15 : mask;
     const segs = [1, 2, 4, 8].filter((b) => m & b).map((b) => stub(b, 50));
     if (k === 'gold') {
-      out = frame(earth(seed) + tunnel(segs, true) + '<circle cx="50" cy="50" r="40" fill="url(#ttLamp)"/>' + nugget(40, 56, 12) + nugget(60, 52, 10) + nugget(50, 40, 9) + nugget(64, 66, 6) + nugget(33, 42, 5)
-        + '<g fill="#fff"><path d="M24 26 l1.5 4 4 1.5 -4 1.5 -1.5 4 -1.5 -4 -4 -1.5 4 -1.5z"/><path d="M76 72 l1 3 3 1 -3 1 -1 3 -1 -3 -3 -1 3 -1z"/></g>');
+      out = frame(paper(seed, '#d9b98a') + tunnel(segs, true) + '<circle cx="50" cy="50" r="36" fill="#fff"/><circle cx="50" cy="50" r="32" fill="url(#ttFoil)" stroke="' + INK + '" stroke-width="2.2"/>'
+        + `<polygon points="${star(50, 50, 20)}" fill="#fff3b8" stroke="#8a5a05" stroke-width="2" stroke-linejoin="round"/><polygon points="${star(50, 50, 9)}" fill="#e9a93a"/><path d="M28 36 l4 -4" stroke="#fff" stroke-width="3" stroke-linecap="round"/>`);
     } else {
-      out = frame(earth(seed) + tunnel(segs, true) + boulder(44, 52, 11) + boulder(59, 44, 7) + boulder(55, 61, 6) + '<circle cx="36" cy="40" r="4.5" fill="#1b1b1b"/><circle cx="64" cy="58" r="3.8" fill="#151515"/>');
+      out = frame(paper(seed, '#a99b89') + tunnel(segs, true) + chalkRock(46, 52, 15) + chalkRock(62, 42, 9) + chalkRock(58, 62, 7));
     }
   } else {
     const c = CARDS[k];
     const { mask, groups } = placed(k, r);
-    let inner = earth(seed);
+    let inner = paper(seed);
     if (c.bridge) {
       inner += tunnel([1, 2, 4, 8].filter((x) => groups[0] & x).map((x) => stub(x, 50)), false);
-      inner += '<rect x="0" y="31" width="100" height="38" fill="#000" opacity=".4"/><rect x="0" y="34" width="100" height="30" fill="#7a4e2a"/>';
-      for (let x = 2; x < 100; x += 11) inner += `<rect x="${x}" y="34" width="8.5" height="30" fill="#a8743f" stroke="#5d3a1e" stroke-width=".8"/>`;
-      inner += '<line x1="0" y1="35" x2="100" y2="35" stroke="#3a2412" stroke-width="3"/><line x1="0" y1="63" x2="100" y2="63" stroke="#3a2412" stroke-width="3"/>';
+      inner += `<rect x="2" y="32" width="96" height="36" fill="${CHALK}"/><rect x="2" y="35" width="96" height="30" fill="#b98a55" stroke="${INK}" stroke-width="2"/>`;
+      for (let x = 10; x < 96; x += 12) inner += `<line x1="${x}" y1="35" x2="${x}" y2="65" stroke="${INK}" stroke-width="1.4" opacity=".7"/>`;
     } else if (c.dead) {
       inner += tunnel([1, 2, 4, 8].filter((b) => mask & b).map((b) => stub(b, 30)), false);
-      inner += boulder(50, 50, 15) + boulder(38, 40, 7) + boulder(62, 60, 8) + boulder(60, 38, 5) + boulder(40, 62, 5);
+      inner += chalkRock(50, 50, 14) + `<path d="M36 36 L64 64 M64 36 L36 64" stroke="#ef476f" stroke-width="5" stroke-linecap="round" opacity=".9"/>`;
     } else {
       inner += tunnel([1, 2, 4, 8].filter((b) => mask & b).map((b) => stub(b, 50)), true);
-      if (mask === 15 || [7, 14, 13, 11].includes(mask)) inner += lamp;
     }
-    if (c.crystal) inner += gem(r ? 82 : 18, r ? 80 : 20, 1) + gem(r ? 70 : 30, r ? 88 : 12, 0.55) + gem(r ? 88 : 12, r ? 66 : 34, 0.45);
+    if (c.crystal) inner += gem(r ? 80 : 20, r ? 80 : 20, 0.9);
     if (c.door) {
-      const col = c.door === 'a' ? ['#ffd27a', '#f59e0b', '#8a4b06'] : ['#9cc3ff', '#3b82f6', '#1e3a8a'];
-      inner += `<rect x="36" y="27" width="28" height="46" rx="5" fill="#1b1410"/><rect x="38" y="29" width="24" height="42" rx="4" fill="${col[1]}" stroke="${col[2]}" stroke-width="2"/><rect x="41" y="32" width="18" height="16" rx="2" fill="${col[0]}" opacity=".6"/><rect x="41" y="51" width="18" height="16" rx="2" fill="${col[2]}" opacity=".35"/><circle cx="57" cy="50" r="2.6" fill="#fff4d0" stroke="#1b1410" stroke-width=".8"/>`;
+      const col = c.door === 'a' ? '#ff9f1c' : '#2e86de';
+      inner += `<rect x="33" y="24" width="34" height="52" rx="6" fill="#fff"/><rect x="37" y="28" width="26" height="44" rx="4" fill="${col}" stroke="${INK}" stroke-width="2.2"/><circle cx="57" cy="51" r="2.6" fill="#fff" stroke="${INK}" stroke-width="1"/><rect x="30" y="20" width="40" height="9" fill="#ffd166" opacity=".85" transform="rotate(-6 50 24)"/>`;
     }
     if (c.ladder) {
-      inner += '<rect x="34" y="18" width="32" height="64" rx="4" fill="#000" opacity=".3"/><g stroke="#3a2412" stroke-width="6.5" stroke-linecap="round"><line x1="40" y1="20" x2="40" y2="80"/><line x1="60" y1="20" x2="60" y2="80"/></g><g stroke="#c08a50" stroke-width="4" stroke-linecap="round"><line x1="40" y1="20" x2="40" y2="80"/><line x1="60" y1="20" x2="60" y2="80"/></g><g stroke="#e0ab6c" stroke-width="3.2">' + [28, 40, 52, 64, 74].map((y) => `<line x1="40" y1="${y}" x2="60" y2="${y}"/>`).join('') + '</g>';
+      inner += `<g stroke="${CHALK}" stroke-width="4" stroke-linecap="round"><line x1="40" y1="22" x2="40" y2="78"/><line x1="60" y1="22" x2="60" y2="78"/>${[30, 42, 54, 66].map((y) => `<line x1="40" y1="${y}" x2="60" y2="${y}"/>`).join('')}</g>`;
     }
     out = frame(inner);
   }
@@ -147,7 +115,15 @@ export function actionArt(k) {
   return { icon, tone };
 }
 
-const calm = () => document.body.classList.contains('calm');
+const calm = () => document.body.classList.contains('q-low') || matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function replay(el, cls, ms) {
+  el.classList.remove(cls);
+  void el.offsetWidth;
+  el.classList.add(cls);
+  clearTimeout(el['_t' + cls]);
+  el['_t' + cls] = setTimeout(() => el.classList.remove(cls), ms);
+}
 
 export class Board {
   constructor(el, { onCell, onGoal, onHover }) {
@@ -168,11 +144,7 @@ export class Board {
     this.probe.className = 'probe';
     this.world.append(this.hlLayer, this.ghost, this.probe);
     this.plane.append(this.world);
-    this.light = document.createElement('div');
-    this.light.className = 'lantern';
-    this.dust = document.createElement('canvas');
-    this.dust.className = 'dust';
-    el.append(this.plane, this.light, this.dust);
+    el.append(this.plane);
     this.tiles = new Map();
     this.goalEls = [];
     this.floods = new Map();
@@ -184,7 +156,15 @@ export class Board {
     this.lastUser = 0;
     this.pointers = new Map();
     this.bind();
-    this.startDust();
+    if (window.ResizeObserver) {
+      let last = '';
+      new ResizeObserver(([e]) => {
+        const k = Math.round(e.contentRect.width) + 'x' + Math.round(e.contentRect.height);
+        if (k === last || !e.contentRect.width) return;
+        last = k;
+        if (this.bounds && Date.now() - this.lastUser > 3000) this.fit(false, this.tiles.size > 1 ? null : [[0, 0], ...(this.goalPts || [])]);
+      }).observe(el);
+    }
   }
 
   px(x) { return (x - this.bounds.x0) * CELL; }
@@ -192,15 +172,13 @@ export class Board {
 
   apply(animate = false) {
     const { x, y, s } = this.view;
-    if (animate && gsap && !calm()) gsap.to(this.world, { x, y, scale: s, duration: 0.6, ease: 'power2.inOut' });
-    else if (gsap) gsap.set(this.world, { x, y, scale: s });
-    else this.world.style.transform = `translate(${x}px,${y}px) scale(${s})`;
-  }
-
-  setLight(cx, cy) {
-    const r = this.el.getBoundingClientRect();
-    this.el.style.setProperty('--lx', ((cx - r.left) / r.width * 100).toFixed(1) + '%');
-    this.el.style.setProperty('--ly', ((cy - r.top) / r.height * 100).toFixed(1) + '%');
+    const w = this.world;
+    if (animate && !calm()) {
+      w.classList.add('anim');
+      clearTimeout(this._at);
+      this._at = setTimeout(() => w.classList.remove('anim'), 520);
+    } else w.classList.remove('anim');
+    w.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) scale(${s.toFixed(4)})`;
   }
 
   bind() {
@@ -217,7 +195,6 @@ export class Board {
       }
     });
     el.addEventListener('pointermove', (e) => {
-      if (e.pointerType === 'mouse') this.setLight(e.clientX, e.clientY);
       if (!this.pointers.has(e.pointerId)) {
         if (e.pointerType === 'mouse' && this.onHover) {
           const hl = e.target.closest?.('.hl');
@@ -229,7 +206,7 @@ export class Board {
       if (pinch && this.pointers.size === 2) {
         const [a, b] = [...this.pointers.values()];
         const d = Math.hypot(a.x - b.x, a.y - b.y);
-        const r = this.el.getBoundingClientRect();
+        const r = this.plane.getBoundingClientRect();
         const ns = Math.max(0.25, Math.min(2.5, pinch.s * d / pinch.d));
         const cx = pinch.cx - r.left, cy = pinch.cy - r.top;
         this.view.s = ns;
@@ -269,7 +246,7 @@ export class Board {
     el.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') this.onHover?.(null); });
     el.addEventListener('wheel', (e) => {
       e.preventDefault();
-      const r = el.getBoundingClientRect();
+      const r = this.plane.getBoundingClientRect();
       const cx = e.clientX - r.left, cy = e.clientY - r.top;
       const ns = Math.max(0.25, Math.min(2.5, this.view.s * Math.exp(-e.deltaY * 0.0015)));
       this.view.x = cx - (cx - this.view.x) * (ns / this.view.s);
@@ -280,40 +257,8 @@ export class Board {
     }, { passive: false });
   }
 
-  startDust() {
-    const cv = this.dust;
-    const g = cv.getContext('2d');
-    const motes = Array.from({ length: 46 }, () => ({ x: Math.random(), y: Math.random(), r: 0.6 + Math.random() * 1.8, vx: (Math.random() - 0.5) * 0.00018, vy: -0.00005 - Math.random() * 0.00016, a: 0.15 + Math.random() * 0.45, p: Math.random() * 6 }));
-    let idle = false;
-    const tick = () => {
-      if (calm() || document.body.classList.contains('lite') || document.hidden || !this.el.offsetParent) {
-        if (!idle) { g.clearRect(0, 0, cv.width, cv.height); idle = true; }
-        setTimeout(() => requestAnimationFrame(tick), 1000);
-        return;
-      }
-      idle = false;
-      requestAnimationFrame(tick);
-      const w = this.el.clientWidth, h = this.el.clientHeight;
-      if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
-      g.clearRect(0, 0, w, h);
-      const t = performance.now() / 1000;
-      for (const m of motes) {
-        m.x += m.vx; m.y += m.vy;
-        if (m.y < -0.02) { m.y = 1.02; m.x = Math.random(); }
-        if (m.x < -0.02) m.x = 1.02; if (m.x > 1.02) m.x = -0.02;
-        g.globalAlpha = m.a * (0.6 + 0.4 * Math.sin(t * 1.3 + m.p));
-        g.fillStyle = '#ffd9a0';
-        g.beginPath();
-        g.arc(m.x * w, m.y * h, m.r, 0, Math.PI * 2);
-        g.fill();
-      }
-      g.globalAlpha = 1;
-    };
-    requestAnimationFrame(tick);
-  }
-
   zoom(f) {
-    const r = this.el.getBoundingClientRect();
+    const r = this.plane.getBoundingClientRect();
     const cx = r.width / 2, cy = r.height / 2;
     const ns = Math.max(0.25, Math.min(2.5, this.view.s * f));
     this.view.x = cx - (cx - this.view.x) * (ns / this.view.s);
@@ -329,18 +274,15 @@ export class Board {
     if (!all.length) return;
     let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
     for (const [x, y] of all) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
-    const pad = window.matchMedia('(max-width: 820px)').matches ? 0.3 : 0.8;
+    const pad = window.matchMedia('(max-width: 820px)').matches ? 0.45 : 0.7;
     x0 -= pad; x1 += pad; y0 -= pad; y1 += pad;
-    const r = this.el.getBoundingClientRect();
+    const r = this.plane.getBoundingClientRect();
     if (!r.width || !r.height) return;
-    const tb = document.getElementById('turnBar');
-    const top = tb && !tb.classList.contains('idle') ? Math.max(0, Math.min(r.height * 0.4, tb.getBoundingClientRect().bottom - r.top + 4)) : 0;
-    const avail = r.height - top;
     const w = (x1 - x0 + 1) * CELL, h = (y1 - y0 + 1) * CELL;
-    const s = Math.max(0.25, Math.min(1.5, Math.min(r.width / w, (avail * 0.94) / h)));
+    const s = Math.max(0.25, Math.min(1.5, Math.min(r.width / w, (r.height * 0.94) / h)));
     this.view.s = s;
     this.view.x = (r.width - w * s) / 2 - this.px(x0) * s;
-    this.view.y = top + (avail - h * s) / 2 - this.py(y0) * s;
+    this.view.y = (r.height - h * s) / 2 - this.py(y0) * s;
     this.apply(animate);
   }
 
@@ -372,6 +314,8 @@ export class Board {
     this.goalPts = [];
     this.world.style.width = (bounds.x1 - bounds.x0 + 1) * CELL + 'px';
     this.world.style.height = (bounds.y1 - bounds.y0 + 1) * CELL + 'px';
+    this.world.style.setProperty('--sx', this.px(0) + CELL / 2 + 'px');
+    this.world.style.setProperty('--sy', this.py(0) + CELL / 2 + 'px');
   }
 
   tileEl(k, r, x, y, cls = '') {
@@ -381,6 +325,19 @@ export class Board {
     d.style.top = this.py(y) + 'px';
     d.innerHTML = tileSvg(k, r);
     return d;
+  }
+
+  tear(el) {
+    if (calm()) { el.remove(); return; }
+    const a = el.cloneNode(true);
+    const b = el.cloneNode(true);
+    a.className = 'tile tear l';
+    b.className = 'tile tear r';
+    a.style.left = b.style.left = el.style.left;
+    a.style.top = b.style.top = el.style.top;
+    el.replaceWith(a);
+    this.world.insertBefore(b, this.hlLayer);
+    setTimeout(() => { a.remove(); b.remove(); }, 640);
   }
 
   render(pub, priv, { animate = true, lit = null, claims = [] } = {}) {
@@ -409,7 +366,7 @@ export class Board {
     for (const [kk, el] of this.tiles) {
       if (seen.has(kk)) continue;
       this.tiles.delete(kk);
-      if (animate && gsap && !calm()) gsap.to(el, { scale: 0.2, rotation: (Math.random() - 0.5) * 80, opacity: 0, y: 20, duration: 0.55, ease: 'power2.in', onComplete: () => el.remove() });
+      if (animate) this.tear(el);
       else el.remove();
     }
     if (lit) for (const [kk, el] of this.tiles) el.classList.toggle('lit', lit.has(kk) || kk === '0,0');
@@ -429,34 +386,35 @@ export class Board {
       const cg = mine.filter((c) => c.says === 'gold').length, cr = mine.length - cg, lies = mine.filter((c) => c.lie).length;
       const sig = (g.open ? `${g.kind}:${g.mask}` : 'back') + ':' + peek + ':' + cg + ':' + cr + ':' + lies;
       if (el.dataset.s === sig) return;
-      const wasBack = el.dataset.s && el.dataset.s.startsWith('back');
+      const prev = el.dataset.s || '';
+      const wasBack = prev.startsWith('back');
+      const peekedNow = !g.open && peek !== undefined && prev && prev.split(':')[1] === 'undefined';
       el.dataset.s = sig;
       const base = g.kind === 'gold' ? 15 : g.kind === 'rockL' ? 9 : 12;
       const art = g.open ? tileSvg(g.kind, g.mask === base ? 0 : 1) : tileSvg('back');
       const tally = mine.length ? `<span class="claims">${cg ? `<b class="cg">💰${cg}</b>` : ''}${cr ? `<b class="cr">🪨${cr}</b>` : ''}${lies ? `<b class="cl">🤥${lies}</b>` : ''}</span>` : '';
-      el.innerHTML = art + (!g.open && peek !== undefined ? `<span class="peek ${peek ? 'yes' : 'no'}">${peek ? '💰' : '🪨'}</span>` : '') + `<span class="gnum">${i + 1}</span>` + tally;
+      el.innerHTML = `<div class="gface">${art}</div>` + (!g.open && peek !== undefined ? `<span class="peek ${peek ? 'yes' : 'no'}">${peek ? '💰' : '🪨'}</span>` : '') + `<span class="gnum">${i + 1}</span>` + tally;
       el.classList.toggle('gold', g.open && g.kind === 'gold');
       el.classList.toggle('open', !!g.open);
-      if (g.open && wasBack && animate && gsap && !calm()) gsap.fromTo(el, { rotationY: -180, scale: 1.4, z: 60 }, { rotationY: 0, scale: 1, z: 0, duration: 0.9, ease: 'back.out(1.6)' });
+      if (g.open && wasBack && animate) replay(el, 'flip', 700);
+      if (peekedNow && animate) replay(el, 'lift', 1100);
     });
     const fl = new Set(pub.flood);
     for (const f of fl) {
       if (this.floods.has(f)) continue;
       const [x, y] = f.split(',').map(Number);
       const d = document.createElement('div');
-      d.className = 'flood';
+      d.className = 'flood' + (animate ? ' in' : '');
       d.style.left = this.px(x) + 'px';
       d.style.top = this.py(y) + 'px';
-      d.innerHTML = '<i></i><i></i><span>🌊</span>';
+      d.innerHTML = '<span>🌊</span>';
       this.world.insertBefore(d, this.hlLayer);
       this.floods.set(f, d);
-      if (animate && gsap) gsap.from(d, { scale: 0, opacity: 0, duration: 0.5, ease: 'back.out(2)' });
     }
     for (const [f, d] of this.floods) {
       if (fl.has(f)) continue;
       this.floods.delete(f);
-      if (gsap) gsap.to(d, { scale: 0, opacity: 0, duration: 0.4, onComplete: () => d.remove() });
-      else d.remove();
+      d.remove();
     }
     if (this.needFit) {
       const r = this.el.getBoundingClientRect();
@@ -466,8 +424,8 @@ export class Board {
   }
 
   dropIn(el) {
-    if (!gsap || calm()) return;
-    gsap.fromTo(el, { scale: 1.9, opacity: 0, y: -40, rotation: (Math.random() - 0.5) * 24 }, { scale: 1, opacity: 1, y: 0, rotation: 0, duration: 0.55, ease: 'bounce.out' });
+    if (calm()) return;
+    replay(el, 'drop', 900);
   }
 
   preview(k, r, x, y, ok = true) {
@@ -482,7 +440,6 @@ export class Board {
     this.ghost.style.left = this.px(x) + 'px';
     this.ghost.style.top = this.py(y) + 'px';
     this.ghost.hidden = false;
-    if (gsap && !calm()) gsap.fromTo(this.ghost, { scale: 1.15 }, { scale: 1, duration: 0.25, ease: 'back.out(3)' });
   }
 
   highlight(cells, kind = 'place', goals = []) {

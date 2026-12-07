@@ -1,294 +1,292 @@
-const OPENCC_URL = 'https://cdn.jsdelivr.net/npm/opencc-js@1.4.2/dist/umd/cn2t.js';
+import { addStrings, t, getLang, setLang, toggleLang, onLang, L } from '../../shared/i18n.js';
 
-const ZH = {
-  'The fill-in-the-blank party game for terrible friends. Up to 50 players, no sign-up.': '损友专属的填空派对卡牌游戏。最多50人同玩，无需注册。',
-  'You were hosting room': '你之前在主持房间',
-  'Resume hosting': '继续主持',
-  'Forget it': '不用了',
-  'Your name': '你的名字',
-  'e.g. Captain Chaos': '例如：混乱队长',
-  'Pick your face': '选择头像',
-  'Pick your colour': '选择颜色',
-  '🎲 Create a room': '🎲 创建房间',
-  'Join': '加入',
-  'CODE': '房间码',
-  '📲 Install the app': '📲 安装应用',
-  'Credits & privacy': '鸣谢与隐私',
-  'Language': '语言',
-  'Room code': '房间码',
-  '🔗 Copy invite link': '🔗 复制邀请链接',
-  '📤 Share': '📤 分享',
-  'Connecting…': '连接中…',
-  'in the club': '人在俱乐部',
-  '(max 50 + spectators)': '（最多50人＋观众）',
-  'House rules': '房间规则',
-  'Sound on/off': '声音开关',
-  'Leave': '离开',
-  'Hall of Shame': '名场面',
-  'Scores': '比分',
-  'Host controls': '房主控制',
-  'Say something': '说点什么',
-  'Cancel': '取消',
-  'OK': '确定',
-  'Close': '关闭',
-  'Type your name first.': '请先输入名字。',
-  'Opening the room…': '正在开房…',
-  'Room is open. Share the code!': '房间已开好，快分享房间码！',
-  'Network trouble. Retrying…': '网络有点问题，正在重试…',
-  'Could not reach the game servers. Check your connection.': '连不上游戏服务器，请检查网络。',
-  'Joining room {code}…': '正在加入房间 {code}…',
-  'You are in! 🎉': '你进来啦！🎉',
-  'The room is full, so you are watching as a spectator.': '房间已满，你将以观众身份观看。',
-  'The host removed you from the room.': '房主把你移出了房间。',
-  'Flip every card before you pick.': '先把所有卡翻开再选。',
-  'Flip every card first.': '先把所有卡翻开。',
-  'Connection hiccup, reconnecting…': '网络波动，正在重连…',
-  'Room {code} was not found. Check the code.': '找不到房间 {code}，请检查房间码。',
-  'Could not connect. Check your connection.': '连接失败，请检查网络。',
-  'You are the judge this round 👑': '这一轮你是裁判 👑',
-  '{who} joined the club': '{who} 加入了俱乐部',
-  '{who} joined as a spectator': '{who} 以观众身份加入',
-  'Your card won! +1 🏆': '你的卡赢了！+1 🏆',
-  'You are spectating this game.': '你正在观战。',
-  'Connected. Waiting for the host to start.': '已连接，等待房主开始。',
-  'No limit': '不限时',
-  '{n} s': '{n} 秒',
-  '1 min': '1 分钟',
-  '1.5 min': '1.5 分钟',
-  '2 min': '2 分钟',
-  '3 min': '3 分钟',
-  'Points to win': '获胜分数',
-  'Endless': '无限',
-  'Cards in hand': '手牌数量',
-  'Answer timer': '答题计时',
-  'Judge timer': '裁判计时',
-  'Off': '关闭',
-  'Blank cards': '空白卡',
-  'None': '无',
-  'Rando the Bot': '随机机器人',
-  'Playing': '参与中',
-  'Swap hand for 1 point': '花1分换整手牌',
-  'Allowed': '允许',
-  'Random card is played when time runs out': '时间到会自动出一张随机卡',
-  'Random winner when time runs out': '时间到会随机选出赢家',
-  'Write your own answer': '自己写答案',
-  'Plays a random card every round': '每轮随机出一张卡',
-  'Only the host can change the rules. Waiting for the host to start…': '只有房主能改规则。等待房主开始…',
-  '{n} card pack': '{n} 个卡包',
-  '{n} card packs': '{n} 个卡包',
-  '+{n} more': '还有 {n} 个',
-  '🃏 Choose card packs': '🃏 选择卡包',
-  '🚀 Start the game': '🚀 开始游戏',
-  '🤖 Add a bot player': '🤖 添加机器人',
-  'You need at least 3 players (Rando the Bot counts). ': '至少需要3名玩家（随机机器人也算）。',
-  'Players can also join after the game starts.': '游戏开始后也可以随时加入。',
-  'Shuffling…': '洗牌中…',
-  'Card packs': '卡包',
-  'Loading every pack…': '正在加载全部卡包…',
-  'Search {n} packs…': '搜索 {n} 个卡包…',
-  'Starter only': '仅入门包',
-  'Base set': '基础包',
-  'Chinese': '中文',
-  'Anime': '动漫',
-  'All official': '全部官方',
-  'Everything (English)': '全部英文',
-  'The classic packs could not be downloaded right now. The club originals are still available.': '经典卡包暂时无法下载，俱乐部原创卡包仍可使用。',
-  'Use these packs': '使用这些卡包',
-  'Clear': '清空',
-  'Select all': '全选',
-  'No packs match that search.': '没有符合的卡包。',
-  'Card packs updated.': '卡包已更新。',
-  '{n} pack on': '已选 {n} 个',
-  '{n} packs on': '已选 {n} 个',
-  '{n} prompt': '{n} 张题目卡',
-  '{n} prompts': '{n} 张题目卡',
-  '{n} answer': '{n} 张答案卡',
-  '{n} answers': '{n} 张答案卡',
-  'Mixing English and Chinese packs in one game makes the cards hard to read.': '同一局混用中英文卡包，读起来会很乱哦。',
-  'Club originals': '俱乐部原创',
-  '中文原创': '中文原创',
-  'Anime, manga & manhwa': '动漫・漫画・韩漫',
-  'Base sets': '基础套装',
-  'Official expansions': '官方扩展',
-  'Official themed packs': '官方主题包',
-  'Promos, holidays & events': '活动与节日包',
-  'Community packs': '社区卡包',
-  'Waiting for more players…': '等待更多玩家…',
-  'Waiting for at least 3 players.': '至少需要3名玩家。',
-  'The judge left, so this round was skipped.': '裁判离开了，本轮跳过。',
-  'Nobody played a card, so this round was skipped.': '没人出牌，本轮跳过。',
-  'The prompt deck ran out.': '题目卡用完了。',
-  'The judge ran out of time, so a random card won.': '裁判超时，随机选出了赢家。',
-  'Players are choosing answers. {judge} is judging.': '玩家正在选答案，{judge} 是裁判。',
-  '{judge} is judging.': '{judge} 是裁判。',
-  'You are the judge 👑 Wait for the answers to come in.': '你是裁判 👑 等大家交卡。',
-  'Locked in ✓ Waiting for everyone else…': '已出牌 ✓ 等其他人…',
-  'Pick <b>{n}</b> cards in order. {judge} is judging.': '按顺序选 <b>{n}</b> 张卡。{judge} 是裁判。',
-  'Pick your funniest card. {judge} is judging.': '选出你最好笑的卡。{judge} 是裁判。',
-  'Tap the wiggling card to flip it 👇': '点晃动的卡把它翻开 👇',
-  'Tap your favourite, then crown it 👑': '点选你最爱的，然后给它加冕 👑',
-  '{judge} is reading the answers…': '{judge} 正在看答案…',
-  '{who} wins the round!': '{who} 赢下这一轮！',
-  '🏆 {who} wins the game!': '🏆 {who} 赢得整场游戏！',
-  'Game over': '游戏结束',
-  'Round {n}': '第 {n} 轮',
-  '{n} playing': '{n} 人在玩',
-  'you': '你',
-  'spectating': '观战中',
-  'away': '离开了',
-  '👑 judging': '👑 裁判中',
-  '✓ played': '✓ 已出牌',
-  'thinking…': '思考中…',
-  '🤖 Add a bot': '🤖 添加机器人',
-  'Back to lobby': '回到大厅',
-  '🔁 Play again': '🔁 再来一局',
-  'Waiting for the host to start a new game…': '等待房主开新局…',
-  'Drag a card here<br>or tap one in your hand': '把卡拖到这里<br>或点一下手牌',
-  '✓ Locked in': '✓ 已出牌',
-  'tap to remove': '点击移除',
-  'Flip them all': '全部翻开',
-  '👑 Crown this one': '👑 就选这张',
-  'Next round ⏭': '下一轮 ⏭',
-  '(left)': '（已离开）',
-  'someone who left': '已离开的玩家',
-  'round {n}': '第 {n} 轮',
-  'Blank card: write anything': '空白卡：想写什么写什么',
-  '✅ Play these': '✅ 出这些',
-  '✅ Play this card': '✅ 出这张',
-  'Undo': '撤销',
-  'Choose {n} more card (order matters)': '再选 {n} 张（注意顺序）',
-  'Choose {n} more cards (order matters)': '再选 {n} 张（注意顺序）',
-  'Drag a card up to the prompt, or tap one': '把卡拖到题目上，或点一下',
-  '♻️ New hand (−1 point)': '♻️ 换手牌（−1分）',
-  'You are judging this round. Your hand takes a break.': '这一轮你当裁判，手牌先休息。',
-  'Answer locked in. Send some reactions while you wait 😏': '已出牌。等的时候发点表情吧 😏',
-  'Something terrible…': '写点损的…',
-  'Say something to the table': '对大家说点什么',
-  'Type a message…': '输入消息…',
-  '🏆 Hall of Shame': '🏆 名场面',
-  'No winning cards yet. Give it a round.': '还没有获胜卡，先玩一轮吧。',
-  'Next round': '下一轮',
-  'Skip the countdown': '跳过倒计时',
-  'Invite link': '邀请链接',
-  'Copy it for friends': '复制给朋友',
-  'Add a bot': '添加机器人',
-  'Plays random cards': '随机出牌',
-  'Add Rando': '加入随机机器人',
-  'Remove Rando': '移除随机机器人',
-  'A bot that never judges': '从不当裁判的机器人',
-  'End game': '结束游戏',
-  'Back to the lobby': '回到大厅',
-  'Players': '玩家',
-  '· away': '· 离开了',
-  'Remove': '移除',
-  'Nobody else yet. Share the invite link!': '还没有其他人，快分享邀请链接！',
-  'End this game?': '结束这局游戏？',
-  'Scores reset and everyone goes back to the lobby.': '分数会清零，所有人回到大厅。',
-  'Invite link copied!': '邀请链接已复制！',
-  'Remove player?': '移除玩家？',
-  'Remove <b>{name}</b> from the room? They will not be able to rejoin this room.': '把 <b>{name}</b> 移出房间？对方将无法再加入这个房间。',
-  'Room codes are 5 letters or numbers.': '房间码是5位字母或数字。',
-  'Join my game! Room {code}': '来玩！房间码 {code}',
-  'Swap your hand?': '换掉整手牌？',
-  'You lose 1 point and get a whole new hand.': '扣1分，换一整手新牌。',
-  'Swap it': '换！',
-  'You are the host. If you leave, the room closes for everyone.': '你是房主，你离开房间就会关闭。',
-  'You can rejoin with the same code later.': '之后可以用同一个房间码回来。',
-  'Leave the room?': '离开房间？',
-  'Could not download the card packs. Starting with the club originals instead.': '卡包下载失败，改用俱乐部原创卡包开始。',
-  'Not enough answer cards for {n} players: these packs have {have}, you need at least {need}. Add more card packs.': '{n} 名玩家的答案卡不够：这些卡包只有 {have} 张，至少需要 {need} 张。请多选几个卡包。',
-  'The card packs changed since this room was saved, so the game went back to the lobby.': '卡包内容有变动，游戏已回到大厅。',
-  'Mean Meme Card Club is installed. Open it from your home screen or app list.': '已安装！可以从主屏幕或应用列表打开。',
-  'PICK {n}': '选 {n} 张',
-  'Card text for the classic packs is loaded from the open <a href="https://github.com/crhallberg/json-against-humanity" target="_blank" rel="noopener">JSON Against Humanity</a> dataset and is licensed <a href="https://creativecommons.org/licenses/by-nc-sa/2.0/" target="_blank" rel="noopener">CC BY-NC-SA 2.0</a>. This site is not affiliated with or endorsed by Cards Against Humanity LLC.':
-    '经典英文卡包的卡面来自开放数据集 <a href="https://github.com/crhallberg/json-against-humanity" target="_blank" rel="noopener">JSON Against Humanity</a>，采用 <a href="https://creativecommons.org/licenses/by-nc-sa/2.0/" target="_blank" rel="noopener">CC BY-NC-SA 2.0</a> 许可。本站与 Cards Against Humanity LLC 无关，也未获其认可。',
+const pl = (one, many) => ({ n }) => (String(n) === '1' ? one : many).replace('{n}', n);
+
+const S = {
+  gameName: ['毒舌卡牌', 'Mean Meme Card Club'],
+  tagline: ['损友专属的填空卡牌派对。一人当裁判，大家出最毒的那张。最多 50 人，不用注册。', 'The fill-in-the-blank party game for terrible friends. One judge, one prompt, everyone plays their funniest card. Up to 50 players.'],
+  back: ['◀ Party Pit', '◀ Party Pit'],
+  langBtn: ['EN', '中文'],
+  yourName: ['你的名字', 'Your name'],
+  namePh: ['例如：毒舌王', 'e.g. Captain Chaos'],
+  randName: ['随机名字', 'Random name'],
+  changeFace: ['换头像', 'Change face'],
+  create: ['🃏 创建房间', '🃏 Create a room'],
+  join: ['加入', 'Join'],
+  codePh: ['房间码', 'CODE'],
+  resumeTxt: ['你之前在主持房间', 'You were hosting room'],
+  resume: ['继续主持', 'Resume'],
+  forget: ['不用了', 'Forget it'],
+  install: ['📲 安装到手机', '📲 Install the app'],
+  credits: ['鸣谢与隐私', 'Credits & privacy'],
+  howTo: ['怎么玩', 'How to play'],
+  ht1: ['裁判翻开题目', 'The judge flips a prompt'],
+  hs1: ['每轮一人当裁判，桌上贴出一张黑色题目卡。', 'Each round one player judges and a black prompt card goes on the board.'],
+  ht2: ['大家出最毒的牌', 'Everyone plays a card'],
+  hs2: ['从手里挑一张白卡填空，越损越好，匿名提交。', 'Pick the white card that fills the blank best. Submissions are anonymous.'],
+  ht3: ['一张张翻开', 'Flip them one by one'],
+  hs3: ['裁判逐张翻牌念出来，再盖章选出最好笑的。', 'The judge flips and reads each card, then stamps the funniest.'],
+  ht4: ['先拿够分数就赢', 'First to the goal wins'],
+  hs4: ['被选中得 1 分，裁判轮流当。先到目标分的人赢！', 'A win is worth 1 point and the judge rotates. Reach the goal to win!'],
+  htFoot: ['3–50 人 · 线上线下都能玩', '3–50 players · online or in the room'],
+  faceTitle: ['选个头像', 'Pick your face'],
+  colorTitle: ['选个颜色', 'Pick your colour'],
+  done: ['好了', 'Done'],
+  needName: ['先输入名字吧。', 'Type your name first.'],
+  badCode: ['房间码是 5 位字母或数字。', 'Room codes are 5 letters or numbers.'],
+
+  players: ['玩家', 'Players'],
+  emptySeat: ['空位', 'Open seat'],
+  addBot: ['🤖 加机器人', '🤖 Add a bot'],
+  you: ['你', 'you'],
+  botN: ['机器人 {n}', 'Bot {n}'],
+  roomStyle: ['玩法', 'Room style'],
+  pre_quick: ['快速局', 'Quick'],
+  pre_quick_d: ['5 分获胜，45 秒出牌，节奏快', 'First to 5, 45 s to answer'],
+  pre_classic: ['经典局', 'Classic'],
+  pre_classic_d: ['8 分获胜，慢慢想最损的那张', 'First to 8, time to be mean'],
+  pre_big: ['大房间', 'Big room'],
+  pre_big_d: ['20 人以上，4 分获胜', '20+ players, first to 4'],
+  pre_custom: ['自定义', 'Custom'],
+  pre_custom_d: ['调分数、计时、卡包', 'Points, timers and packs'],
+  pre_custom_on: ['正在用自定义规则', 'Using your own rules'],
+  options: ['房规', 'House rules'],
+  chipRando: ['🎲 随机机器人', '🎲 Rando the Bot'],
+  chipBlanks: ['✍️ 空白卡', '✍️ Blank cards'],
+  chipSwaps: ['♻️ 花分换牌', '♻️ Hand swaps'],
+  deck: ['卡组', 'Deck'],
+  morePacks: ['还有 {n} 个', '+{n} more'],
+  choosePacks: ['🃏 选卡包', '🃏 Choose packs'],
+  mixedWarn: ['同一局混用中英文卡包，读起来会很乱哦。', 'Mixing English and Chinese packs makes the cards hard to read.'],
+  invite: ['邀请朋友', 'Invite'],
+  start: ['开始游戏', 'Start the game'],
+  starting: ['洗牌中…', 'Shuffling…'],
+  needMore: ['再来 {n} 人就能开始（随机机器人也算）', '{n} more to start (Rando counts)'],
+  readyGo: ['{n} 人已就位，随时开始！开始后也能加入。', '{n} ready. Friends can join after you start too.'],
+  waitHost: ['等房主开始…', 'Waiting for the host to start…'],
+  hostOnly: ['只有房主能改规则', 'Only the host can change the rules'],
+  codeBlur: ['显示/隐藏房间码', 'Show or hide the room code'],
+  roomOpen: ['房间开好了，快分享房间码！', 'Room is open. Share the code!'],
+  netTrouble: ['连不上游戏服务器，请检查网络。', 'Could not reach the game servers. Check your connection.'],
+  joining: ['正在加入房间 {code}…', 'Joining room {code}…'],
+  youIn: ['你进来啦！🎉', 'You are in! 🎉'],
+  fullSpectate: ['房间满了，你先当观众。', 'The room is full, so you are watching as a spectator.'],
+  kicked: ['房主把你移出了房间。', 'The host removed you from the room.'],
+  reconnecting: ['网络波动，正在重连…', 'Connection hiccup, reconnecting…'],
+  noRoom: ['找不到房间 {code}，检查一下房间码。', 'Room {code} was not found. Check the code.'],
+  noConnect: ['连接失败，请检查网络。', 'Could not connect. Check your connection.'],
+  joinedClub: ['{who} 进来了', '{who} joined the club'],
+  joinedSpec: ['{who} 进来当观众', '{who} joined as a spectator'],
+  spectating: ['你正在观战。', 'You are spectating this game.'],
+
+  invTitle: ['🔗 邀请朋友', '🔗 Invite friends'],
+  invMsg: ['来玩毒舌卡牌！房间码', 'Come play Mean Meme Card Club! Room'],
+  copyLink: ['复制链接', 'Copy link'],
+  share: ['分享', 'Share'],
+  copied: ['邀请链接已复制！', 'Invite link copied!'],
+  close: ['关闭', 'Close'],
+  cancel: ['取消', 'Cancel'],
+  ok: ['确定', 'OK'],
+
+  customTitle: ['⚙️ 自定义规则', '⚙️ Custom rules'],
+  s_goal: ['获胜分数', 'Points to win'],
+  s_goal_d: ['先拿到这么多分的人赢', 'First to this many points wins'],
+  s_hand: ['手牌数量', 'Cards in hand'],
+  s_hand_d: ['每人手上拿几张白卡', 'White cards each player holds'],
+  s_sub: ['出牌计时', 'Answer timer'],
+  s_sub_d: ['时间到会自动出一张随机卡', 'A random card is played when time is up'],
+  s_judge: ['裁判计时', 'Judge timer'],
+  s_judge_d: ['时间到会随机选出赢家', 'A random winner when time is up'],
+  s_blanks: ['空白卡', 'Blank cards'],
+  s_blanks_d: ['混进牌堆，抽到可以自己写答案', 'Shuffled in; write your own answer'],
+  s_rando: ['随机机器人', 'Rando the Bot'],
+  s_rando_d: ['每轮乱出一张，从不当裁判', 'Plays a random card, never judges'],
+  s_swaps: ['花 1 分换整手牌', 'Swap hand for 1 point'],
+  s_swaps_d: ['手气太差时可以重抽', 'Redraw when your hand is hopeless'],
+  s_deck: ['卡包', 'Card packs'],
+  s_deck_d: ['选这局用哪些题目和答案', 'Which prompts and answers to use'],
+  endless: ['无限', 'Endless'],
+  off: ['关', 'Off'],
+  none: ['无', 'None'],
+  secs: ['{n} 秒', '{n} s'],
+  mins: ['{n} 分钟', '{n} min'],
+  dk_zh: ['中文原创', 'Chinese'],
+  dk_s: ['英文入门', 'English starter'],
+
+  packsTitle: ['🃏 卡包', '🃏 Card packs'],
+  packsLoading: ['正在加载全部卡包…', 'Loading every pack…'],
+  packsSearch: ['搜索 {n} 个卡包…', 'Search {n} packs…'],
+  pk_zh: ['中文', 'Chinese'],
+  pk_anime: ['动漫', 'Anime'],
+  pk_base: ['基础包', 'Base set'],
+  pk_official: ['全部官方', 'All official'],
+  pk_all: ['全部英文', 'All English'],
+  packsOffline: ['经典英文卡包暂时下载不了，原创卡包照样能玩。', 'The classic packs could not be downloaded right now. The originals still work.'],
+  useThese: ['用这些卡包', 'Use these packs'],
+  clear: ['清空', 'Clear'],
+  selectAll: ['全选', 'Select all'],
+  noMatch: ['没有符合的卡包。', 'No packs match that search.'],
+  packsUpdated: ['卡包已更新。', 'Card packs updated.'],
+  zhTag: ['中文', '中文'],
+  'Club originals': ['俱乐部原创', 'Club originals'],
+  '中文原创': ['中文原创', 'Chinese originals'],
+  'Anime, manga & manhwa': ['动漫・漫画・韩漫', 'Anime, manga & manhwa'],
+  'Base sets': ['基础套装', 'Base sets'],
+  'Official expansions': ['官方扩展', 'Official expansions'],
+  'Official themed packs': ['官方主题包', 'Official themed packs'],
+  'Promos, holidays & events': ['活动与节日包', 'Promos, holidays & events'],
+  'Community packs': ['社区卡包', 'Community packs'],
+
+  round: ['第 {n} 轮', 'Round {n}'],
+  toGoal: ['先到 {n} 分', 'First to {n}'],
+  endlessSub: ['无限局', 'Endless game'],
+  ph_submit: ['出牌中', 'Playing cards'],
+  ph_judge: ['裁判开牌', 'Judging'],
+  ph_result: ['选中了！', 'Winner!'],
+  ph_wait: ['等人中', 'Waiting'],
+  ph_over: ['游戏结束', 'Game over'],
+  scores: ['比分', 'Scores'],
+  menu: ['菜单', 'Menu'],
+  nPlaying: ['{n} 人在玩', '{n} playing'],
+  st_spec: ['观战中', 'watching'],
+  st_away: ['离开了', 'away'],
+  st_judge: ['👑 裁判', '👑 judge'],
+  st_played: ['✓ 出好了', '✓ played'],
+  st_think: ['想着…', 'thinking…'],
+  judgeTag: ['裁判', 'JUDGE'],
+
+  now_spec_sub: ['大家在挑牌，{judge} 当裁判。', 'Players are choosing. {judge} is judging.'],
+  now_spec_judge: ['{judge} 正在开牌。', '{judge} is reading the cards.'],
+  now_judge_wait: ['你是裁判 👑 等大家交牌。', 'You are the judge 👑 Wait for the cards to come in.'],
+  now_locked: ['已出牌 ✓ 等其他人…', 'Locked in ✓ Waiting for everyone else…'],
+  now_pickN: ['按顺序选 <b>{n}</b> 张牌，{judge} 当裁判。', 'Pick <b>{n}</b> cards in order. {judge} is judging.'],
+  now_pick1: ['选一张最毒的牌，{judge} 当裁判。', 'Play your funniest card. {judge} is judging.'],
+  now_flip: ['点晃动的牌，把它翻开念出来 👇', 'Tap the wiggling card to flip it and read it out 👇'],
+  now_choose: ['点你最爱的那张，再盖章选中 👑', 'Tap your favourite, then stamp it 👑'],
+  now_reading: ['{judge} 正在念牌…', '{judge} is reading the answers…'],
+  now_won: ['{who} 赢下这一轮！', '{who} wins the round!'],
+  now_gameWon: ['🏆 {who} 赢了整场！', '🏆 {who} wins the game!'],
+  theJudge: ['裁判', 'the judge'],
+
+  tc_youJudge: ['这轮你当裁判 👑', 'You are the judge 👑'],
+  tc_play: ['{judge} 当裁判，出你最毒的牌！', '{judge} judges. Play your meanest card!'],
+  tc_flip: ['开牌！', 'Flip time!'],
+  tc_flipSub: ['{n} 张匿名答案', '{n} anonymous answers'],
+  turn_play: ['🔔 轮到你出牌！', '🔔 Your turn to play!'],
+  turn_judge: ['🔔 轮到你开牌！', '🔔 Your turn to judge!'],
+  turn_of: ['裁判：{name}', 'Judge: {name}'],
+  turn_left: ['还有 {n} 人没出', '{n} still choosing'],
+
+  pickN: ['选 {n} 张', 'PICK {n}'],
+  dropHint: ['把牌拖到这里<br>或点一下手牌', 'Drag a card here<br>or tap one in your hand'],
+  locked: ['✓ 已出牌', '✓ Locked in'],
+  tapRemove: ['点一下撤回', 'tap to remove'],
+  blankCard: ['空白卡：想写什么写什么', 'Blank card: write anything'],
+  blankPh: ['(空白)', '(blank)'],
+  playThese: ['✅ 出这几张', '✅ Play these'],
+  playThis: ['✅ 就出这张', '✅ Play this card'],
+  undo: ['撤销', 'Undo'],
+  dragHint: ['把牌拖到题目上，或点一下', 'Drag a card up to the prompt, or tap one'],
+  swapBtn: ['♻️ 换手牌（−1 分）', '♻️ New hand (−1 point)'],
+  judgeRest: ['这轮你当裁判，手牌先休息。', 'You are judging this round. Your hand takes a break.'],
+  lockedWait: ['已出牌，等的时候发点表情吧 😏', 'Locked in. Send some reactions while you wait 😏'],
+  writeOwn: ['自己写答案', 'Write your own answer'],
+  writePh: ['写点损的…', 'Something terrible…'],
+  flipAll: ['全部翻开', 'Flip them all'],
+  crown: ['👑 盖章选中', '👑 Stamp this one'],
+  nextRound: ['下一轮 ⏭', 'Next round ⏭'],
+  stamp: ['选中!', 'WINNER'],
+  leftPlayer: ['（已离开）', '(left)'],
+  flipFirst: ['先把所有牌翻开再选。', 'Flip every card before you pick.'],
+  youWon: ['你的牌被选中了！+1 🏆', 'Your card won! +1 🏆'],
+  chatTitle: ['对大家说点什么', 'Say something to the table'],
+  chatPh: ['输入消息…', 'Type a message…'],
+  chatBtn: ['说点什么', 'Say something'],
+  backLobby: ['回到大厅', 'Back to lobby'],
+  playAgain: ['🔁 再来一局', '🔁 Play again'],
+  waitNew: ['等房主开新局…', 'Waiting for the host to start a new game…'],
+  champ: ['毒舌之王', 'Meanest of them all'],
+  champSub: ['{n} 分夺冠', 'Won with {n} points'],
+  bestCard: ['代表作', 'Signature card'],
+  points: ['积分', 'Points'],
+  ptsN: ['{n} 分', '{n} pts'],
+  hall: ['名场面', 'Hall of Shame'],
+  hallEmpty: ['还没有获胜卡，先玩一轮吧。', 'No winning cards yet. Give it a round.'],
+  someoneLeft: ['已离开的玩家', 'someone who left'],
+  roundN: ['第 {n} 轮', 'round {n}'],
+
+  m_lang: ['语言', 'Language'],
+  m_sound: ['音效', 'Sound effects'],
+  m_quality: ['画质', 'Graphics'],
+  q_auto: ['自动', 'Auto'],
+  q_low: ['省电', 'Low'],
+  q_med: ['中', 'Medium'],
+  q_high: ['高', 'High'],
+  m_hall: ['🏆 名场面', '🏆 Hall of Shame'],
+  m_rules: ['❓ 怎么玩', '❓ How to play'],
+  m_leave: ['🚪 离开房间', '🚪 Leave room'],
+  m_host: ['房主操作', 'Host controls'],
+  h_next: ['⏭ 下一轮', '⏭ Next round'],
+  h_end: ['🛑 结束这局', '🛑 End game'],
+  h_players: ['移除玩家', 'Remove players'],
+  remove: ['移除', 'Remove'],
+  away: ['· 离开了', '· away'],
+  nobody: ['还没有其他人，快去邀请！', 'Nobody else yet. Send the invite!'],
+  endQ: ['结束这局？', 'End this game?'],
+  endD: ['分数会清零，大家回到大厅。', 'Scores reset and everyone goes back to the lobby.'],
+  removeQ: ['移除玩家？', 'Remove player?'],
+  removeD: ['把 <b>{name}</b> 移出房间？对方不能再进这个房间。', 'Remove <b>{name}</b>? They will not be able to rejoin this room.'],
+  swapQ: ['换掉整手牌？', 'Swap your hand?'],
+  swapD: ['扣 1 分，换一整手新牌。', 'You lose 1 point and get a whole new hand.'],
+  swapOk: ['换！', 'Swap it'],
+  leaveQ: ['离开房间？', 'Leave the room?'],
+  leaveHost: ['你是房主，你一走房间就关了。', 'You are the host. If you leave, the room closes for everyone.'],
+  leaveGuest: ['之后可以用同一个房间码回来。', 'You can rejoin with the same code later.'],
+  leave: ['离开', 'Leave'],
+  rulesBody: [
+    '<p>每轮一人当<b>裁判</b>，翻出一张黑色<b>题目卡</b>。</p><p>其他人从手里挑白色<b>答案卡</b>填空。题目写“选 2 张”就按顺序出两张。所有出的牌都是<b>匿名</b>的。</p><p>裁判一张张翻开念出来，再给最好笑的那张<b>盖章</b>。被选中的人得 1 分，然后换下一个人当裁判。</p><p>先拿够目标分数的人赢。抽到<b>空白卡</b>可以自己写答案。</p>',
+    '<p>Each round one player is the <b>judge</b> and turns over a black <b>prompt card</b>.</p><p>Everyone else fills the blank with a white <b>answer card</b> from their hand. If it says PICK 2, play two in order. All submissions are <b>anonymous</b>.</p><p>The judge flips and reads each card, then <b>stamps</b> the funniest. Its owner scores 1 point and the next player judges.</p><p>First to the goal wins. A <b>blank card</b> lets you write your own answer.</p>',
+  ],
+  creditsBody: [
+    '<p><b>毒舌卡牌</b>是免费、非商业的派对游戏。游戏代码和原创卡包都是原创内容。</p><p>经典英文卡包在游戏时从开放数据集 <a href="https://github.com/crhallberg/json-against-humanity" target="_blank" rel="noopener">JSON Against Humanity</a> 下载，采用 <a href="https://creativecommons.org/licenses/by-nc-sa/2.0/" target="_blank" rel="noopener">CC BY-NC-SA 2.0</a> 许可。本站与原卡牌游戏的出版方无关，也未获其认可。</p><p><b>隐私：</b>打开网站、开房或加入房间时，服务器会记录你的 IP、由 IP 推算的大概位置（国家和城市）、浏览器信息和访问次数，只用来统计玩家人数。游戏数据经 Cloudflare 中转，备用 MQTT 公共服务器。聊天和卡牌不会保存。</p>',
+    '<p><b>Mean Meme Card Club</b> is a free, non-commercial party game. The code and the original packs are original work.</p><p>The classic English packs are downloaded while you play from the open <a href="https://github.com/crhallberg/json-against-humanity" target="_blank" rel="noopener">JSON Against Humanity</a> dataset, licensed <a href="https://creativecommons.org/licenses/by-nc-sa/2.0/" target="_blank" rel="noopener">CC BY-NC-SA 2.0</a>. This site is not affiliated with or endorsed by the publisher of the original card game.</p><p><b>Privacy:</b> when you open the site, host or join a room, the server records your IP address, approximate location from the IP (country and city), browser user agent and a visit count, only to see how many people play. Game traffic passes through a Cloudflare relay with public MQTT brokers as a fallback. Chat and cards are not stored.</p>',
+  ],
+
+  'Waiting for more players…': ['等更多玩家…', 'Waiting for more players…'],
+  'Waiting for at least 3 players.': ['至少要 3 个人才能玩。', 'Waiting for at least 3 players.'],
+  'The judge left, so this round was skipped.': ['裁判跑了，这轮跳过。', 'The judge left, so this round was skipped.'],
+  'Nobody played a card, so this round was skipped.': ['没人出牌，这轮跳过。', 'Nobody played a card, so this round was skipped.'],
+  'The prompt deck ran out.': ['题目卡用完了。', 'The prompt deck ran out.'],
+  'The judge ran out of time, so a random card won.': ['裁判超时，随机选了一张。', 'The judge ran out of time, so a random card won.'],
+  'Could not download the card packs. Starting with the club originals instead.': ['卡包下载失败，改用原创卡包开始。', 'Could not download the card packs. Starting with the club originals instead.'],
+  'Not enough answer cards for {n} players: these packs have {have}, you need at least {need}. Add more card packs.': ['{n} 人的答案卡不够：这些卡包只有 {have} 张，至少要 {need} 张。多选几个卡包吧。', 'Not enough answer cards for {n} players: these packs have {have}, you need at least {need}. Add more card packs.'],
+  'The card packs changed since this room was saved, so the game went back to the lobby.': ['卡包内容有变，游戏回到大厅了。', 'The card packs changed since this room was saved, so the game went back to the lobby.'],
+  'Voice is not supported in this browser.': ['这个浏览器不支持语音。', 'Voice is not supported in this browser.'],
+  'No microphone access, so you joined the call as a listener.': ['没有麦克风权限，你先旁听。', 'No microphone access, so you joined the call as a listener.'],
+  'Allow microphone access to talk.': ['允许麦克风权限才能说话。', 'Allow microphone access to talk.'],
+  'Push-to-talk is not supported in this browser.': ['这个浏览器不支持按住说话。', 'Push-to-talk is not supported in this browser.'],
+  'Microphone access was blocked. Allow it in your browser settings to talk.': ['麦克风被禁用了，去浏览器设置里打开。', 'Microphone access was blocked. Allow it in your browser settings to talk.'],
 };
 
-let current = 'en';
-let converter = null;
-let loading = null;
-const convCache = new Map();
-const listeners = new Set();
+const zh = {};
+const en = {};
+for (const [k, [z, e]] of Object.entries(S)) { zh[k] = z; en[k] = e; }
+Object.assign(zh, {
+  deckPacks: pl('{n} 个卡包', '{n} 个卡包'),
+  packsOn: pl('已选 {n} 个', '已选 {n} 个'),
+  nPrompts: pl('{n} 张题目', '{n} 张题目'),
+  nAnswers: pl('{n} 张答案', '{n} 张答案'),
+  chooseMore: pl('再选 {n} 张（注意顺序）', '再选 {n} 张（注意顺序）'),
+});
+Object.assign(en, {
+  deckPacks: pl('{n} pack', '{n} packs'),
+  packsOn: pl('{n} pack on', '{n} packs on'),
+  nPrompts: pl('{n} prompt', '{n} prompts'),
+  nAnswers: pl('{n} answer', '{n} answers'),
+  chooseMore: pl('Choose {n} more card (order matters)', 'Choose {n} more cards (order matters)'),
+});
+addStrings({ zh, en });
 
-function detect() {
-  try {
-    const saved = localStorage.getItem('mmcc-lang');
-    if (saved === 'en' || saved === 'zhs' || saved === 'zht') return saved;
-  } catch { /* storage unavailable */ }
-  const l = (navigator.language || '').toLowerCase();
-  if (/^zh-(tw|hk|mo|hant)/.test(l)) return 'zht';
-  if (l.startsWith('zh')) return 'zhs';
-  return 'en';
-}
-
-function loadConverter() {
-  if (converter) return Promise.resolve(converter);
-  if (!loading) {
-    loading = new Promise((resolve, reject) => {
-      const s = document.createElement('script');
-      s.src = OPENCC_URL;
-      s.onload = () => {
-        try { converter = window.OpenCC.Converter({ from: 'cn', to: 'tw' }); resolve(converter); } catch (e) { reject(e); }
-      };
-      s.onerror = () => { loading = null; reject(new Error('opencc')); };
-      document.head.appendChild(s);
-    });
-  }
-  return loading;
-}
-
-export const lang = () => current;
-export const isZh = () => current !== 'en';
-export const onLang = (fn) => listeners.add(fn);
-
-export async function setLang(l) {
-  if (l === 'zht') {
-    try { await loadConverter(); } catch { l = 'zhs'; }
-  }
-  current = l;
-  try { localStorage.setItem('mmcc-lang', l); } catch { /* storage unavailable */ }
-  document.documentElement.lang = l === 'en' ? 'en' : l === 'zht' ? 'zh-Hant' : 'zh-Hans';
-  applyStatic();
-  listeners.forEach((fn) => fn(l));
-}
-
-function conv(s) {
-  if (current !== 'zht' || !converter || !s) return s;
-  let out = convCache.get(s);
-  if (out === undefined) {
-    out = converter(s);
-    if (convCache.size > 5000) convCache.clear();
-    convCache.set(s, out);
-  }
-  return out;
-}
-
-export function t(key, vars) {
-  let s = current === 'en' ? key : ZH[key] ?? key;
-  if (vars) s = s.replace(/\{(\w+)\}/g, (_, k) => (vars[k] ?? ''));
-  return conv(s);
-}
-
-export function tn(n, one, many, vars = {}) {
-  return t(n === 1 ? one : many, { n: n.toLocaleString(), ...vars });
-}
-
-export const tc = (text) => conv(text);
-
-export function applyStatic(root = document) {
-  root.querySelectorAll('[data-i18n]').forEach((el) => {
-    if (!el.dataset.src) el.dataset.src = el.innerHTML.trim();
-    el.innerHTML = t(el.dataset.src);
-  });
-  root.querySelectorAll('[data-i18n-ph]').forEach((el) => {
-    if (!el.dataset.srcPh) el.dataset.srcPh = el.getAttribute('placeholder') || '';
-    el.setAttribute('placeholder', t(el.dataset.srcPh));
-  });
-  root.querySelectorAll('[data-i18n-title]').forEach((el) => {
-    if (!el.dataset.srcTitle) el.dataset.srcTitle = el.getAttribute('title') || '';
-    el.setAttribute('title', t(el.dataset.srcTitle));
-  });
-  root.querySelectorAll('[data-lang]').forEach((b) => b.classList.toggle('on', b.dataset.lang === current));
-}
-
-export const initialLang = detect;
+export const tx = (k, vars) => (k in S ? t(k, vars) : k);
+export const allKeys = () => ({ zh: Object.keys(zh), en: Object.keys(en) });
+export { t, getLang, setLang, toggleLang, onLang, L };

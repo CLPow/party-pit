@@ -1,4 +1,10 @@
+import { addStrings, t } from './i18n.js';
+
 const NAME = document.title;
+addStrings({
+  zh: { pwa_done: '{name} 已安装，可以从主屏幕或应用列表打开。', pwa_ios: '在 iPhone / iPad：点 Safari 的分享按钮，再选「添加到主屏幕」。', pwa_add: '📲 把 {name} 加到主屏幕' },
+  en: { pwa_done: '{name} is installed. Open it from your home screen or app list.', pwa_ios: 'On iPhone or iPad: tap the Share button in Safari, then "Add to Home Screen".', pwa_add: '📲 Add {name} to your home screen' },
+});
 
 let deferred = null;
 let wakeLock = null;
@@ -30,7 +36,7 @@ export function initPwa({ toast }) {
   window.addEventListener('appinstalled', () => {
     deferred = null;
     box.hidden = true;
-    toast(`${NAME} is installed. Open it from your home screen or app list.`, 'good');
+    toast(t('pwa_done', { name: NAME }), 'good');
   });
 
   btn.addEventListener('click', async () => {
@@ -46,8 +52,8 @@ export function initPwa({ toast }) {
 
   if (isIOS()) {
     box.hidden = false;
-    hint.textContent = 'On iPhone or iPad: tap the Share button in Safari, then "Add to Home Screen".';
-    btn.textContent = `📲 Add ${NAME} to your home screen`;
+    hint.textContent = t('pwa_ios');
+    btn.textContent = t('pwa_add', { name: NAME });
   }
 }
 

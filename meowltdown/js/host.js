@@ -46,7 +46,7 @@ export function startHost({ code, me, resume, bots = 0, onUpdate, onReady, onErr
   if (resume) for (const p of s.players) if (p.id !== me.key && !p.bot) { p.on = false; p.offAt = Date.now(); }
   const addBot = () => {
     const n = s.players.filter((p) => p.bot).length + 1;
-    R.addPlayer(s, { id: 'bot' + Math.random().toString(36).slice(2, 8), name: 'Bot ' + n, avatar: `${n % 12}-${(n * 5) % 9}`, color: ['#ffb020', '#39ff88', '#4cc9ff', '#ff5ea8', '#b18cff'][n % 5], bot: true });
+    R.addPlayer(s, { id: 'bot' + Math.random().toString(36).slice(2, 8), name: 'Bot ' + n, avatar: `${n % 12}-${(n * 5) % 9}`, color: ['#ff8c42', '#06d6a0', '#2e86de', '#ff5c8a', '#8e6cff'][n % 5], bot: true });
   };
   for (let i = 0; i < bots; i++) addBot();
 
@@ -67,6 +67,7 @@ export function startHost({ code, me, resume, bots = 0, onUpdate, onReady, onErr
       left: s.deadline ? Math.max(0, s.deadline - Date.now()) : 0,
       dur: s.dur,
       deck: s.deck.length,
+      bombs: s.deck.filter((c) => c.k === 'meltdown' || c.k === 'critical').length,
       discard: s.discard.slice(-6).map((c) => c.k),
       discardKinds: [...new Set(s.discard.map((c) => c.k))],
       discardCount: s.discard.length,

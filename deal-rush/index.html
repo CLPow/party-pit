@@ -1,111 +1,129 @@
 <!doctype html>
-<html lang="en">
+<html lang="zh-Hans">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Deal Rush</title>
-  <meta name="description" content="Landlords: Deal Rush, a fast online city-trading card game for 2 to 32 players. Collect full sets of world cities, charge rent and steal deals. Play in your browser with friends.">
-  <meta name="theme-color" content="#0c1222">
+  <title>抢地契 Deal Rush</title>
+  <meta name="description" content="抢地契 Deal Rush：大地主的卡牌版，2 到 32 人在线玩。集齐世界城市、收租、抢走朋友的好牌。The fast card spin-off of Landlords for 2 to 32 players.">
+  <meta name="theme-color" content="#f4ead8">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/png" sizes="64x64" href="icons/favicon-64.png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-title" content="Deal Rush">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="抢地契">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=mxc0tkip">
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
-  <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@600;800&family=ZCOOL+KuaiLe&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="../shared/pp.css?v=mxd7rhzu">
+  <link rel="stylesheet" href="../shared/shell.css?v=mxd7rhzu">
+  <link rel="stylesheet" href="css/style.css?v=mxd7rhzu">
+  <script async src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
+  <script async src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 </head>
-<body>
-  <div class="bg" aria-hidden="true"></div>
-
-  <section id="home" class="screen">
-    <a href="../" class="pp-back">◀ Party Pit</a>
-    <div class="home-wrap">
-      <div class="hero">
-        <div id="heroLogo" class="hero-logo" role="img" aria-label="Landlords: Deal Rush"></div>
-        <p class="tag">The fast card spin-off of Landlords. Collect full sets of world cities, charge rent, and steal the deals your friends were counting on.</p>
-      </div>
-      <div class="panel join-panel">
-        <label class="field"><span>Your name</span><input id="nameIn" maxlength="20" autocomplete="nickname" placeholder="e.g. Mia"></label>
-        <div class="field"><span>Your token</span><div id="emojiRow" class="pick-row"></div></div>
-        <div class="field"><span>Your colour</span><div id="colorRow" class="pick-row colors"></div></div>
-        <button class="btn big gold" data-action="create">🏙️ Create a room</button>
-        <div class="join-row"><input id="codeIn" maxlength="5" placeholder="ROOM CODE" autocapitalize="characters" autocomplete="off"><button class="btn big blue" data-action="join">Join</button></div>
-        <div id="resumeBox" class="resume" hidden>You were hosting room <b id="resumeCode"></b>. <button class="btn small gold" data-action="resume">Resume hosting</button> <button class="btn small ghost" data-action="forget">Forget it</button></div>
-        <button class="linkbtn" data-action="rules">How to play</button>
-        <div id="installBox" class="install" hidden>
-          <button id="installBtn" class="btn small ghost">📲 Install the app</button>
-          <p id="installHint" class="muted small" hidden></p>
+<body class="pp">
+  <section id="home" class="sh-screen sh-home">
+    <div class="sh-home-top"><a class="sh-back" href="../" data-t="back"></a><button class="pp-chip" data-action="lang" data-langbtn></button></div>
+    <div class="sh-home-grid">
+      <div class="pp-card sh-home-card home-card">
+        <div id="heroLogo" class="sh-logo" role="img"></div>
+        <h1 class="sh-gname" data-t="gameName"></h1>
+        <p class="sh-tagline" data-t="tagline"></p>
+        <div class="sh-me">
+          <button class="sh-av pp-avatar me-av" id="meAv" data-action="avatar" data-t-title="avatar"></button>
+          <div class="grow">
+            <label class="sh-label" for="nameIn" data-t="yourName"></label>
+            <div class="sh-row"><input id="nameIn" class="pp-input grow" maxlength="20" autocomplete="nickname" data-t-ph="namePh"><button class="sh-icon" data-action="randname" data-t-title="randName">🎲</button></div>
+          </div>
         </div>
+        <div id="avPick" class="av-pick" hidden></div>
+        <button class="pp-btn primary big wide" data-action="create" data-t="create"></button>
+        <div class="sh-row"><input id="codeIn" class="pp-input pp-code grow" maxlength="5" autocapitalize="characters" autocomplete="off" data-t-ph="codePh"><button class="pp-btn big" data-action="join" data-t="join"></button></div>
+        <div id="resumeBox" class="pp-note resume" hidden><span data-t="resumeTxt"></span> <b id="resumeCode"></b> <button class="pp-btn small primary" data-action="resume" data-t="resume"></button> <button class="pp-btn small ghost" data-action="forget" data-t="forget"></button></div>
+        <div id="installBox" class="install" hidden><button id="installBtn" class="pp-btn ghost wide" data-t="install"></button><p id="installHint" class="sh-fine" hidden></p></div>
+        <p class="sh-fine"><button class="sh-link" data-action="rules" data-t="rules"></button> · <button class="sh-link" data-action="credits" data-t="credits"></button></p>
       </div>
-    </div>
-    <p class="fine">Landlords: Deal Rush is an original game.</p>
-  </section>
-
-  <section id="lobby" class="screen" hidden>
-    <header class="topbar">
-      <div class="brand-mini"><img src="icons/favicon-64.png" alt="" width="30" height="30"><span>Deal Rush</span></div>
-      <div class="grow"></div>
-      <button class="iconbtn" data-ppv hidden>🎙</button>
-      <button class="iconbtn" data-action="rules" title="How to play">📜</button>
-      <button class="iconbtn" data-action="leave" title="Leave">🚪</button>
-    </header>
-    <div class="lobby-wrap">
-      <div class="panel code-panel">
-        <div class="muted small">ROOM CODE</div>
-        <div id="bigCode" class="big-code"></div>
-        <div id="qr" class="qr"></div>
-        <div class="code-btns"><button class="btn gold" data-action="copy">🔗 Copy invite link</button><button class="btn ghost" data-action="share">📤 Share</button></div>
-        <p id="netNote" class="muted small"></p>
-      </div>
-      <div class="panel">
-        <h3 id="lobbyHead">Players</h3>
-        <div id="lobbyPlayers" class="lobby-players"></div>
-        <div class="host-only lobby-host">
-          <div id="settings"></div>
-          <div class="lobby-btns"><button class="btn ghost" data-action="addbot">🤖 Add a bot</button><button class="btn big gold" data-action="start">🚀 Start the game</button></div>
-        </div>
-        <p class="guest-only muted">Waiting for the host to start…</p>
-      </div>
+      <div class="pp-tape both sh-how" id="howto"></div>
     </div>
   </section>
 
-  <section id="table" class="screen" hidden>
-    <header class="topbar">
-      <div class="brand-mini"><img src="icons/favicon-64.png" alt="" width="30" height="30"></div>
-      <div class="round-info"><b id="goalInfo"></b><span id="codeMini" class="code-mini"></span></div>
-      <div class="grow"></div>
-      <div id="deckInfo" class="deck-info" title="Cards left in the deck"></div>
-      <button class="iconbtn" data-ppv hidden>🎙</button>
-      <button class="iconbtn" data-action="rules" title="How to play">📜</button>
-      <button class="iconbtn" data-action="sound" title="Sound">🔊</button>
-      <button class="iconbtn host-only" data-action="hostmenu" title="Host controls">⚙️</button>
-      <button class="iconbtn" data-action="leave" title="Leave">🚪</button>
+  <section id="lobby" class="sh-screen" hidden>
+    <header class="sh-top">
+      <div class="sh-brand"><span class="brand-word" data-t="gameName"></span><button class="sh-code" data-action="togglecode" id="topCode"></button></div>
+      <div class="sh-tools">
+        <button class="sh-icon" data-ppv hidden>🎙</button>
+        <button class="sh-icon txt" data-action="lang" data-langbtn></button>
+        <button class="sh-icon" data-action="rules" data-t-title="rules">❓</button>
+        <button class="sh-icon" data-action="leave" data-t-title="leave">🚪</button>
+      </div>
     </header>
-    <main class="board">
-      <div class="opps-hint muted">Tap a player to see their cities and bank</div>
-      <div id="opps" class="opps"></div>
-      <div id="turnBar" class="turnbar"></div>
-      <div id="mine" class="mine"></div>
+    <div class="sh-lobby">
+      <div class="sh-col">
+        <div class="pp-card sh-panel">
+          <div class="sh-head"><h2 data-t="players"></h2><span id="lobbyCount" class="sh-count"></span></div>
+          <div id="lobbyPlayers" class="sh-seats"></div>
+          <div class="host-only lob-btns"><button class="pp-btn small ghost" data-action="addbot" data-t="addBot"></button></div>
+        </div>
+      </div>
+      <div class="sh-col">
+        <div class="pp-card sh-panel">
+          <div class="sh-head"><h2 data-t="presets"></h2><button class="pp-btn small ghost" data-action="rules" data-t="rules"></button></div>
+          <div id="presets" class="sh-presets"></div>
+        </div>
+        <div id="lobbyChips" class="sh-chips"></div>
+        <div id="lobbyFan" class="lobby-fan" aria-hidden="true"></div>
+      </div>
+    </div>
+    <div class="sh-foot">
+      <button class="pp-btn big ghost" data-action="invite">🔗 <span data-t="invite"></span></button>
+      <div class="sh-start">
+        <button class="pp-btn big primary host-only" data-action="start" id="startBtn" data-t="start"></button>
+        <div id="startWhy" class="sh-why host-only"></div>
+        <div class="sh-why guest-only" data-t="waitHost"></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="table" class="sh-screen" hidden>
+    <header class="sh-top">
+      <div class="sh-title"><b id="phaseTitle"></b><small id="phaseSub"></small></div>
+      <div class="sh-tools">
+        <div id="timer" class="sh-timer" hidden><i></i><b></b></div>
+        <button class="sh-icon" data-ppv hidden>🎙</button>
+        <button class="sh-icon" data-action="board" data-t-title="board">🏆</button>
+        <button class="sh-icon" data-action="menu" data-t-title="menu">☰</button>
+      </div>
+    </header>
+    <div id="turnStrip" class="sh-turn-strip" hidden></div>
+    <main id="stage" class="sh-stage dr-stage">
+      <div id="nowLine" class="sh-now idle"></div>
+      <div id="game" class="dr-game">
+        <div id="opps" class="opps"></div>
+        <div class="mid">
+          <div class="piles">
+            <div class="pile deck-pile" id="deckPile"><div class="cback"></div><div class="cback"></div><div class="cback"><span class="pc" id="deckCount"></span></div><small data-t="deck"></small></div>
+            <div class="pile disc-pile" id="discPile"></div>
+          </div>
+          <div id="mine" class="mine"></div>
+        </div>
+      </div>
+      <div id="results" class="sh-results" hidden></div>
     </main>
     <div id="dock" class="dock">
       <div class="dock-bar">
         <div id="dockInfo" class="dock-info"></div>
-        <div class="react-bar" id="reactBar"><button data-react="😂">😂</button><button data-react="😱">😱</button><button data-react="🤑">🤑</button><button data-react="😤">😤</button><button data-react="🙏">🙏</button><button class="chat-btn" data-action="chat" title="Say something">💬</button></div>
-        <button id="endBtn" class="btn gold" data-action="end" hidden>End turn ➜</button>
+        <button class="sh-icon" data-action="reactmenu" data-t-title="react">😂</button>
+        <button id="endBtn" class="pp-btn primary" data-action="end" hidden></button>
       </div>
       <div id="hand" class="hand"></div>
     </div>
   </section>
 
-  <div id="modal" class="modal" hidden><div class="modal-card" id="modalCard"></div></div>
-  <div id="toasts" class="toasts" aria-live="polite"></div>
-  <script type="importmap">{"imports":{"./js/fx.js":"./js/fx.js?v=mxc0tkip","./js/host.js":"./js/host.js?v=mxc0tkip","./js/main.js":"./js/main.js?v=mxc0tkip","./js/net.js":"./js/net.js?v=mxc0tkip","./js/pwa.js":"./js/pwa.js?v=mxc0tkip","./js/rules.js":"./js/rules.js?v=mxc0tkip","../shared/feedback.js":"../shared/feedback.js?v=mxc0tkip","../shared/logos.js":"../shared/logos.js?v=mxc0tkip","../shared/net.js":"../shared/net.js?v=mxc0tkip","../shared/perf.js":"../shared/perf.js?v=mxc0tkip","../shared/pwa.js":"../shared/pwa.js?v=mxc0tkip","../shared/voice.js":"../shared/voice.js?v=mxc0tkip"}}</script>
-  <script type="module" src="js/main.js?v=mxc0tkip"></script>
+  <div id="fly" class="fly-layer" aria-hidden="true"></div>
+  <div class="sh-turn-glow" aria-hidden="true"></div>
+  <div id="titleCard" class="pp-title"></div>
+
+  <script type="importmap">{"imports":{"./js/cards.js":"./js/cards.js?v=mxd7rhzu","./js/fx.js":"./js/fx.js?v=mxd7rhzu","./js/host.js":"./js/host.js?v=mxd7rhzu","./js/main.js":"./js/main.js?v=mxd7rhzu","./js/net.js":"./js/net.js?v=mxd7rhzu","./js/pwa.js":"./js/pwa.js?v=mxd7rhzu","./js/rules.js":"./js/rules.js?v=mxd7rhzu","./js/strings.js":"./js/strings.js?v=mxd7rhzu","../shared/feedback.js":"../shared/feedback.js?v=mxd7rhzu","../shared/i18n.js":"../shared/i18n.js?v=mxd7rhzu","../shared/logos.js":"../shared/logos.js?v=mxd7rhzu","../shared/net.js":"../shared/net.js?v=mxd7rhzu","../shared/paper.js":"../shared/paper.js?v=mxd7rhzu","../shared/perf.js":"../shared/perf.js?v=mxd7rhzu","../shared/pwa.js":"../shared/pwa.js?v=mxd7rhzu","../shared/voice.js":"../shared/voice.js?v=mxd7rhzu"}}</script>
+  <script type="module" src="js/main.js?v=mxd7rhzu"></script>
 </body>
 </html>

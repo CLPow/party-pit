@@ -1,144 +1,117 @@
 <!doctype html>
-<html lang="en">
+<html lang="zh-Hans">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Mean Meme Card Club</title>
-  <meta name="description" content="Mean Meme Card Club: a free online fill-in-the-blank party card game for up to 50 players. Play in your browser with friends.">
-  <meta name="theme-color" content="#140b1f">
+  <title>毒舌卡牌 Mean Meme Card Club</title>
+  <meta name="description" content="毒舌卡牌 Mean Meme Card Club：损友专属的填空派对卡牌游戏，3 到 50 人在浏览器里一起玩。A free fill-in-the-blank party card game for 3–50 players.">
+  <meta name="theme-color" content="#f4ead8">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/png" sizes="64x64" href="icons/favicon-64.png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-title" content="Meme Club">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="毒舌卡牌">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&family=Noto+Sans+SC:wght@500;700;900&family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=mxc0tkip">
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
-  <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@600;800&family=ZCOOL+KuaiLe&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="../shared/pp.css?v=mxd7rhzu">
+  <link rel="stylesheet" href="../shared/shell.css?v=mxd7rhzu">
+  <link rel="stylesheet" href="css/style.css?v=mxd7rhzu">
+  <script async src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
+  <script async src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 </head>
-<body>
-  <div class="bg-blobs" aria-hidden="true"><i></i><i></i><i></i></div>
-
-  <section id="home" class="screen">
-    <a href="../" class="pp-back" style="position:absolute;left:max(12px,env(safe-area-inset-left));top:max(10px,env(safe-area-inset-top));z-index:50;padding:6px 12px;border-radius:999px;background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.18);color:#fff;font:700 13px Inter,system-ui,sans-serif;text-decoration:none">◀ Party Pit</a>
-    <div class="lang-switch" role="group" aria-label="Language"><button data-lang="en">EN</button><button data-lang="zhs">简体</button><button data-lang="zht">繁體</button></div>
-    <div class="home-wrap">
-      <div class="logo" aria-label="Mean Meme Card Club">
-        <img class="logo-img" src="icons/logo.png" alt="Mean Meme Card Club" width="360" height="360">
-        <p class="tag" data-i18n>The fill-in-the-blank party game for terrible friends. Up to 50 players, no sign-up.</p>
-      </div>
-
-      <div class="panel home-panel">
-        <div id="resumeBox" class="resume" hidden>
-          <span><span data-i18n>You were hosting room</span> <b id="resumeCode"></b></span>
-          <button class="btn small lime" data-action="resume" data-i18n>Resume hosting</button>
-          <button class="btn small ghost" data-action="forget" data-i18n>Forget it</button>
-        </div>
-        <label class="field">
-          <span data-i18n>Your name</span>
-          <input id="nameIn" maxlength="20" autocomplete="nickname" placeholder="e.g. Captain Chaos" data-i18n-ph>
-        </label>
-        <div class="field">
-          <span data-i18n>Pick your face</span>
-          <div id="avatarGrid" class="avatar-grid"></div>
-        </div>
-        <div class="field">
-          <span data-i18n>Pick your colour</span>
-          <div id="colorRow" class="color-row"></div>
-        </div>
-        <div class="home-actions">
-          <button class="btn big pink" data-action="create" data-i18n>🎲 Create a room</button>
-          <div class="join-row">
-            <input id="codeIn" maxlength="5" placeholder="CODE" data-i18n-ph autocapitalize="characters" autocomplete="off" spellcheck="false">
-            <button class="btn big lime" data-action="join" data-i18n>Join</button>
+<body class="pp mm">
+  <section id="home" class="sh-screen sh-home">
+    <div class="sh-home-top"><a class="sh-back" href="../" data-t="back"></a><button class="sh-icon txt" data-action="lang"></button></div>
+    <div class="sh-home-grid">
+      <div class="pp-card sh-home-card mm-homecard" style="--tilt:-.4deg">
+        <div id="heroLogo" class="sh-logo" role="img"></div>
+        <h1 class="sh-gname" data-t="gameName"></h1>
+        <p class="sh-tagline" data-t="tagline"></p>
+        <div class="sh-me">
+          <button class="mm-me-av sh-av" id="meAv" data-action="face" data-t-title="changeFace"></button>
+          <div class="grow">
+            <label class="sh-label" for="nameIn" data-t="yourName"></label>
+            <div class="sh-row"><input id="nameIn" class="pp-input grow" maxlength="20" autocomplete="nickname" data-t-ph="namePh"><button class="sh-icon" data-action="randname" data-t-title="randName">🎲</button></div>
           </div>
         </div>
-        <div id="installBox" class="install" hidden>
-          <button id="installBtn" class="btn small ghost" data-i18n>📲 Install the app</button>
-          <p id="installHint" class="muted small" hidden></p>
-        </div>
+        <button class="pp-btn primary big wide" data-action="create" data-t="create"></button>
+        <div class="sh-row"><input id="codeIn" class="pp-input pp-code grow" maxlength="5" autocapitalize="characters" autocomplete="off" spellcheck="false" data-t-ph="codePh"><button class="pp-btn big" data-action="join" data-t="join"></button></div>
+        <div id="resumeBox" class="pp-tape mm-resume" hidden><span><span data-t="resumeTxt"></span> <b id="resumeCode"></b></span><span class="sh-row"><button class="pp-btn small primary" data-action="resume" data-t="resume"></button><button class="pp-btn small ghost" data-action="forget" data-t="forget"></button></span></div>
+        <div id="installBox" class="mm-install" hidden><button id="installBtn" class="pp-btn ghost wide" data-t="install"></button><p id="installHint" class="sh-fine" hidden></p></div>
+        <p class="sh-fine"><button class="sh-link" data-action="rules" data-t="howTo"></button> · <button class="sh-link" data-action="credits" data-t="credits"></button></p>
       </div>
-      <p class="fine"><span data-i18n>Card text for the classic packs is loaded from the open <a href="https://github.com/crhallberg/json-against-humanity" target="_blank" rel="noopener">JSON Against Humanity</a> dataset and is licensed <a href="https://creativecommons.org/licenses/by-nc-sa/2.0/" target="_blank" rel="noopener">CC BY-NC-SA 2.0</a>. This site is not affiliated with or endorsed by Cards Against Humanity LLC.</span> <button class="linkbtn" data-action="credits" data-i18n>Credits &amp; privacy</button></p>
+      <div class="pp-card sh-how mm-how" id="howto" style="--tilt:.6deg"></div>
     </div>
   </section>
 
-  <section id="lobby" class="screen" hidden>
-    <header class="topbar">
-      <div class="brand-mini"><img src="icons/favicon-64.png" alt="" width="28" height="28"><span>MMCC</span></div>
-      <div class="grow"></div>
-      <button class="iconbtn" data-ppv hidden>🎙</button>
-      <button class="iconbtn" data-action="lang" title="Language" data-i18n-title>🌐</button>
-      <button class="iconbtn" data-action="mute" title="Sound on/off" data-i18n-title><span class="mute-ic">🔊</span></button>
-      <button class="iconbtn" data-action="leave" title="Leave" data-i18n-title>🚪</button>
+  <section id="lobby" class="sh-screen" hidden>
+    <header class="sh-top">
+      <div class="sh-brand"><span class="mm-mini" id="lobbyLogo"></span><span class="mm-brand" data-t="gameName"></span><button class="sh-code" data-action="togglecode" id="topCode" data-t-title="codeBlur"></button></div>
+      <div class="sh-tools">
+        <button class="sh-icon" data-ppv hidden>🎙</button>
+        <button class="sh-icon txt" data-action="lang"></button>
+        <button class="sh-icon" data-action="menu" data-t-title="menu">☰</button>
+      </div>
     </header>
-    <div class="lobby-wrap">
-      <div class="panel invite">
-        <div class="code-label" data-i18n>Room code</div>
-        <div id="roomCode" class="room-code">-----</div>
-        <div id="qr" class="qr"></div>
-        <div class="invite-btns">
-          <button class="btn small lime" data-action="copy" data-i18n>🔗 Copy invite link</button>
-          <button class="btn small ghost" data-action="share" data-i18n>📤 Share</button>
-        </div>
-        <p class="muted small" id="netNote" data-i18n>Connecting…</p>
+    <div class="sh-lobby">
+      <div class="pp-card sh-panel mm-players" style="--tilt:-.3deg">
+        <div class="sh-head"><h2 data-t="players"></h2><span id="lobbyCount" class="sh-count"></span></div>
+        <div id="lobbyPlayers" class="sh-seats"></div>
+        <div class="mm-host-row host-only"><button class="pp-btn small ghost" data-action="addbot" data-t="addBot"></button></div>
       </div>
-      <div class="panel players-panel">
-        <h2><span id="playerCount">0</span> <span data-i18n>in the club</span> <small class="muted" data-i18n>(max 50 + spectators)</small></h2>
-        <div id="lobbyPlayers" class="lobby-players"></div>
+      <div class="sh-col">
+        <div class="pp-card sh-panel" id="presetPanel"></div>
+        <div class="pp-card sh-panel mm-deckpanel" id="deckPanel"></div>
       </div>
-      <div class="panel settings-panel">
-        <h2 data-i18n>House rules</h2>
-        <div id="settingsBox"></div>
+    </div>
+    <div class="sh-foot">
+      <button class="pp-btn big ghost" data-action="invite"><span>🔗</span><span data-t="invite"></span></button>
+      <div class="sh-start">
+        <button class="pp-btn big primary host-only" data-action="start" id="startBtn"></button>
+        <div id="startWhy" class="sh-why"></div>
       </div>
     </div>
   </section>
 
-  <section id="table" class="screen" hidden>
-    <header class="topbar">
-      <div class="brand-mini"><img src="icons/favicon-64.png" alt="" width="28" height="28"><span>MMCC</span></div>
-      <div class="round-info"><span id="roundNo">Round 1</span><span id="codeMini" class="code-mini"></span></div>
-      <div class="grow"></div>
-      <div class="timer" id="timer" hidden>
-        <svg viewBox="0 0 36 36"><circle class="tr-bg" cx="18" cy="18" r="15.5"/><circle class="tr-fg" id="timerRing" cx="18" cy="18" r="15.5"/></svg>
-        <span id="timerText">0</span>
+  <section id="table" class="sh-screen" hidden>
+    <header class="sh-top">
+      <div class="sh-title"><b id="phaseTitle"></b><small id="phaseSub"></small></div>
+      <div class="sh-tools">
+        <div id="timer" class="sh-timer" hidden><i id="timerBar"></i><b id="timerText"></b></div>
+        <button class="sh-icon" data-ppv hidden>🎙</button>
+        <button class="sh-icon" data-action="scores" data-t-title="scores">🏆</button>
+        <button class="sh-icon" data-action="menu" data-t-title="menu">☰</button>
       </div>
-      <button class="iconbtn" data-ppv hidden>🎙</button>
-      <button class="iconbtn" data-action="hall" title="Hall of Shame" data-i18n-title>🏆</button>
-      <button class="iconbtn phone-only" data-action="scores" title="Scores" data-i18n-title>📊</button>
-      <button class="iconbtn" data-action="lang" title="Language" data-i18n-title>🌐</button>
-      <button class="iconbtn" data-action="mute" title="Sound on/off" data-i18n-title><span class="mute-ic">🔊</span></button>
-      <button class="iconbtn host-only" data-action="hostmenu" title="Host controls" data-i18n-title>⚙️</button>
-      <button class="iconbtn" data-action="leave" title="Leave" data-i18n-title>🚪</button>
     </header>
-    <div class="table-wrap">
-      <aside id="scoreboard" class="scoreboard"></aside>
-      <main class="stage">
-        <div id="status" class="status"></div>
-        <div id="stageTop" class="stage-top"></div>
-        <div id="subsArea" class="subs-area"></div>
+    <div id="turnStrip" class="sh-turn-strip" hidden></div>
+    <div class="mm-table">
+      <aside id="scoreboard" class="mm-scores"></aside>
+      <main class="sh-stage mm-stage">
+        <div id="now" class="sh-now"></div>
+        <div class="mm-board" id="board">
+          <div class="mm-deco" aria-hidden="true"><i>😂</i><i>💀</i><i>🔥</i><i>🤡</i></div>
+          <div id="stageTop" class="mm-top"></div>
+          <div id="subsArea" class="mm-subs"></div>
+        </div>
       </main>
     </div>
-    <div id="handDock" class="hand-dock">
-      <div class="react-bar" id="reactBar">
-        <button data-react="😂">😂</button><button data-react="💀">💀</button><button data-react="🔥">🔥</button><button data-react="😱">😱</button><button data-react="🤢">🤢</button><button data-react="👏">👏</button><button data-react="🍆">🍆</button><button data-react="🙄">🙄</button>
-        <button class="chat-btn" data-action="chat" title="Say something" data-i18n-title>💬</button>
+    <div id="handDock" class="mm-dock">
+      <div class="mm-react" id="reactBar">
+        <button data-react="😂">😂</button><button data-react="💀">💀</button><button data-react="🔥">🔥</button><button data-react="😱">😱</button><button data-react="🤢">🤢</button><button data-react="👏">👏</button><button data-react="🙄">🙄</button>
+        <button class="mm-chat" data-action="chat" data-t-title="chatBtn">💬</button>
       </div>
-      <div id="handBar" class="hand-bar"></div>
-      <div id="hand" class="hand"></div>
+      <div id="handBar" class="mm-handbar"></div>
+      <div id="hand" class="mm-hand"></div>
     </div>
   </section>
 
-  <div id="modal" class="modal" hidden><div class="modal-card" id="modalCard"></div></div>
-  <div id="toasts" class="toasts" aria-live="polite"></div>
-  <div id="floaters" class="floaters" aria-hidden="true"></div>
-  <div id="drag-layer" class="drag-layer" aria-hidden="true"></div>
+  <div id="floaters" class="mm-floaters" aria-hidden="true"></div>
+  <div id="drag-layer" class="mm-drag" aria-hidden="true"></div>
+  <div class="sh-turn-glow" aria-hidden="true"></div>
 
-  <script type="importmap">{"imports":{"./js/cards.js":"./js/cards.js?v=mxc0tkip","./js/fx.js":"./js/fx.js?v=mxc0tkip","./js/host.js":"./js/host.js?v=mxc0tkip","./js/i18n.js":"./js/i18n.js?v=mxc0tkip","./js/main.js":"./js/main.js?v=mxc0tkip","./js/net.js":"./js/net.js?v=mxc0tkip","./js/packs-zh.js":"./js/packs-zh.js?v=mxc0tkip","./js/packs.js":"./js/packs.js?v=mxc0tkip","./js/pwa.js":"./js/pwa.js?v=mxc0tkip","./js/rules.js":"./js/rules.js?v=mxc0tkip","../shared/feedback.js":"../shared/feedback.js?v=mxc0tkip","../shared/logos.js":"../shared/logos.js?v=mxc0tkip","../shared/net.js":"../shared/net.js?v=mxc0tkip","../shared/perf.js":"../shared/perf.js?v=mxc0tkip","../shared/pwa.js":"../shared/pwa.js?v=mxc0tkip","../shared/voice.js":"../shared/voice.js?v=mxc0tkip"}}</script>
-  <script type="module" src="js/main.js?v=mxc0tkip"></script>
+  <script type="importmap">{"imports":{"./js/cards.js":"./js/cards.js?v=mxd7rhzu","./js/fx.js":"./js/fx.js?v=mxd7rhzu","./js/host.js":"./js/host.js?v=mxd7rhzu","./js/i18n.js":"./js/i18n.js?v=mxd7rhzu","./js/main.js":"./js/main.js?v=mxd7rhzu","./js/net.js":"./js/net.js?v=mxd7rhzu","./js/packs-zh.js":"./js/packs-zh.js?v=mxd7rhzu","./js/packs.js":"./js/packs.js?v=mxd7rhzu","./js/packsui.js":"./js/packsui.js?v=mxd7rhzu","./js/pwa.js":"./js/pwa.js?v=mxd7rhzu","./js/rules.js":"./js/rules.js?v=mxd7rhzu","../shared/feedback.js":"../shared/feedback.js?v=mxd7rhzu","../shared/i18n.js":"../shared/i18n.js?v=mxd7rhzu","../shared/logos.js":"../shared/logos.js?v=mxd7rhzu","../shared/net.js":"../shared/net.js?v=mxd7rhzu","../shared/paper.js":"../shared/paper.js?v=mxd7rhzu","../shared/perf.js":"../shared/perf.js?v=mxd7rhzu","../shared/pwa.js":"../shared/pwa.js?v=mxd7rhzu","../shared/voice.js":"../shared/voice.js?v=mxd7rhzu"}}</script>
+  <script type="module" src="js/main.js?v=mxd7rhzu"></script>
 </body>
 </html>

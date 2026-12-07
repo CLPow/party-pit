@@ -1,22 +1,35 @@
 import { initVoice } from '../../shared/voice.js';
-import { initQuality, onQuality } from '../../shared/perf.js';
+import { initQuality, qualityMode, setQualityMode } from '../../shared/perf.js';
 import { initFeedback } from '../../shared/feedback.js';
+import { logo } from '../../shared/logos.js';
+import { note, sheet, confetti, tilt, ui } from '../../shared/paper.js';
+import { setLang, onLang, applyI18n } from '../../shared/i18n.js';
+import { t, getLang, cardName, cardRule, roleName, roleDesc, packName, packDesc, toolName, quickLines, botLine, botName } from './strings.js';
 import { joinHost, randomCode, RELAY_URL } from './net.js';
 import { startHost, savedHost, clearSavedHost } from './host.js';
 import * as R from './rules.js';
 import { Board, tileSvg, actionArt } from './board.js';
-import { sfx, unlockAudio, getSfxVolume, setSfxVolume, burst, center, floatText, banner, shake, confetti, fireworks, toast as fxToast, onSfx } from './fx.js';
+import { sfx, unlockAudio, getSfxVolume, setSfxVolume, burst, center, floatText, shake, onSfx } from './fx.js';
 import { setMood, kickMusic, getMusicVolume, setMusicVolume, duck } from './music.js';
 import { initPwa, keepAwake } from './pwa.js';
 
 const AVATARS = ['⛏️', '🧔', '👷', '👩‍🔧', '🧑‍🚒', '🤠', '🦫', '🐀', '🦡', '🐻', '🦉', '🐸', '👹', '🧌', '🧙', '🥷', '🕵️', '🤖', '👽', '💀', '🦝', '🐲', '🧛', '🧟'];
-const COLORS = ['#f5a524', '#ef4444', '#22c55e', '#3b82f6', '#a855f7', '#ec4899', '#14b8a6', '#eab308', '#f97316', '#e5e7eb'];
+const COLORS = ['#ff8c42', '#ef476f', '#06d6a0', '#2e86de', '#8e6cff', '#ff5c8a', '#14b8a6', '#ffd166', '#f97316', '#e5e7eb'];
+const PRESETS = [
+  { id: 'quick', icon: '⚡', patch: { packs: [], rounds: 1, turnSecs: 20, traitors: 0, hand: 0 } },
+  { id: 'classic', icon: '⛏️', patch: { packs: [], rounds: 3, turnSecs: 30, traitors: 0, hand: 0 } },
+  { id: 'big', icon: '👥', patch: { packs: ['crews', 'tricks'], rounds: 3, turnSecs: 20, traitors: 0, hand: 0 } },
+  { id: 'chaos', icon: '🧨', patch: { packs: R.PACKS.map((p) => p.id), rounds: 3, turnSecs: 30, traitors: 0, hand: 0 } },
+];
+const TURN_LIST = [0, 15, 20, 30, 45, 60, 90];
+const TR_LIST = Array.from({ length: 13 }, (_, i) => i);
+const HAND_LIST = [0, 3, 4, 5, 6, 7];
 const params = new URLSearchParams(location.search);
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
-const gsap = window.gsap;
-const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const rid = () => Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 6);
+const calm = () => document.body.classList.contains('q-low') || matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 function store(kind, key, val) {
   try {
@@ -41,95 +54,129 @@ function loadMe() {
 }
 
 const app = {
-  me: loadMe(), role: null, code: null, pub: null, priv: null, seq: -1, host: null, client: null,
+  me: loadMe(), role: null, code: null, pub: null, raw: null, priv: null, seq: -1, host: null, client: null,
   sel: null, recvAt: 0, welcomed: false, lastLog: 0, lastTickSec: -1, roleShownFor: -1, board: null,
   showRole: false, endShown: -1, inGame: false, retry: null, gameHit: -1, lastTurnNo: -1, claimOpen: null, voices: {},
+  codeShown: true, resultsView: false,
 };
+
+const localize = (raw) => ({ ...raw, players: raw.players.map((p) => (p.bot ? { ...p, name: botName(p.name) } : p)) });
 
 function hit(kind, extra = {}) {
   if (params.has('nohit')) return;
   try { fetch(RELAY_URL + '/hit', { method: 'POST', body: JSON.stringify({ game: 'tunnel-traitors', kind, name: app.me.name || '', wd: navigator.webdriver ? 1 : 0, ...extra }), keepalive: true, mode: 'cors' }).catch(() => {}); } catch { /* offline */ }
 }
 
-const toast = (msg, kind = '') => fxToast(msg, kind);
+function toast(msg, kind = '') {
+  note(t(msg));
+  if (kind === 'bad') ui('error');
+}
 
-function modal(html, { wide = false, onClose, cls = '', sticky = false } = {}) {
-  const m = $('#modal');
-  const card = $('#modalCard');
-  card.className = 'modal-card' + (wide ? ' wide' : '') + (cls ? ' ' + cls : '');
-  card.innerHTML = html;
-  m.hidden = false;
-  m._onClose = onClose;
-  m._sticky = sticky;
-  if (gsap) gsap.fromTo(card, { scale: 0.9, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.25, ease: 'back.out(2)' });
-  return card;
+let cur = null;
+function openSheet(html, { sticky = false, cls = '', onClose } = {}) {
+  closeSheet();
+  const s = sheet(html, { onClose: () => { if (cur === s) cur = null; onClose?.(); } });
+  if (cls) s.el.classList.add(...cls.split(' '));
+  s.sticky = sticky;
+  const back = s.el.parentElement;
+  if (sticky) back.addEventListener('click', (e) => { if (e.target === back) e.stopImmediatePropagation(); }, true);
+  cur = s;
+  ui('rustle');
+  return s;
 }
-function closeModal() {
-  const m = $('#modal');
-  if (m.hidden) return;
-  m.hidden = true;
-  const f = m._onClose;
-  m._onClose = null;
-  if (f) f();
+function closeSheet() {
+  if (!cur) return;
+  const s = cur;
+  cur = null;
+  s.close();
 }
-$('#modal').addEventListener('click', (e) => { if (e.target.id === 'modal' && !$('#modal')._sticky) closeModal(); });
+const sheetOpen = () => !!cur;
+
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') { if (!$('#modal').hidden) { if (!$('#modal')._sticky) closeModal(); } else clearSel(); }
+  if (e.key === 'Escape') { if (cur) { if (!cur.sticky) closeSheet(); } else clearSel(); }
   if ((e.key === 'r' || e.key === 'R') && !/input|textarea/i.test(e.target.tagName)) rotateSel();
 });
 
-function ask(title, body, okLabel = 'OK', danger = false) {
+function ask(title, body, okLabel, danger = false) {
   return new Promise((resolve) => {
     let done = false;
-    const card = modal(`<h3>${esc(title)}</h3><p>${body}</p><div class="modal-actions"><button class="btn ghost" data-x="no">Cancel</button><button class="btn ${danger ? 'danger' : 'gold'}" data-x="yes">${esc(okLabel)}</button></div>`, {
+    const s = openSheet(`<h3>${esc(title)}</h3><p>${body}</p><div class="tt-acts"><button class="pp-btn ghost" data-x="no">${esc(t('cancel'))}</button><button class="pp-btn ${danger ? 'danger' : 'primary'}" data-x="yes">${esc(okLabel)}</button></div>`, {
       onClose: () => { if (!done) resolve(false); },
     });
-    card.querySelectorAll('[data-x]').forEach((b) => b.addEventListener('click', () => { done = true; closeModal(); resolve(b.dataset.x === 'yes'); }));
+    s.el.querySelectorAll('[data-x]').forEach((b) => b.addEventListener('click', () => { done = true; closeSheet(); resolve(b.dataset.x === 'yes'); }));
   });
 }
 
 function promptText(title, placeholder, maxlen = 140) {
   return new Promise((resolve) => {
     let done = false;
-    const card = modal(`<h3>${esc(title)}</h3><input id="pIn" maxlength="${maxlen}" placeholder="${esc(placeholder)}" autocomplete="off"><div class="modal-actions"><button class="btn ghost" data-x="no">Cancel</button><button class="btn gold" data-x="yes">Send</button></div>`, {
+    const s = openSheet(`<h3>${esc(title)}</h3><input id="pIn" class="pp-input" maxlength="${maxlen}" placeholder="${esc(placeholder)}" autocomplete="off"><div class="tt-acts"><button class="pp-btn ghost" data-x="no">${esc(t('cancel'))}</button><button class="pp-btn primary" data-x="yes">${esc(t('send'))}</button></div>`, {
       onClose: () => { if (!done) resolve(null); },
     });
-    const input = card.querySelector('#pIn');
+    const input = s.el.querySelector('#pIn');
     setTimeout(() => input.focus(), 50);
-    const finish = (ok) => { done = true; const v = input.value.trim(); closeModal(); resolve(ok && v ? v : null); };
+    const finish = (ok) => { done = true; const v = input.value.trim(); closeSheet(); resolve(ok && v ? v : null); };
     input.addEventListener('keydown', (e) => { if (e.key === 'Enter') finish(true); });
-    card.querySelectorAll('[data-x]').forEach((b) => b.addEventListener('click', () => finish(b.dataset.x === 'yes')));
+    s.el.querySelectorAll('[data-x]').forEach((b) => b.addEventListener('click', () => finish(b.dataset.x === 'yes')));
   });
 }
 
 function show(screen) {
   for (const id of ['home', 'lobby', 'game']) {
     const el = document.getElementById(id);
-    const on = id === screen;
-    if (el.hidden === !on) continue;
-    el.hidden = !on;
-    if (on && gsap) gsap.fromTo(el, { opacity: 0 }, { opacity: 1, duration: 0.35 });
+    el.hidden = id !== screen;
   }
+  if (screen !== 'game') { document.body.classList.remove('sh-my-turn', 'tt-over'); $('#splash').hidden = true; }
   keepAwake(screen !== 'home');
   setMood(screen === 'game' ? 'play' : 'lobby');
 }
 
-const avatar = (p, extra = '') => `<div class="av ${extra}" style="--c:${esc(p?.color || '#555')}">${esc(p?.avatar || '❔')}</div>`;
+const avatar = (p, extra = '') => `<span class="pp-avatar ${extra}" style="--c:${esc(p?.color || '#888')}">${esc(p?.avatar || '❔')}</span>`;
 const P = (id) => app.pub?.players.find((p) => p.id === id);
 const meP = () => P(app.me.key);
 const isHost = () => app.role === 'host';
 const myTurn = () => app.pub && app.pub.phase === 'play' && app.pub.turn === app.me.key;
-const nm = (id) => { const p = P(id); return p ? `${p.avatar} ${p.name}` : 'Someone'; };
+const nm = (id) => { const p = P(id); return p ? `${p.avatar} ${p.name}` : t('someone'); };
+const claimText = (c) => (P(c.pid)?.bot && c.says ? botLine(c.says, c.goal + 1, c.pid + c.goal) : c.text);
+
+function langLabel() { return getLang() === 'zh' ? 'EN' : '中文'; }
+
+function applyStatic() {
+  applyI18n();
+  $$('[data-langbtn]').forEach((b) => { b.textContent = langLabel(); });
+  document.title = t('docTitle');
+  $('#heroLogo').setAttribute('aria-label', t('gameName'));
+  const hint = $('#installHint');
+  if (hint && /iphone|ipad|ipod/i.test(navigator.userAgent)) { hint.textContent = t('iosHint'); $('#installBtn').textContent = t('install'); }
+}
+
+function renderHowto() {
+  const steps = [
+    { art: tileSvg('back'), em: '🗡️', k: 1 },
+    { art: tileSvg('p10', 0), em: '⛏️', k: 2 },
+    { art: tileSvg('back'), em: '🔍', k: 3 },
+    { art: tileSvg('gold'), em: '🎉', k: 4 },
+  ];
+  $('#howto').innerHTML = `<h2>${esc(t('howTitle'))}</h2><div class="tt-steps">${steps.map((s) => `<div class="tt-step"><div class="art" style="--tilt:${tilt('how' + s.k, 5).toFixed(1)}deg">${s.art}<span class="em">${s.em}</span></div><div><b><span class="no">${s.k}</span>${esc(t('how' + s.k + 't'))}</b><small>${esc(t('how' + s.k + 's'))}</small></div></div>`).join('')}</div>`;
+}
 
 function renderHome() {
+  $('#heroLogo').innerHTML = logo('tunnel-traitors');
+  $$('[data-minilogo]').forEach((e) => { if (!e.innerHTML) e.innerHTML = logo('tunnel-traitors'); });
   $('#nameIn').value = app.me.name;
-  $('#avatarGrid').innerHTML = AVATARS.map((a) => `<button type="button" data-av="${a}" class="${a === app.me.avatar ? 'on' : ''}">${a}</button>`).join('');
-  $('#colorRow').innerHTML = COLORS.map((c) => `<button type="button" data-col="${c}" style="background:${c}" class="${c === app.me.color ? 'on' : ''}" aria-label="colour ${c}"></button>`).join('');
+  const av = $('#meAv');
+  av.style.setProperty('--c', app.me.color);
+  av.innerHTML = `${esc(app.me.avatar)}<i>🔄</i>`;
   const code = (params.get('room') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
   if (code) $('#codeIn').value = code;
   const saved = savedHost();
   $('#resumeBox').hidden = !saved;
   if (saved) $('#resumeCode').textContent = saved.code;
+  renderHowto();
+}
+
+function openAvatar() {
+  openSheet(`<h3>${esc(t('avatarTitle'))}</h3><div class="tt-avgrid">${AVATARS.map((a) => `<button type="button" data-av="${a}" class="${a === app.me.avatar ? 'on' : ''}">${a}</button>`).join('')}</div><div class="sh-label">${esc(t('colourTitle'))}</div><div class="tt-colors">${COLORS.map((c) => `<button type="button" data-col="${c}" style="background:${c}" class="${c === app.me.color ? 'on' : ''}" aria-label="${c}"></button>`).join('')}</div><div class="tt-acts"><button class="pp-btn primary" data-close>${esc(t('done'))}</button></div>`);
 }
 
 function saveMe() {
@@ -140,9 +187,9 @@ function saveMe() {
 function needName() {
   saveMe();
   if (app.me.name) return true;
-  toast('Type your name first.', 'bad');
+  toast('needName', 'bad');
   $('#nameIn').focus();
-  if (gsap) gsap.fromTo('#nameIn', { x: -8 }, { x: 0, duration: 0.4, ease: 'elastic.out(3, 0.3)' });
+  shake($('#nameIn'));
   return false;
 }
 
@@ -157,11 +204,13 @@ function setUrl(code) {
 function resetRoomState() {
   app.seq = -1;
   app.pub = null;
+  app.raw = null;
   app.priv = null;
   app.sel = null;
   app.lastLog = 0;
   app.roleShownFor = -1;
   app.endShown = -1;
+  app.resultsView = false;
 }
 
 function beginHost(resume) {
@@ -172,7 +221,6 @@ function beginHost(resume) {
   app.code = code;
   resetRoomState();
   setUrl(code);
-  $('#netNote').textContent = 'Opening the mine…';
   show('lobby');
   app.host = startHost({
     code,
@@ -181,8 +229,8 @@ function beginHost(resume) {
     bots: Math.min(40, parseInt(params.get('bots') || '0', 10) || 0),
     onUpdate: (pub, priv) => { onPriv(priv); onPub(pub); },
     onFx,
-    onReady: () => { $('#netNote').textContent = 'The mine is open. Share the code!'; },
-    onError: () => { $('#netNote').textContent = 'Network trouble. Retrying…'; toast('Could not reach the game servers. Check your connection.', 'bad'); },
+    onReady: () => { toast('open'); },
+    onError: () => { toast('netTrouble', 'bad'); },
   });
   hit('host', { room: code });
 }
@@ -194,54 +242,46 @@ function beginJoin(code) {
   app.welcomed = false;
   store('s', 'tt-seat', { code });
   setUrl(code);
-  toast(`Joining mine ${code}…`);
+  toast(t('joining', { code }));
   const join = () => app.client && app.client.send({ t: 'join', key: app.me.key, name: app.me.name, avatar: app.me.avatar, color: app.me.color });
   app.client = joinHost(code, {
     onOpen: () => join(),
     onData: (m) => {
       if (!m) return;
       if (m.t === 'welcome') {
-        if (!app.welcomed) { toast('You are in! ⛏️', 'good'); hit('join', { room: code }); }
+        if (!app.welcomed) { toast('joined'); ui('success'); hit('join', { room: code }); }
         app.welcomed = true;
-        if (m.spectator) toast('The mine is full, so you are watching as a spectator.');
-        else if (m.wait) toast('A round is underway. You will get a role when the next round starts.');
+        if (m.spectator) toast('spectate');
+        else if (m.wait) toast('waitRound');
       } else if (m.t === 'state') {
         if (m.seq < app.seq && m.seq > 2) return;
         app.seq = m.seq;
         onPub(m.pub);
       } else if (m.t === 'priv') {
         onPriv(m.priv);
-        if (app.pub) { renderGame(); maybeShowRole(); maybeClaim(); }
+        if (app.pub && app.pub.phase !== 'lobby') { renderGame(); maybeShowRole(); maybeClaim(); }
       } else if (m.t === 'fx') {
         onFx(m);
       } else if (m.t === 'rejoin') {
         join();
       } else if (m.t === 'kicked') {
-        toast('The host removed you from the mine.', 'bad');
+        toast('kicked', 'bad');
         leaveRoom(true);
       } else if (m.t === 'err') {
         errToast(m.err);
       }
     },
-    onClose: () => { if (app.welcomed) toast('Connection hiccup, reconnecting…'); },
+    onClose: () => { if (app.welcomed) toast('hiccup'); },
     onError: (e) => {
-      toast(e.type === 'peer-unavailable' ? `Mine ${code} was not found. Check the code.` : 'Could not connect. Check your connection.', 'bad');
+      toast(e.type === 'peer-unavailable' ? t('notFound', { code }) : t('cantConnect'), 'bad');
       leaveRoom(true);
     },
   });
 }
 
+const ERRS = { 'tools-broken': 'err_tools', illegal: 'err_illegal', 'bad-target': 'err_target', 'not-your-turn': 'err_turn', 'claim-first': 'err_claim', 'say-something': 'err_say', 'pick-verdict': 'err_verdict' };
 function errToast(err) {
-  const msg = {
-    'tools-broken': 'Your tools are broken. Fix them first, or play an action card or discard.',
-    illegal: 'That tunnel does not fit there.',
-    'bad-target': 'You can\'t use that card on that target.',
-    'not-your-turn': 'It is not your turn.',
-    'claim-first': 'Report what you surveyed first.',
-    'say-something': 'Type a message or record a voice note.',
-    'pick-verdict': 'Pick GOLD or ROCK first.',
-  }[err];
-  if (msg) toast(msg, 'bad');
+  if (ERRS[err]) toast(ERRS[err], 'bad');
 }
 
 function leaveRoom(silent) {
@@ -256,7 +296,8 @@ function leaveRoom(silent) {
   app.role = null;
   resetRoomState();
   setUrl(null);
-  closeModal();
+  closeSheet();
+  $('#results').hidden = true;
   renderHome();
   show('home');
 }
@@ -296,25 +337,30 @@ function onPriv(priv) {
   if (app.sel && !priv.hand.some((c) => c.id === app.sel.id)) app.sel = null;
   if (prev && priv.rid === prev.rid && priv.role !== prev.role && priv.role) {
     sfx.reveal();
-    showRoleCard('Your badge was swapped!');
+    showRoleCard(t('roleSwapped'));
   }
   if (prev && priv.rid === prev.rid) {
     for (const [pid, role] of Object.entries(priv.intel)) {
       if (prev.intel[pid] !== role) {
-        const r = R.ROLES[role];
-        modal(`<div class="intel"><div class="big-ic">🕵️</div><h3>${esc(nm(pid))}</h3><p>is secretly a <b class="role-${role}">${r.icon} ${r.name}</b></p><p class="muted small">Only you know this. Use it wisely.</p><div class="modal-actions"><button class="btn gold" data-close>Got it</button></div></div>`);
+        openSheet(`<div class="tt-rolewrap tt-intel role-${role}"><h3>🕵️ ${esc(t('intelTitle'))}</h3><p>${esc(t('intelBody', { name: nm(pid) }))}</p><div class="tt-rolecard on"><div class="flip"><div class="face back"></div><div class="face front"><div class="ric">${R.ROLES[role].icon}</div><div class="rname">${esc(roleName(role))}</div><p>${esc(roleDesc(role))}</p></div></div></div><div class="tt-acts"><button class="pp-btn primary" data-close>${esc(t('intelOk'))}</button></div></div>`);
       }
     }
     for (const gi of Object.keys(priv.peeks)) if (prev.peeks[gi] === undefined) sfx.peek();
   }
 }
 
-function onPub(pub) {
+function onPub(raw) {
   const prev = app.pub;
+  app.raw = raw;
+  const pub = localize(raw);
   app.pub = pub;
   app.recvAt = performance.now();
   if (pub.phase === 'lobby') {
     app.inGame = false;
+    app.resultsView = false;
+    $('#results').hidden = true;
+    document.body.classList.remove('tt-over');
+    if (cur && cur.el.classList.contains('tt-resultsheet')) closeSheet();
     show('lobby');
     renderLobby();
     return;
@@ -327,14 +373,13 @@ function onPub(pub) {
   app.inGame = true;
   const firstView = !prev || prev.phase === 'lobby';
   show('game');
-  if (firstView) {
-    app.lastLog = pub.log.length ? pub.log[pub.log.length - 1].i : 0;
-  }
+  if (firstView) app.lastLog = pub.log.length ? pub.log[pub.log.length - 1].i : 0;
+  if (prev && prev.phase === 'over' && pub.phase === 'play') { app.resultsView = false; $('#results').hidden = true; document.body.classList.remove('tt-over'); }
   if (prev && prev.phase !== 'lobby') {
     const known = new Set(prev.players.map((x) => x.id));
     for (const x of pub.players) {
       if (known.has(x.id) || x.id === app.me.key) continue;
-      toast(`${x.avatar} ${x.name} ${x.spectator ? 'is watching' : 'joined the mine'}`, 'good');
+      toast(t(x.spectator ? 'watching' : 'joinedMine', { who: `${x.avatar} ${x.name}` }));
     }
   }
   renderGame();
@@ -344,18 +389,18 @@ function onPub(pub) {
   fresh.forEach((e, i) => setTimeout(() => animateLog(e), i * 120));
   if (pub.phase === 'play' && pub.turn === app.me.key && app.lastTurnNo !== pub.turnNo) {
     sfx.turn();
-    if ($('#modal').hidden && !document.body.classList.contains('calm')) banner('YOUR TURN', 'Dig · Sabotage · Discard', '#ffd36b', 1.2);
+    if (!sheetOpen()) splash();
     try { navigator.vibrate?.([20, 40, 20]); } catch { /* not supported */ }
   }
-  if (app.lastTurnNo !== pub.turnNo) requestAnimationFrame(() => $('#players .pl.turn')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }));
+  if (app.lastTurnNo !== pub.turnNo) requestAnimationFrame(() => $('#players .pl.turn')?.scrollIntoView({ block: 'nearest' }));
   app.lastTurnNo = pub.turnNo;
   maybeShowRole();
   maybeClaim();
   if ((pub.phase === 'end' || pub.phase === 'over') && app.endShown !== pub.roundId) {
     app.endShown = pub.roundId;
-    setTimeout(() => showResult(), fresh.some((e) => e.a === 'reveal') ? 1600 : 400);
+    const goldHit = fresh.some((e) => e.a === 'reveal' && e.gold);
+    setTimeout(() => roundOver(), goldHit ? 1700 : 500);
   }
-  if (pub.phase === 'end' && prev && prev.phase === 'end' && !$('#modal').hidden) updateResultTimer();
   const nearGold = pub.phase === 'play' && (pub.goals.some((g) => g.open) || pub.deck < pub.order.length);
   setMood(pub.phase === 'play' ? (nearGold ? 'tension' : 'play') : pub.phase === 'over' ? 'victory' : 'play');
 }
@@ -364,13 +409,8 @@ function maybeShowRole() {
   const pub = app.pub;
   if (!pub || pub.phase !== 'play' || app.roleShownFor === pub.roundId || !app.priv || app.priv.rid !== pub.roundId || !app.priv.role) return;
   app.roleShownFor = pub.roundId;
-  setTimeout(() => showRoleCard(`Round ${pub.round} of ${pub.settings.rounds}`), 350);
+  setTimeout(() => showRoleCard(t('roleRound', { r: pub.round, n: pub.settings.rounds })), 350);
 }
-
-const QUICK = {
-  gold: ['It\'s GOLD, dig to vein {n}!', 'Trust me, {n} is the one 💰', 'Vein {n} is shining!'],
-  rock: ['Vein {n} is just rock 🪨', 'Skip {n}, nothing there', '{n} is a dead end, trust me'],
-};
 
 function maybeClaim() {
   const pub = app.pub;
@@ -388,23 +428,23 @@ function openClaim() {
   const n = gi + 1;
   const saw = app.priv?.peeks?.[gi];
   const st = { says: null, voice: null, rec: null, sent: false };
-  const card = modal(`<div class="claim">
-      <div class="claim-head"><div class="survey-tile sm">${tileSvg(saw ? 'gold' : saw === false ? 'rockL' : 'back')}</div>
-        <div><h3>📣 Report vein ${n}</h3><p class="muted small">You secretly saw <b class="${saw ? 'gold-t' : ''}">${saw ? 'GOLD' : 'ROCK'}</b>. Now tell the mine what you saw. You may tell the truth or bluff.</p></div></div>
-      <div class="seg verdict"><button data-says="gold">💰 It's GOLD</button><button data-says="rock">🪨 It's ROCK</button></div>
+  const s = openSheet(`<div class="tt-claim">
+      <div class="head"><div class="tile-s">${tileSvg(saw ? 'gold' : 'rockL')}</div>
+        <div><h3>${esc(t('claimTitle', { n }))}</h3><p>${esc(t('claimSaw'))} <span class="saw">${esc(saw ? t('cbGold') : t('cbRock'))}</span></p><p class="req">${esc(t('claimHint'))}</p></div></div>
+      <div class="sh-seg"><button data-says="gold">${esc(t('claimGold'))}</button><button data-says="rock">${esc(t('claimRock'))}</button></div>
       <div class="quick" id="cQuick"></div>
-      <div class="claim-input"><input id="cText" maxlength="160" placeholder="Type what you tell everyone…" autocomplete="off">
-        <button class="btn small ghost mic" id="cMic" type="button">🎤</button></div>
-      <div class="voice-row" id="cVoice" hidden><button class="btn small ghost" id="cPlay" type="button">▶ Play</button><span class="muted small" id="cVLen"></span><button class="mini danger" id="cDel" type="button">Delete</button></div>
-      <p class="muted small req">A typed message or a voice note is required. <span id="cLeft"></span></p>
-      <div class="modal-actions"><button class="btn gold" id="cSend" disabled>📣 Announce</button></div>
-    </div>`, { sticky: true, cls: 'claim-modal' });
+      <div class="inrow"><input id="cText" class="pp-input" maxlength="160" placeholder="${esc(t('claimPh'))}" autocomplete="off"><button class="pp-btn ghost mic" id="cMic" type="button">🎤</button></div>
+      <div class="vrow" id="cVoice" hidden><button class="pp-btn small ghost" id="cPlay" type="button">${esc(t('claimPlay'))}</button><span id="cVLen"></span><button class="pp-btn small danger" id="cDel" type="button">${esc(t('claimDel'))}</button></div>
+      <p class="req">${esc(t('claimReq'))} <span id="cLeft"></span></p>
+      <div class="tt-acts"><button class="pp-btn primary big" id="cSend" disabled>${esc(t('claimSend'))}</button></div>
+    </div>`, { sticky: true, cls: 'tt-claimsheet' });
+  const card = s.el;
   const text = card.querySelector('#cText');
   const sendBtn = card.querySelector('#cSend');
   const mic = card.querySelector('#cMic');
   const ok = () => { sendBtn.disabled = !st.says || (text.value.trim().length < 2 && !st.voice); };
   const quick = () => {
-    card.querySelector('#cQuick').innerHTML = st.says ? QUICK[st.says].map((q) => `<button type="button" data-q="${esc(q.replace('{n}', n))}">${esc(q.replace('{n}', n))}</button>`).join('') : '';
+    card.querySelector('#cQuick').innerHTML = st.says ? quickLines(st.says, n).map((q) => `<button type="button" data-q="${esc(q)}">${esc(q)}</button>`).join('') : '';
   };
   card.querySelectorAll('[data-says]').forEach((b) => b.addEventListener('click', () => {
     st.says = b.dataset.says;
@@ -424,30 +464,30 @@ function openClaim() {
   const stopRec = () => { if (st.rec && st.rec.state === 'recording') st.rec.stop(); };
   mic.addEventListener('click', async () => {
     if (st.rec && st.rec.state === 'recording') { stopRec(); return; }
-    if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) { toast('Voice notes are not supported in this browser. Type instead.', 'bad'); return; }
+    if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) { toast('voiceNo', 'bad'); return; }
     let stream;
-    try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch { toast('Microphone access was blocked. Type your message instead.', 'bad'); return; }
-    const mime = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/webm', 'audio/ogg;codecs=opus'].find((t) => MediaRecorder.isTypeSupported?.(t)) || '';
+    try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch { toast('micBlocked', 'bad'); return; }
+    const mime = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/webm', 'audio/ogg;codecs=opus'].find((x) => MediaRecorder.isTypeSupported?.(x)) || '';
     const rec = new MediaRecorder(stream, mime ? { mimeType: mime, audioBitsPerSecond: 24000 } : { audioBitsPerSecond: 24000 });
     const chunks = [];
     const t0 = Date.now();
     st.rec = rec;
     rec.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
-    const tick = setInterval(() => { mic.textContent = `⏹ ${Math.ceil((Date.now() - t0) / 1000)}s`; }, 250);
+    const tick = setInterval(() => { mic.textContent = `⏹ ${Math.ceil((Date.now() - t0) / 1000)}`; }, 250);
     const cap = setTimeout(stopRec, 12000);
     rec.onstop = () => {
       clearInterval(tick);
       clearTimeout(cap);
-      stream.getTracks().forEach((t) => t.stop());
+      stream.getTracks().forEach((x) => x.stop());
       mic.textContent = '🎤';
       mic.classList.remove('rec');
       const blob = new Blob(chunks, { type: rec.mimeType || mime || 'audio/webm' });
       const fr = new FileReader();
       fr.onload = () => {
-        st.voice = String(fr.result).replace(/^data:audio\/([^;,]+)(;[^,]*)?;base64,/, (m0) => m0);
-        if (st.voice.length > 215000) { st.voice = null; toast('That voice note is too long. Keep it under 12 seconds.', 'bad'); }
+        st.voice = String(fr.result);
+        if (st.voice.length > 215000) { st.voice = null; toast('voiceLong', 'bad'); }
         card.querySelector('#cVoice').hidden = !st.voice;
-        card.querySelector('#cVLen').textContent = st.voice ? `${((Date.now() - t0) / 1000).toFixed(1)} s voice note` : '';
+        card.querySelector('#cVLen').textContent = st.voice ? t('claimVoiceLen', { s: ((Date.now() - t0) / 1000).toFixed(1) }) : '';
         ok();
       };
       fr.readAsDataURL(blob);
@@ -459,10 +499,15 @@ function openClaim() {
   card.querySelector('#cPlay').addEventListener('click', () => { if (st.voice) new Audio(st.voice).play().catch(() => {}); });
   card.querySelector('#cDel').addEventListener('click', () => { st.voice = null; card.querySelector('#cVoice').hidden = true; ok(); });
   const left = setInterval(() => {
-    if (!document.body.contains(card) || $('#modal').hidden || !app.pub?.await || app.pub.await.pid !== app.me.key) { clearInterval(left); stopRec(); if (!st.sent && $('#modal')._sticky && card.classList.contains('claim-modal')) closeModal(); return; }
+    if (!document.body.contains(card) || !app.pub?.await || app.pub.await.pid !== app.me.key) {
+      clearInterval(left);
+      stopRec();
+      if (!st.sent && cur === s) closeSheet();
+      return;
+    }
     const rem = Math.max(0, app.pub.left - (performance.now() - app.recvAt));
     const el = card.querySelector('#cLeft');
-    if (el) el.textContent = `${Math.ceil(rem / 1000)} s left, or you will be marked as silent 🤐.`;
+    if (el) el.textContent = t('claimLeft', { s: Math.ceil(rem / 1000) });
   }, 300);
   sendBtn.addEventListener('click', () => {
     if (sendBtn.disabled) return;
@@ -470,10 +515,10 @@ function openClaim() {
     clearInterval(left);
     const p = app.pub;
     const m = { t: 'act', a: 'claim', ctx: p.roundId + ':' + p.turnNo, says: st.says, text: text.value.trim(), voice: st.voice || undefined };
-    $('#modal')._sticky = false;
-    closeModal();
+    closeSheet();
+    ui('stamp');
     const res = send(m);
-    if (res) { toast('Could not announce that. Try again.', 'bad'); app.claimOpen = null; return; }
+    if (res) { toast('err_claimFail', 'bad'); app.claimOpen = null; return; }
     if (app.role === 'client') {
       let n2 = 0;
       const again = () => { if (!app.client || !app.pub?.await || app.pub.await.pid !== app.me.key || n2++ >= 3) return; app.client.send(m); setTimeout(again, 3000); };
@@ -484,30 +529,31 @@ function openClaim() {
 }
 
 function claimBubble(e) {
+  if (app.resultsView || app.pub?.phase !== 'play') return;
   const g = app.pub?.goals?.[e.goal];
   const c = g && app.board ? app.board.screenOf(g.x, g.y) : null;
   const p = P(e.pid);
   if (!p) return;
   const b = document.createElement('div');
-  b.className = 'claim-bubble ' + (e.says || 'silent');
-  const verdict = e.auto ? '🤐 said nothing' : e.says === 'gold' ? '💰 GOLD' : '🪨 ROCK';
-  b.innerHTML = `<div class="cb-head">${avatar(p, 'sm')}<b>${esc(p.name)}</b><span class="cb-v">${verdict}</span><span class="cb-n">vein ${e.goal + 1}</span></div>${e.text ? `<div class="cb-t">“${esc(e.text)}”</div>` : ''}${e.voice ? `<button class="cb-play" data-voice="${esc(e.pid)}:${e.goal}">🔊 Play voice note</button>` : ''}`;
+  b.className = 'tt-bubble ' + (e.auto ? 'silent' : e.says);
+  const verdict = e.auto ? t('cbSilent') : e.says === 'gold' ? t('cbGold') : t('cbRock');
+  const text = e.auto ? '' : claimText(e);
+  b.innerHTML = `<div class="h">${avatar(p)}<b>${esc(p.name)}</b><span class="v">${esc(verdict)}</span><span class="n">${esc(t('cbVein', { n: e.goal + 1 }))}</span></div>${text ? `<div class="tx">“${esc(text)}”</div>` : ''}${e.voice ? `<button data-voice="${esc(e.pid)}:${e.goal}">${esc(t('cbPlay'))}</button>` : ''}`;
   document.body.append(b);
   const w = b.offsetWidth, h = b.offsetHeight;
   const x = c ? Math.max(10, Math.min(innerWidth - w - 10, c.x - w - c.size * 0.6)) : (innerWidth - w) / 2;
-  const y = c ? Math.max(70, Math.min(innerHeight - h - 160, c.y - h / 2)) : innerHeight * 0.3;
+  const y = c ? Math.max(70, Math.min(innerHeight - h - 180, c.y - h / 2)) : innerHeight * 0.3;
   b.style.left = x + 'px';
   b.style.top = y + 'px';
-  if (gsap) {
-    gsap.fromTo(b, { scale: 0.4, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.4, ease: 'back.out(2)' });
-    gsap.to(b, { opacity: 0, y: -12, delay: e.voice ? 9 : 6.5, duration: 0.5, onComplete: () => b.remove() });
-  } else setTimeout(() => b.remove(), 7000);
+  const life = e.voice ? 9000 : 6500;
+  setTimeout(() => b.classList.add('out'), life);
+  setTimeout(() => b.remove(), life + 500);
 }
 
-function playVoice(key) {
-  const data = app.voices[key];
+function playVoice(k) {
+  const data = app.voices[k];
   if (!data) return;
-  try { duck(1); new Audio(data).play().catch(() => toast('Tap 🔊 to hear the voice note.')); } catch { /* audio unavailable */ }
+  try { duck(1); new Audio(data).play().catch(() => toast('tapVoice')); } catch { /* audio unavailable */ }
 }
 
 function showRoleCard(sub) {
@@ -516,100 +562,183 @@ function showRoleCard(sub) {
   const r = R.ROLES[role];
   const pub = app.pub;
   const inPlay = pub.rolesInPlay;
-  const card = modal(`<div class="role-reveal">
-      <p class="muted">${esc(sub)}</p>
-      <div class="flip"><div class="flip-in">
-        <div class="face back"><span>⛏️</span><b>Tunnel Traitors</b></div>
-        <div class="face front role-${role}"><div class="ric">${r.icon}</div><div class="rname">${r.name}</div><p>${esc(r.desc)}</p></div>
+  const s = openSheet(`<div class="tt-rolewrap role-${role}">
+      <p class="sh-fine">${esc(sub)}</p>
+      <div class="tt-rolecard" id="roleCard"><div class="flip">
+        <div class="face back"><span class="tt-mini">${logo('tunnel-traitors')}</span><b>${esc(t('roleBack'))}</b></div>
+        <div class="face front"><div class="ric">${r.icon}</div><div class="rname">${esc(roleName(role))}</div><p>${esc(roleDesc(role))}</p></div>
       </div></div>
-      <p class="muted small">${inPlay ? `This round: ${inPlay.traitors} traitor${inPlay.traitors === '1' ? '' : 's'} hiding among ${pub.order.length} players.` : ''} Keep your role to yourself.</p>
-      <div class="modal-actions"><button class="btn gold" data-close>Let's dig</button></div>
-    </div>`, { cls: 'role-modal' });
-  const inner = card.querySelector('.flip-in');
+      <p class="sh-fine">${inPlay ? esc(t('roleHidden', { t: inPlay.traitors, n: pub.order.length })) : ''}</p>
+      <div class="tt-acts"><button class="pp-btn primary big" data-close>${esc(t('roleGo'))}</button></div>
+    </div>`);
   sfx.reveal();
-  if (gsap) gsap.fromTo(inner, { rotationY: 0 }, { rotationY: 180, duration: 0.9, delay: 0.5, ease: 'back.out(1.4)' });
-  else inner.style.transform = 'rotateY(180deg)';
+  const rc = s.el.querySelector('#roleCard');
+  setTimeout(() => { rc.classList.add('on'); ui('peel'); }, calm() ? 0 : 450);
+}
+
+function titleCard({ icon = '', title = '', sub = '', cls = '', extra = '', ms = 1500 }) {
+  let el = document.getElementById('ttTitle');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'ttTitle';
+    el.addEventListener('click', () => el.classList.remove('on'));
+    document.body.append(el);
+  }
+  el.className = 'pp-title ' + cls;
+  el.innerHTML = `<div class="in"><div class="ic">${icon}</div><div class="tt">${esc(title)}</div>${sub ? `<div class="ts">${esc(sub)}</div>` : ''}${extra}</div>`;
+  void el.offsetWidth;
+  el.classList.add('on');
+  clearTimeout(el._t);
+  el._t = setTimeout(() => el.classList.remove('on'), ms);
+  return new Promise((res) => {
+    const iv = setInterval(() => { if (!el.classList.contains('on')) { clearInterval(iv); res(); } }, 100);
+  });
+}
+
+function splash() {
+  const el = $('#splash');
+  const me = meP();
+  el.innerHTML = `<div class="in">${avatar(me)}<b>${esc(t('turnYou'))}</b><small>${esc(t('turnSplashSub'))}</small></div>`;
+  el.hidden = false;
+  ui('stamp');
+  clearTimeout(el._t);
+  el.onclick = () => { el.hidden = true; };
+  el._t = setTimeout(() => { el.hidden = true; }, 1100);
+}
+
+async function roundOver() {
+  const pub = app.pub;
+  const res = pub?.result;
+  if (!res) return;
+  if (res.roles) {
+    const trs = pub.order.filter((id) => res.roles[id] === 'traitor').map(P).filter(Boolean);
+    sfx.sting();
+    await titleCard({
+      icon: '🗡️', cls: 'traitor', ms: 1600,
+      title: trs.length ? t('revealTitle') : t('revealNone'),
+      extra: trs.length ? `<div class="tt-tr-list">${trs.map((p, i) => `<span style="animation-delay:${250 + i * 90}ms">${avatar(p)}${esc(p.name)}</span>`).join('')}</div>` : '',
+    });
+  }
+  if (!app.pub || app.pub.roundId !== pub.roundId) return;
+  if (app.pub.phase === 'over') showFinal();
+  else showResult();
+}
+
+function resultRows(res) {
+  const pub = app.pub;
+  return pub.order.map((id) => {
+    const p = P(id);
+    if (!p) return '';
+    const role = res.roles?.[id];
+    const got = res.pay[id] || 0;
+    return `<div class="tt-rrow ${id === app.me.key ? 'me' : ''}">${avatar(p)}<div class="nm">${esc(p.name)}${role ? `<small class="role-${role}">${R.ROLES[role].icon} ${esc(roleName(role))}</small>` : ''}</div><div class="got ${got ? 'yes' : ''}">${got ? '+' + got + ' 💰' : '—'}</div><div class="tot">${p.gold}</div></div>`;
+  }).join('');
+}
+
+function whyLine(res) {
+  const dig = res.side === 'dig';
+  return res.why === 'gold' ? (dig ? t('whyGold', { name: nm(res.finder) }) : t('whyGoldBad')) : res.why === 'abandon' ? t('whyAbandon') : t('whyEmpty');
 }
 
 function showResult() {
   const pub = app.pub;
   const res = pub.result;
-  if (!res) return;
+  if (!res || pub.phase !== 'end') return;
   const dig = res.side === 'dig';
-  const why = res.why === 'gold'
-    ? (dig ? `${esc(nm(res.finder))} struck gold!` : 'Gold reached, but sealed behind the wrong doors!')
-    : res.why === 'abandon' ? 'Too many miners left the mine.' : 'The cards ran out before anyone reached the gold.';
-  const head = dig ? '💰 The diggers win!' : '🗡️ The traitors win!';
-  const rows = pub.order.map((id) => {
-    const p = P(id);
-    if (!p) return '';
-    const role = res.roles?.[id];
-    const r = role ? R.ROLES[role] : null;
-    const got = res.pay[id] || 0;
-    return `<div class="rrow ${id === app.me.key ? 'me' : ''}">${avatar(p)}<div class="nm">${esc(p.name)}${r ? `<small class="role-${role}">${r.icon} ${r.name}</small>` : ''}</div><div class="got ${got ? 'yes' : ''}">${got ? '+' + got + ' 💰' : '—'}</div><div class="tot">${p.gold}</div></div>`;
-  }).join('');
-  const thefts = (res.thefts || []).map((t) => `<li>🫳 ${esc(nm(t.by))} pickpocketed ${esc(nm(t.from))}</li>`).join('');
-  const over = pub.phase === 'over';
-  const card = modal(`<div class="result ${dig ? 'dig' : 'trt'}">
-      <h2>${head}</h2><p class="why">${why}</p>
-      ${res.crewsOk ? `<p class="muted small">Amber crew ${res.crewsOk.a ? 'got through ✅' : 'was blocked ❌'} · Cobalt crew ${res.crewsOk.c ? 'got through ✅' : 'was blocked ❌'}</p>` : ''}
-      <div class="rlist"><div class="rrow head"><span></span><span>Miner</span><span>This round</span><span>Total</span></div>${rows}</div>
-      ${thefts ? `<ul class="thefts">${thefts}</ul>` : ''}
-      ${over ? podiumHtml() : `<p class="muted small" id="nextIn">Next round soon…</p>`}
-      <div class="modal-actions">
-        ${isHost() ? (over ? '<button class="btn gold" data-action="again">⛏️ Back to the lobby</button>' : '<button class="btn gold" data-action="next">Next round now</button>') : ''}
-        <button class="btn ghost" data-close>${over ? 'Close' : 'See the board'}</button>
-      </div></div>`, { wide: true, cls: 'result-modal' });
+  const thefts = (res.thefts || []).map((x) => `<li>${esc(t('theft', { by: nm(x.by), from: nm(x.from) }))}</li>`).join('');
+  const s = openSheet(`<div class="tt-res-head ${dig ? 'dig' : 'trt'}"><h3>${esc(dig ? t('resDig') : t('resTrt'))}</h3><p>${esc(whyLine(res))}</p>
+      ${res.crewsOk ? `<p class="sh-fine">${esc(t('crews', { a: t(res.crewsOk.a ? 'crewOk' : 'crewNo'), c: t(res.crewsOk.c ? 'crewOk' : 'crewNo') }))}</p>` : ''}
+      ${res.roles ? '' : `<p class="sh-fine">${esc(t('revealHidden'))}</p>`}</div>
+      <div class="tt-rlist"><div class="tt-rrow head"><span></span><span>${esc(t('colMiner'))}</span><span>${esc(t('colRound'))}</span><span>${esc(t('colTotal'))}</span></div>${resultRows(res)}</div>
+      ${thefts ? `<ul class="tt-thefts">${thefts}</ul>` : ''}
+      <p class="tt-next" id="nextIn">${esc(t('nextSoon'))}</p>
+      <div class="tt-acts">${isHost() ? `<button class="pp-btn primary" data-action="next">${esc(t('nextNow'))}</button>` : ''}<button class="pp-btn ghost" data-close>${esc(t('seeBoard'))}</button></div>`, { cls: 'tt-resultsheet' });
+  s.el.querySelectorAll('.tt-rrow:not(.head)').forEach((r, i) => { r.style.animationDelay = i * 35 + 'ms'; });
   const meGot = res.pay[app.me.key] || 0;
-  if (dig) { sfx.gold(); confetti(innerWidth / 2, innerHeight * 0.3, ['#f5b81c', '#fff3b0', '#ffd36b']); } else sfx.sting();
-  if (gsap) gsap.from(card.querySelectorAll('.rrow:not(.head)'), { x: -30, opacity: 0, stagger: 0.04, duration: 0.35, ease: 'power2.out' });
-  if (meGot) setTimeout(() => { sfx.coin(); floatText(innerWidth / 2, innerHeight / 2, `+${meGot} 💰`, { color: '#ffd36b', size: 40 }); }, 600);
-  if (over) {
-    setTimeout(() => { sfx.fanfare(); fireworks(4); }, 700);
-  }
+  if (dig) { sfx.gold(); confetti(innerWidth / 2, innerHeight * 0.25, 40); } else sfx.fail();
+  if (meGot) setTimeout(() => { sfx.coin(); floatText(innerWidth / 2, innerHeight / 2, `+${meGot} 💰`, { size: 40 }); }, 600);
   updateResultTimer();
 }
 
-function podiumHtml() {
-  const pod = app.pub.podium || [];
+function showFinal() {
+  const pub = app.pub;
+  if (!pub || pub.phase !== 'over') return;
+  app.resultsView = true;
+  $$('.tt-bubble, .tt-chatb').forEach((x) => x.classList.add('out'));
+  document.body.classList.add('tt-over');
+  closeSheet();
+  renderFinal();
+  sfx.fanfare();
+  setTimeout(() => confetti(innerWidth / 2, innerHeight * 0.3, 60), 1500);
+}
+
+function renderFinal() {
+  const pub = app.pub;
+  const res = pub.result;
+  const pod = (pub.podium || []).filter((x) => P(x.id));
   const top = pod.slice(0, 3);
-  const medal = ['🥇', '🥈', '🥉'];
-  return `<div class="podium">${top.map((x, i) => { const p = P(x.id); return p ? `<div class="pod p${i + 1}">${avatar(p, 'big')}<b>${esc(p.name)}</b><span>${medal[i]} ${x.gold} gold</span></div>` : ''; }).join('')}</div>`;
+  const cell = (x, rank) => {
+    if (!x) return '';
+    const p = P(x.id);
+    return `<div class="pd p${rank}">${rank === 1 ? '<span class="crown">👑</span>' : ''}${avatar(p)}<span class="nm">${esc(p.name)}</span><span class="g">${esc(t('goldN', { n: x.gold }))}</span><div class="blk">${rank}</div></div>`;
+  };
+  const win = top[0] ? P(top[0].id) : null;
+  const list = pod.map((x, i) => {
+    const p = P(x.id);
+    const role = res?.roles?.[x.id];
+    return `<div class="tt-rrow ${x.id === app.me.key ? 'me' : ''}" style="animation-delay:${i * 35}ms">${avatar(p)}<div class="nm">${i + 1}. ${esc(p.name)}${role ? `<small class="role-${role}">${R.ROLES[role].icon} ${esc(roleName(role))}</small>` : ''}</div><div class="got ${res?.pay[x.id] ? 'yes' : ''}">${res?.pay[x.id] ? '+' + res.pay[x.id] : ''}</div><div class="tot">${x.gold}</div></div>`;
+  }).join('');
+  const html = `<div class="sh-results">
+    <div class="pp-podium">${cell(top[1], 2)}${cell(top[0], 1)}${cell(top[2], 3)}</div>
+    <div class="sh-hero"><h2>${esc(win ? t('heroWin', { name: win.name }) : t('noScores'))}</h2>${win ? `<p>${esc(t('heroSub', { g: top[0].gold, r: pub.settings.rounds }))}</p>` : ''}${res ? `<p>${esc(res.side === 'dig' ? t('resDig') : t('resTrt'))} · ${esc(whyLine(res))}</p>` : ''}</div>
+    <div class="pp-card sh-panel"><h3>${esc(t('resultsTitle'))}</h3><div class="tt-rlist">${list}</div>
+      <div class="tt-hist">${(pub.hist || []).map((h) => `<span>${h.round}. ${h.side === 'dig' ? '💰 ' + esc(t('histDig')) : '🗡️ ' + esc(t('histTrt'))}</span>`).join('')}</div></div>
+    <div class="sh-actions">${isHost() ? `<button class="pp-btn primary big" data-action="again">${esc(t('playAgain'))}</button><button class="pp-btn ghost big" data-action="tolobby">${esc(t('backLobby'))}</button>` : `<div class="sh-now idle">${esc(t('waitNext'))}</div>`}</div>
+    <p class="sh-fine"><button class="sh-link" data-action="seeboard">${esc(t('seeBoard'))}</button></p>
+  </div>`;
+  const el = $('#results');
+  el.hidden = false;
+  setHtml(el, html);
 }
 
 function updateResultTimer() {
   const el = document.getElementById('nextIn');
   if (!el || !app.pub || app.pub.phase !== 'end') return;
   const rem = Math.max(0, app.pub.left - (performance.now() - app.recvAt));
-  el.textContent = `Round ${app.pub.round + 1} of ${app.pub.settings.rounds} starts in ${Math.ceil(rem / 1000)} s. New secret roles for everyone.`;
+  el.textContent = t('nextIn', { r: app.pub.round + 1, n: app.pub.settings.rounds, s: Math.ceil(rem / 1000) });
 }
 
 function logLine(e) {
   const who = esc(nm(e.pid));
   const tgt = e.target ? esc(nm(e.target)) : '';
-  const tool = e.tool ? `${R.TOOL_ICON[e.tool]} ${R.TOOLS[e.tool]}` : '';
+  const tool = e.tool ? `${R.TOOL_ICON[e.tool]} ${esc(toolName(e.tool))}` : '';
+  const n = e.goal + 1;
   switch (e.a) {
-    case 'place': return `${who} dug a ${R.cardName(e.k)}`;
-    case 'discard': return `${who} discarded a card`;
-    case 'break': return `${who} broke ${tgt}'s ${tool}`;
-    case 'fix': return e.pid === e.target ? `${who} fixed their own ${tool}` : `${who} fixed ${tgt}'s ${tool}`;
-    case 'cave': return `${who} caved in a tunnel`;
-    case 'dyn': return `${who} set off DYNAMITE 🧨`;
-    case 'survey': return `${who} surveyed vein ${e.goal + 1} 🔍 and must report…`;
-    case 'claim': return e.auto ? `${who} stayed silent about vein ${e.goal + 1} 🤐` : `📣 ${who}: vein ${e.goal + 1} is ${e.says === 'gold' ? '💰 GOLD' : '🪨 ROCK'}${e.text ? ` · “${esc(e.text)}”` : ''}${e.voice ? ' 🎙️' : ''}`;
-    case 'reveal': return e.gold ? `💰 GOLD in vein ${e.goal + 1}!` : `🪨 Vein ${e.goal + 1} is just rock`;
-    case 'pick': return `${who} is ready to pickpocket 🫳`;
-    case 'handsoff': return `${who} stopped ${tgt}'s pickpocket 🙅`;
-    case 'shack': return `${who} shackled ${tgt} ⛓️`;
-    case 'free': return `${who} freed ${tgt} ✂️`;
-    case 'interro': return `${who} interrogated ${tgt} 🕵️`;
-    case 'badge': return `${who} swapped ${tgt === who ? 'their own' : tgt + "'s"} badge 🎭`;
-    case 'hswap': return `${who} swapped hands with ${tgt} 🔄`;
-    case 'flood': return `${who} flooded a tunnel cell 🌊`;
-    case 'pump': return `${who} pumped out a flood 🚰`;
-    case 'bats': return `${who} set bats on ${tgt} 🦇`;
-    case 'round': return `⛏️ Round ${e.round} begins`;
-    case 'end': return e.side === 'dig' ? '💰 Round over: diggers win' : '🗡️ Round over: traitors win';
+    case 'place': return t('l_place', { who, card: esc(cardName(e.k, R.CARDS)) });
+    case 'discard': return t('l_discard', { who });
+    case 'break': return t('l_break', { who, tgt, tool });
+    case 'fix': return e.pid === e.target ? t('l_fixSelf', { who, tool }) : t('l_fix', { who, tgt, tool });
+    case 'cave': return t('l_cave', { who });
+    case 'dyn': return t('l_dyn', { who });
+    case 'survey': return t('l_survey', { who, n });
+    case 'claim': {
+      if (e.auto) return t('l_claimSilent', { who, n });
+      const txt = claimText(e);
+      return t('l_claim', { who, n, v: e.says === 'gold' ? t('cbGold') : t('cbRock') }) + (txt ? ` · “${esc(txt)}”` : '') + (e.voice ? ' 🎙️' : '');
+    }
+    case 'reveal': return e.gold ? t('l_revealGold', { n }) : t('l_revealRock', { n });
+    case 'pick': return t('l_pick', { who });
+    case 'handsoff': return t('l_handsoff', { who, tgt });
+    case 'shack': return t('l_shack', { who, tgt });
+    case 'free': return t('l_free', { who, tgt });
+    case 'interro': return t('l_interro', { who, tgt });
+    case 'badge': return e.pid === e.target ? t('l_badgeSelf', { who }) : t('l_badge', { who, tgt });
+    case 'hswap': return t('l_hswap', { who, tgt });
+    case 'flood': return t('l_flood', { who });
+    case 'pump': return t('l_pump', { who });
+    case 'bats': return t('l_bats', { who, tgt });
+    case 'round': return t('l_round', { r: e.round });
+    case 'end': return e.side === 'dig' ? t('l_endDig') : t('l_endTrt');
     default: return '';
   }
 }
@@ -623,62 +752,55 @@ function feed(e) {
   d.innerHTML = line;
   box.append(d);
   while (box.children.length > 4) box.firstElementChild.remove();
-  if (gsap) {
-    gsap.fromTo(d, { x: -20, opacity: 0 }, { x: 0, opacity: 1, duration: 0.3 });
-    gsap.to(d, { opacity: 0, delay: 7, duration: 0.6, onComplete: () => d.remove() });
-  }
+  setTimeout(() => d.classList.add('out'), 7000);
+  setTimeout(() => d.remove(), 7600);
 }
 
 const rowOf = (pid) => document.querySelector(`.pl[data-pid="${CSS.escape(pid || '')}"]`);
+const rowCenter = (pid) => { const r = rowOf(pid); return r && r.offsetParent ? center(r) : null; };
 
 function animateLog(e) {
   feed(e);
   const b = app.board;
-  const calm = document.body.classList.contains('calm');
   const at = (x, y) => (b ? b.screenOf(x, y) : null);
   switch (e.a) {
     case 'place': {
       sfx.dig();
       const el = b.tileAt(e.x, e.y);
-      if (el) {
-        b.dropIn(el);
-        el.style.setProperty('--pc', P(e.pid)?.color || '#ffd36b');
-        el.classList.remove('just');
-        void el.offsetWidth;
-        el.classList.add('just');
-        setTimeout(() => el.classList.remove('just'), 2600);
-      }
+      if (el) b.dropIn(el);
       b.ensureVisible(e.x, e.y);
       const c = at(e.x, e.y);
-      if (c && !calm) setTimeout(() => burst(c.x, c.y + c.size * 0.3, { colors: ['#8c6a48', '#d8b48a', '#5b4130'], n: 16, speed: 3, size: 3, life: 40 }), 300);
+      if (c) setTimeout(() => burst(c.x, c.y + c.size * 0.3, { n: 8, spread: 40 }), 260);
       break;
     }
-    case 'discard': sfx.flip(); break;
+    case 'discard': ui('peel'); break;
     case 'break': {
       sfx.clank();
       const r = rowOf(e.target);
-      if (r) { shake(r, 8); const c = center(r); floatText(c.x, c.y, '💥' + R.TOOL_ICON[e.tool], { size: 28 }); }
+      if (r) shake(r);
+      const c = rowCenter(e.target);
+      if (c) floatText(c.x, c.y, '💥' + R.TOOL_ICON[e.tool], { size: 28 });
       break;
     }
     case 'fix': {
       sfx.fix();
-      const r = rowOf(e.target);
-      if (r) { const c = center(r); floatText(c.x, c.y, '✨' + R.TOOL_ICON[e.tool], { size: 26 }); }
+      const c = rowCenter(e.target);
+      if (c) floatText(c.x, c.y, '✨' + R.TOOL_ICON[e.tool], { size: 26 });
       break;
     }
     case 'cave': {
       sfx.rumble();
+      ui('peel');
       const c = at(e.x, e.y);
-      if (c && !calm) { burst(c.x, c.y, { colors: ['#6e6a66', '#9a948d', '#4a3424'], n: 40, speed: 6, size: 4 }); shake($('#board'), 10); }
+      if (c) burst(c.x, c.y, { colors: ['#c9a46e', '#7b746b', '#f4ead8'], n: 14, spread: 60 });
+      shake($('#board'));
       break;
     }
     case 'dyn': {
       sfx.boom();
       const c = at(e.x, e.y);
-      if (c && !calm) {
-        burst(c.x, c.y, { colors: ['#ff6b2b', '#ffd36b', '#fff', '#6e6a66'], n: 90, speed: 10, size: 5, shape: 'shard' });
-        shake(document.body, 18);
-      }
+      if (c) burst(c.x, c.y, { colors: ['#ff8c42', '#ffd166', '#f4ead8', '#7b746b'], n: 24, spread: 120 });
+      shake($('#board'));
       break;
     }
     case 'flood': case 'pump': sfx.splash(); break;
@@ -689,19 +811,19 @@ function animateLog(e) {
       const c = g && at(g.x, g.y);
       if (e.gold) {
         sfx.gold();
-        if (c) { confetti(c.x, c.y, ['#f5b81c', '#fff3b0', '#ffd36b', '#fff']); burst(c.x, c.y, { colors: ['#ffd36b', '#fff3b0'], n: 50, speed: 7, shape: 'star', size: 5 }); }
-        banner('GOLD!', `${nm(e.pid)} broke through`, '#ffd36b', 1.2);
+        if (c) confetti(c.x, c.y, 50);
+        titleCard({ icon: '💰', title: t('goldTitle'), sub: t('goldSub', { name: nm(e.pid) }), cls: 'gold', ms: 1500 });
       } else {
         sfx.rock();
-        if (c) floatText(c.x, c.y - 20, '🪨 rock', { size: 22 });
+        if (c) floatText(c.x, c.y - 20, t('rockFloat'), { size: 20 });
       }
       break;
     }
-    case 'bats': sfx.bats(); { const r = rowOf(e.target); if (r) { const c = center(r); floatText(c.x, c.y, '🦇🦇', { size: 28 }); } } break;
+    case 'bats': { sfx.bats(); const c = rowCenter(e.target); if (c) floatText(c.x, c.y, '🦇🦇', { size: 28 }); break; }
     case 'shack': case 'free': case 'handsoff': case 'pick': case 'interro': case 'badge': case 'hswap': {
       sfx.whoosh();
-      const r = rowOf(e.target || e.pid);
-      if (r) { const c = center(r); floatText(c.x, c.y, actionArt(e.k).icon, { size: 28 }); }
+      const c = rowCenter(e.target || e.pid);
+      if (c) floatText(c.x, c.y, actionArt(e.k).icon, { size: 28 });
       break;
     }
     case 'round': sfx.deal(); break;
@@ -720,56 +842,22 @@ function onFx(m) {
     if (m.from !== app.me.key) setTimeout(() => playVoice(k), 400);
     return;
   }
-  const row = rowOf(m.from);
-  const visible = row && row.offsetParent;
-  const c = visible ? center(row) : { x: innerWidth * (0.2 + Math.random() * 0.6), y: innerHeight - 140 };
-  if (m.k === 'react') {
-    floatText(c.x, c.y, m.e, { size: 34, rise: 120 });
-    return;
-  }
+  const c = rowCenter(m.from) || { x: innerWidth * (0.2 + Math.random() * 0.6), y: innerHeight - 160 };
+  if (m.k === 'react') { floatText(c.x, c.y, m.e, { size: 34 }); return; }
   if (m.k === 'chat') {
     sfx.chat();
     const b = document.createElement('div');
-    b.className = 'bubble';
+    b.className = 'tt-chatb';
     b.innerHTML = `<b>${esc(p.avatar)} ${esc(p.name)}</b>`;
     b.appendChild(document.createTextNode(m.text));
-    const r = visible ? row.getBoundingClientRect() : null;
-    const n = $$('.bubble').length;
-    b.style.left = Math.min(innerWidth - 260, r ? r.right + 10 : 16) + 'px';
-    b.style.top = (r ? r.top : 80 + n * 60) + 'px';
+    const row = rowOf(m.from);
+    const r = row && row.offsetParent ? row.getBoundingClientRect() : null;
+    const n = $$('.tt-chatb').length;
+    b.style.left = Math.min(innerWidth - 250, r ? r.right + 10 : 16) + 'px';
+    b.style.top = (r ? r.top : 90 + n * 56) + 'px';
     document.body.appendChild(b);
-    if (gsap) {
-      gsap.fromTo(b, { scale: 0.5, opacity: 0, transformOrigin: 'left top' }, { scale: 1, opacity: 1, duration: 0.3, ease: 'back.out(2)' });
-      gsap.to(b, { opacity: 0, y: -10, delay: 4.5, duration: 0.4, onComplete: () => b.remove() });
-    } else setTimeout(() => b.remove(), 5000);
+    setTimeout(() => b.remove(), 5000);
   }
-}
-
-let qrFor = null;
-function renderLobby() {
-  const p = app.pub;
-  if (!p) return;
-  $('#roomCode').textContent = p.code;
-  if (qrFor !== p.code && window.QRCode) {
-    qrFor = p.code;
-    $('#qr').innerHTML = '';
-    try { new window.QRCode($('#qr'), { text: inviteUrl(), width: 150, height: 150, colorDark: '#140e0a', colorLight: '#ffffff' }); } catch { /* qr failed */ }
-  }
-  if (app.role === 'client') $('#netNote').textContent = 'Connected. Waiting for the host to start.';
-  const players = p.players;
-  $('#playerCount').textContent = players.filter((x) => !x.spectator).length;
-  const prevIds = new Set($$('#lobbyPlayers .lp').map((e) => e.dataset.pid));
-  setHtml($('#lobbyPlayers'), players.map((x) => `
-    <div class="lp ${x.id === app.me.key ? 'me' : ''} ${x.on ? '' : 'off'}" data-pid="${esc(x.id)}">
-      ${x.id === p.hostId ? '<span class="badge" title="Host">👑</span>' : x.spectator ? '<span class="badge" title="Spectator">👀</span>' : ''}
-      ${isHost() && x.id !== app.me.key ? `<button class="kick" data-kick="${esc(x.id)}" title="Remove">✕</button>` : ''}
-      ${avatar(x)}
-      <div class="nm">${esc(x.name)}${x.id === app.me.key ? ' (you)' : ''}</div>
-    </div>`).join(''));
-  $$('#lobbyPlayers .lp').forEach((el) => {
-    if (!prevIds.has(el.dataset.pid) && gsap) { gsap.fromTo(el, { scale: 0, rotation: -15 }, { scale: 1, rotation: 0, duration: 0.5, ease: 'back.out(2.5)' }); sfx.pop(); }
-  });
-  renderSettings();
 }
 
 function setHtml(el, html) {
@@ -779,45 +867,111 @@ function setHtml(el, html) {
   return true;
 }
 
-const opt = (list, v) => list.map(([k, l]) => `<option value="${k}" ${+k === +v ? 'selected' : ''}>${l}</option>`).join('');
+const seatedN = (p) => p.players.filter((x) => !x.spectator).length;
+const fmtTurn = (v) => (v ? (v >= 60 ? t('mins', { n: v / 60 }) : t('secs', { n: v })) : t('off'));
+const fmtAuto = (v) => (v ? String(v) : t('auto'));
 
-function previewLine(p) {
-  const n = p.players.filter((x) => !x.spectator).length;
-  if (n < 3) return 'You need at least 3 miners. Bots count.';
-  const t = p.settings.traitors ? Math.min(n - 1, p.settings.traitors) : R.traitorCount(n);
-  const tr = p.settings.traitors ? `${t}` : `${Math.max(0, t - 1)}–${t}`;
-  const gc = R.goalCount(n);
-  return `With ${n} miners: ${tr} traitors, ${gc} hidden veins (${gc === 7 ? '2 gold' : '1 gold'}), ${R.handSize(n, p.settings.hand)} cards each, deck ×${Math.ceil(n / 10)}.`;
+function presetOf(set) {
+  const hit = PRESETS.find((pr) => Object.entries(pr.patch).every(([k, v]) => (Array.isArray(v) ? v.join(',') === (set[k] || []).join(',') : set[k] === v)));
+  return hit ? hit.id : 'custom';
 }
 
-function renderSettings() {
+function previewLine(p) {
+  const n = seatedN(p);
+  if (n < 3) return t('previewFew');
+  const tc = p.settings.traitors ? Math.min(n - 1, p.settings.traitors) : R.traitorCount(n);
+  const tr = p.settings.traitors ? `${tc}` : `${Math.max(0, tc - 1)}–${tc}`;
+  const gc = R.goalCount(n);
+  return t('preview', { n, tr, gc, gold: gc === 7 ? 2 : 1, hand: R.handSize(n, p.settings.hand) });
+}
+
+function renderLobby() {
   const p = app.pub;
+  if (!p) return;
+  const host = isHost();
+  $$('.host-only').forEach((e) => { e.hidden = !host; });
+  setHtml($('#topCode'), `<span class="${app.codeShown ? '' : 'blur'}">${esc(p.code || app.code)}</span> 👁`);
+  const n = seatedN(p);
+  $('#playerCount').textContent = `${n}/${R.MAX_SEATS}`;
+  const want = Math.min(R.MAX_SEATS, Math.max(6, n + 2));
+  const empties = Math.max(0, want - p.players.length);
+  const prevIds = new Set($$('#lobbyPlayers .sh-seat[data-pid]').map((e) => e.dataset.pid));
+  const seats = p.players.map((x) => `<div class="sh-seat ${x.id === app.me.key ? 'me' : ''} ${x.on || x.bot ? '' : 'off'}" data-pid="${esc(x.id)}">${avatar(x, 'tt-seat-av')}<span class="nm">${esc(x.name)}${x.id === app.me.key ? ` (${esc(t('you'))})` : ''}</span><span class="tg">${x.id === p.hostId ? '👑' : ''}${x.bot ? '🤖' : ''}${x.spectator ? '👀' : ''}</span>${host && x.id !== app.me.key ? `<button class="x" data-kick="${esc(x.id)}" aria-label="${esc(t('remove'))}">✕</button>` : ''}</div>`).join('')
+    + Array.from({ length: empties }, () => `<div class="sh-seat empty"><span class="pp-avatar tt-seat-av" style="--c:transparent">＋</span><span class="nm">${esc(t('emptySeat'))}</span><span class="tg"></span></div>`).join('');
+  if (setHtml($('#lobbyPlayers'), seats)) {
+    $$('#lobbyPlayers .sh-seat[data-pid]').forEach((el) => { if (prevIds.size && !prevIds.has(el.dataset.pid)) { el.style.animation = 'ttPop .38s var(--ease) both'; sfx.pop(); } });
+  }
   const s = p.settings;
-  const n = p.players.filter((x) => x.on && !x.spectator).length;
-  const packs = R.PACKS.map((pk) => {
-    const on = s.packs.includes(pk.id);
-    return `<button class="pack ${on ? 'on' : ''}" ${isHost() ? `data-pack="${pk.id}"` : 'disabled'} aria-pressed="${on}"><span class="pi">${pk.icon}</span><span class="pt"><b>${pk.name}</b><small>${pk.desc}</small></span><span class="ck"></span></button>`;
-  }).join('');
-  const dis = isHost() ? '' : 'disabled';
-  setHtml($('#settingsBox'), `
-    <div class="sec-title">Expansion packs</div>
-    <div class="packs">${packs}</div>
-    <div class="sec-title">House rules</div>
-    <div class="set-row"><label for="sRounds">Rounds</label><select id="sRounds" data-set="rounds" ${dis}>${opt([[1, '1'], [2, '2'], [3, '3'], [4, '4'], [5, '5']], s.rounds)}</select></div>
-    <div class="set-row"><label for="sTurn">Turn timer<small>A card is discarded for you when time runs out</small></label><select id="sTurn" data-set="turnSecs" ${dis}>${opt([[0, 'Off'], [15, '15 s'], [20, '20 s'], [30, '30 s'], [45, '45 s'], [60, '1 min'], [90, '1.5 min']], s.turnSecs)}</select></div>
-    <div class="set-row"><label for="sTr">Traitors<small>Auto keeps the exact count a secret</small></label><select id="sTr" data-set="traitors" ${dis}>${opt([[0, 'Auto'], ...Array.from({ length: 12 }, (_, i) => [i + 1, String(i + 1)])], s.traitors)}</select></div>
-    <div class="set-row"><label for="sHand">Cards in hand</label><select id="sHand" data-set="hand" ${dis}>${opt([[0, 'Auto'], [3, '3'], [4, '4'], [5, '5'], [6, '6'], [7, '7']], s.hand)}</select></div>
-    <div class="set-row"><label for="sRev">Reveal roles after each round</label><input type="checkbox" id="sRev" data-set="revealRoles" ${s.revealRoles ? 'checked' : ''} ${dis}></div>
-    <p class="preview">${previewLine(p)}</p>
-    ${isHost() ? `<div class="start-row">
-      <button class="btn big gold ${n >= 3 ? 'pulse' : ''}" data-action="start" ${n >= 3 ? '' : 'disabled'}>⛏️ Start digging</button>
-      <button class="btn small ghost" data-action="addbot">🤖 Add a bot miner</button>
-      <p class="muted small">Players can also join mid-game; they get a role at the next round.</p>
-    </div>` : '<p class="muted small">Only the host can change these. Waiting for the host to start…</p>'}`);
+  const curP = presetOf(s);
+  const ro = host ? '' : 'sh-ro';
+  setHtml($('#setPanel'), `<div class="tt-set-head"><h2>${esc(t('presets'))}</h2><button class="pp-btn small ghost" data-action="rules">${esc(t('rulesLink'))}</button></div>
+    <div class="sh-presets">${PRESETS.map((pr) => `<button class="sh-pre ${curP === pr.id ? 'on' : ''} ${ro}" data-preset="${pr.id}"><span class="ic">${pr.icon}</span><b>${esc(t('pre_' + pr.id))}</b><small>${esc(t('pre_' + pr.id + '_d'))}</small></button>`).join('')}<button class="sh-pre custom ${curP === 'custom' ? 'on' : ''}" data-action="custom"><span class="ic">⚙️</span><b>${esc(t('custom'))}</b><small>${esc(curP === 'custom' ? t('customOn') : t('customSub'))}</small></button></div>
+    <div class="tt-sub">${esc(t('packsTitle'))}</div>
+    <div class="sh-chips ${host ? '' : 'ro'}">${R.PACKS.map((pk) => `<button class="pp-chip ${s.packs.includes(pk.id) ? 'on' : ''}" data-pack="${pk.id}" title="${esc(packDesc(pk.id))}">${pk.icon} ${esc(packName(pk.id))}</button>`).join('')}</div>
+    <p class="tt-preview">${esc(previewLine(p))}</p>
+    <p class="sh-fine">${esc(host ? t('joinMid') : t('onlyHost'))}</p>`);
+  const sb = $('#startBtn');
+  if (!sb.dataset.busy) sb.textContent = t('start');
+  sb.disabled = n < 3;
+  $('#startWhy').textContent = host ? (n < 3 ? t('needMore', { n: 3 - n }) : t('readyGo', { n })) : t('waitHost');
+  refreshCustom();
+}
+
+function customRows() {
+  const s = app.pub.settings;
+  const step = (k, label, sub, val) => `<div class="sh-setrow"><span>${esc(label)}<small>${esc(sub)}</small></span><div class="sh-step"><button data-set="${k}" data-d="-1">−</button><b>${esc(val)}</b><button data-set="${k}" data-d="1">+</button></div></div>`;
+  const tog = (attr, label, sub, on) => `<div class="sh-setrow"><span>${esc(label)}<small>${esc(sub)}</small></span><button class="sh-tog ${on ? 'on' : ''}" ${attr} aria-pressed="${on}"></button></div>`;
+  return step('rounds', t('s_rounds'), t('s_rounds_d'), s.rounds)
+    + step('turnSecs', t('s_turn'), t('s_turn_d'), fmtTurn(s.turnSecs))
+    + step('traitors', t('s_traitors'), t('s_traitors_d'), fmtAuto(s.traitors))
+    + step('hand', t('s_hand'), t('s_hand_d'), fmtAuto(s.hand))
+    + tog('data-tog="revealRoles"', t('s_reveal'), t('s_reveal_d'), s.revealRoles)
+    + `<div class="tt-sub">${esc(t('packsTitle'))}</div>`
+    + R.PACKS.map((pk) => tog(`data-pack="${pk.id}"`, `${pk.icon} ${packName(pk.id)}`, packDesc(pk.id), s.packs.includes(pk.id))).join('');
+}
+
+function openCustom() {
+  openSheet(`<h3>⚙️ ${esc(t('custom'))}</h3><div class="sh-set tt-setlist ${isHost() ? '' : 'sh-ro'}" id="customSets">${customRows()}</div><div class="tt-acts"><button class="pp-btn primary" data-close>${esc(t('done'))}</button></div>`, { cls: 'tt-customsheet' });
+}
+
+function refreshCustom() {
+  const box = document.getElementById('customSets');
+  if (box && app.pub?.phase === 'lobby') setHtml(box, customRows());
+}
+
+function changeSetting(k, d) {
+  const s = app.pub.settings;
+  const lists = { turnSecs: TURN_LIST, traitors: TR_LIST, hand: HAND_LIST };
+  let v;
+  if (k === 'rounds') v = Math.max(1, Math.min(5, s.rounds + d));
+  else {
+    const list = lists[k];
+    const i = Math.max(0, list.indexOf(s[k]));
+    v = list[Math.max(0, Math.min(list.length - 1, i + d))];
+  }
+  ui('tap');
+  app.host.act({ a: 'settings', patch: { [k]: v } });
 }
 
 function inviteUrl() {
   return location.origin + location.pathname + '?room=' + app.code;
+}
+
+function openInvite() {
+  const url = inviteUrl();
+  const msg = `${t('inviteMsg')} ${app.code} ${url}`;
+  const s = openSheet(`<div class="tt-inv"><h3>${esc(t('inviteTitle'))}</h3><div class="code">${esc(app.code)}</div><div class="tt-qr" id="invQr"></div>
+    <div class="tt-acts"><a class="pp-btn" style="background:#25d366" href="https://wa.me/?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">WhatsApp</a><button class="pp-btn primary" data-action="copy">${esc(t('copyLink'))}</button>${navigator.share ? `<button class="pp-btn ghost" data-action="share">${esc(t('share'))}</button>` : ''}</div>
+    <div class="tt-acts"><button class="pp-btn ghost" data-close>${esc(t('close'))}</button></div></div>`);
+  try { if (window.QRCode) new window.QRCode(s.el.querySelector('#invQr'), { text: url, width: 180, height: 180, colorDark: '#2b1d12', colorLight: '#ffffff', correctLevel: window.QRCode.CorrectLevel.M }); } catch { /* qr missing */ }
+}
+
+function copyInvite() {
+  const url = inviteUrl();
+  (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(
+    () => { toast('copied'); ui('success'); },
+    () => openSheet(`<h3>${esc(t('inviteTitle'))}</h3><input class="pp-input" value="${esc(url)}" readonly onclick="this.select()"><div class="tt-acts"><button class="pp-btn primary" data-close>${esc(t('close'))}</button></div>`),
+  );
 }
 
 function boardState() {
@@ -844,6 +998,7 @@ function selectCard(id) {
     else clearSel();
     return;
   }
+  $$('#hand .tcard .art').forEach((a) => { a.style.transform = ''; });
   app.sel = { id, k: c.k, r: 0 };
   app.pending = null;
   sfx.select();
@@ -859,14 +1014,15 @@ function rotateSel() {
     if (R.canPlace(boardState(), app.sel.k, app.sel.r, px, py)) setTimeout(() => { if (app.sel) { app.board.preview(app.sel.k, app.sel.r, px, py); markPending(); } }, 0);
     else app.pending = null;
   }
-  const el = document.querySelector(`#hand .card[data-id="${app.sel.id}"] .art`);
-  if (el && gsap) gsap.fromTo(el, { rotation: app.sel.r ? 0 : 180 }, { rotation: app.sel.r ? 180 : 360, duration: 0.3, ease: 'back.out(2)', onComplete: () => gsap.set(el, { rotation: app.sel?.r ? 180 : 0 }) });
+  const el = document.querySelector(`#hand .tcard[data-id="${app.sel.id}"] .art`);
+  if (el) el.style.transform = app.sel.r ? 'rotate(180deg)' : '';
   updateSelection();
 }
 
 function clearSel() {
   app.sel = null;
   app.pending = null;
+  $$('#hand .tcard .art').forEach((a) => { a.style.transform = ''; });
   updateSelection();
 }
 
@@ -875,7 +1031,7 @@ function updateSelection() {
   const sel = app.sel;
   const b = app.board;
   const info = $('#selInfo');
-  $$('#hand .card').forEach((el) => el.classList.toggle('sel', !!sel && Number(el.dataset.id) === sel.id));
+  $$('#hand .tcard').forEach((el) => el.classList.toggle('sel', !!sel && Number(el.dataset.id) === sel.id));
   $$('.pl').forEach((el) => el.classList.remove('target'));
   $('#rotBtn').hidden = true;
   $('#selfBtn').hidden = true;
@@ -885,47 +1041,49 @@ function updateSelection() {
   if (!sel || !pub || pub.phase !== 'play') { info.innerHTML = ''; app.pending = null; b?.preview(null); return; }
   const c = R.CARDS[sel.k];
   const turn = myTurn();
+  const head = `<b>${c.type === 'act' ? actionArt(sel.k).icon + ' ' : ''}${esc(cardName(sel.k, R.CARDS))}</b>`;
   if (c.type === 'path') {
     $('#rotBtn').hidden = false;
     const me = meP();
     if (!R.canDig(me)) {
-      info.innerHTML = `<b>${R.cardName(sel.k)}</b><span class="warn">${me.shack ? 'You are shackled' : 'Your tools are broken'}: you can only discard it.</span>`;
+      info.innerHTML = `${head}<span class="warn">${esc(t('sel_cantDig', { why: t(me.shack ? 'why_shack' : 'why_tools') }))}</span>`;
       return;
     }
     const cells = R.legalCells(boardState(), sel.k, sel.r);
     b.highlight(cells, turn ? 'place' : 'ghost');
     if (app.pending && !cells.some(([cx, cy]) => cx + ',' + cy === app.pending)) { app.pending = null; b.preview(null); }
-    info.innerHTML = `<b>${R.cardName(sel.k)}</b><span>${cells.length ? (turn ? 'Drag it onto a glowing spot, or tap a spot. ↻ rotates.' : `${cells.length} spots fit. Wait for your turn.`) : 'Fits nowhere right now. Try rotating, or discard it.'}</span>`;
+    info.innerHTML = `${head}<span>${esc(cells.length ? (turn ? t('sel_drag') : t('sel_spots', { n: cells.length })) : t('sel_none'))}</span>`;
     markPending();
     return;
   }
-  info.innerHTML = `<b>${actionArt(sel.k).icon} ${c.name}</b><span>${esc(c.desc)}</span>`;
+  info.innerHTML = `${head}<span>${esc(cardRule(sel.k, R.CARDS))}</span>`;
   if (!turn) return;
   if (c.target === 'self') { $('#selfBtn').hidden = false; return; }
   if (c.target === 'goal') {
     const gs = R.cellTargets({ goals: app.pub.goals.map((g) => ({ ...g, open: !!g.open })) }, 'survey');
     b.highlight([], 'act', gs);
-    info.innerHTML += '<span class="hint">Tap a hidden vein on the board.</span>';
+    info.innerHTML += `<span class="hint2">${esc(t('sel_goal'))}</span>`;
     return;
   }
   if (c.target === 'cell') {
     const cells = R.cellTargets(boardState(), sel.k);
     b.highlight(cells, sel.k === 'pump' || sel.k === 'flood' ? 'water' : 'danger');
-    info.innerHTML += `<span class="hint">${cells.length ? 'Tap a highlighted cell.' : 'No valid cell right now.'}</span>`;
+    info.innerHTML += `<span class="hint2">${esc(cells.length ? t('sel_cell') : t('sel_noCell'))}</span>`;
     markPending();
     return;
   }
   const ts = R.targets(targetState(), app.me.key, sel.k);
   ts.forEach((id) => rowOf(id)?.classList.add('target'));
-  info.innerHTML += `<span class="hint">${ts.length ? 'Tap a glowing player.' : 'Nobody can be targeted right now.'}</span>`;
+  info.innerHTML += `<span class="hint2">${esc(ts.length ? t('sel_player') : t('sel_noPlayer'))}</span>`;
   if (window.matchMedia('(max-width: 820px)').matches && ts.length) $('#players').classList.add('open');
 }
 
+let suppressClick = 0;
 function setupHandDrag() {
   const hand = $('#hand');
   let d = null;
   hand.addEventListener('pointerdown', (e) => {
-    const card = e.target.closest('.card');
+    const card = e.target.closest('.tcard');
     if (!card || e.button > 0) return;
     d = { card, id: Number(card.dataset.id), x: e.clientX, y: e.clientY, pid: e.pointerId, on: false, drop: null };
   });
@@ -939,9 +1097,11 @@ function setupHandDrag() {
       d.on = true;
       d.ghost = d.card.cloneNode(true);
       d.ghost.classList.add('drag-ghost');
+      d.ghost.classList.remove('sel', 'new');
       d.ghost.removeAttribute('style');
       document.body.append(d.ghost);
       d.card.classList.add('lifted');
+      ui('peel');
     }
     suppressClick = performance.now() + 400;
     const gw = d.ghost.offsetWidth, gh = d.ghost.offsetHeight;
@@ -965,47 +1125,44 @@ function setupHandDrag() {
   });
   const end = (e) => {
     if (!d || e.pointerId !== d.pid) return;
-    const cur = d;
+    const c = d;
     d = null;
-    if (!cur.on) return;
-    cur.card.classList.remove('lifted');
+    if (!c.on) return;
+    c.card.classList.remove('lifted');
     $$('.pl.drop').forEach((x) => x.classList.remove('drop'));
-    if (cur.drop && app.sel) {
-      cur.ghost.remove();
-      if (cur.drop.pid) onPlayerTap(cur.drop.pid);
-      else if (cur.drop.goal !== undefined) onGoal(cur.drop.goal);
-      else onCell(cur.drop.x, cur.drop.y, 'drop');
+    c.ghost.remove();
+    if (c.drop && app.sel) {
+      if (c.drop.pid) onPlayerTap(c.drop.pid);
+      else if (c.drop.goal !== undefined) onGoal(c.drop.goal);
+      else onCell(c.drop.x, c.drop.y, 'drop');
       return;
     }
     app.board?.preview(null);
-    const r = cur.card.getBoundingClientRect();
-    if (gsap) gsap.to(cur.ghost, { transform: `translate(${r.left}px, ${r.top}px) rotate(0deg)`, opacity: 0.4, duration: 0.3, ease: 'power2.out', onComplete: () => cur.ghost.remove() });
-    else cur.ghost.remove();
   };
   window.addEventListener('pointerup', end);
   window.addEventListener('pointercancel', end);
 }
-let suppressClick = 0;
 
 async function onPlayerTap(pid) {
   const sel = app.sel;
   if (!sel || !myTurn()) return false;
   const c = R.CARDS[sel.k];
   if (c.type !== 'act' || c.target !== 'player') return false;
-  if (!R.targets(targetState(), app.me.key, sel.k).includes(pid)) { toast('Not a valid target for that card.', 'bad'); return true; }
+  if (!R.targets(targetState(), app.me.key, sel.k).includes(pid)) { toast('notTarget', 'bad'); return true; }
   let tool;
   if (c.fix && c.fix.length > 1) {
     const p = P(pid);
-    const opts = [...c.fix].filter((t) => p.tools[t]);
+    const opts = [...c.fix].filter((x) => p.tools[x]);
     if (opts.length > 1) {
       tool = await new Promise((resolve) => {
-        const card = modal(`<h3>Fix which tool?</h3><div class="modal-actions">${opts.map((t) => `<button class="btn gold" data-tool="${t}">${R.TOOL_ICON[t]} ${R.TOOLS[t]}</button>`).join('')}</div>`, { onClose: () => resolve(null) });
-        card.querySelectorAll('[data-tool]').forEach((b) => b.addEventListener('click', () => { const v = b.dataset.tool; card._v = v; $('#modal')._onClose = null; closeModal(); resolve(v); }));
+        let done = false;
+        const s = openSheet(`<h3>${esc(t('fixWhich'))}</h3><div class="tt-acts">${opts.map((x) => `<button class="pp-btn primary" data-tool="${x}">${R.TOOL_ICON[x]} ${esc(toolName(x))}</button>`).join('')}</div>`, { onClose: () => { if (!done) resolve(null); } });
+        s.el.querySelectorAll('[data-tool]').forEach((b) => b.addEventListener('click', () => { done = true; closeSheet(); resolve(b.dataset.tool); }));
       });
       if (!tool) return true;
     }
   }
-  if (sel.k === 'hswap' && !(await ask('Swap hands?', `You give your whole hand to ${esc(nm(pid))} and take theirs.`, 'Swap'))) return true;
+  if (sel.k === 'hswap' && !(await ask(t('swapQ'), esc(t('swapBody', { name: nm(pid) })), t('swapOk')))) return true;
   $('#players').classList.remove('open');
   playCard({ id: sel.id, target: pid, tool });
   return true;
@@ -1031,9 +1188,8 @@ function onCell(x, y, type) {
 
 function markPending() {
   $$('#board .hl').forEach((h) => h.classList.toggle('pending', app.pending === h.dataset.x + ',' + h.dataset.y));
-  const hint = $('#selInfo .hint2');
-  if (hint) hint.remove();
-  if (app.pending) $('#selInfo').insertAdjacentHTML('beforeend', '<span class="hint2">Tap the same spot again to confirm ✓</span>');
+  $('#selInfo .hint3')?.remove();
+  if (app.pending) $('#selInfo').insertAdjacentHTML('beforeend', `<span class="hint2 hint3">${esc(t('sel_confirm'))}</span>`);
 }
 
 function onHover(cell) {
@@ -1049,76 +1205,8 @@ function onGoal(gi) {
 }
 
 function toolBadges(p) {
-  const t = Object.keys(R.TOOLS).map((k) => `<span class="tool ${p.tools?.[k] ? 'broken' : ''}" title="${R.TOOLS[k]}${p.tools?.[k] ? ' (broken)' : ''}">${R.TOOL_ICON[k]}</span>`).join('');
-  return `<span class="tools">${t}${p.shack ? '<span class="tool broken" title="Shackled">⛓️</span>' : ''}${p.pick ? `<span class="tool pick" title="Pickpocket ready">🫳${p.pick > 1 ? p.pick : ''}</span>` : ''}</span>`;
-}
-
-function renderPlayers() {
-  const pub = app.pub;
-  const order = pub.order.length ? pub.order : pub.players.map((p) => p.id);
-  const rest = pub.players.filter((p) => !order.includes(p.id));
-  const intel = app.priv?.intel || {};
-  const roles = pub.result?.roles;
-  const nextId = upcoming(1)[0];
-  const rows = [...order.map(P).filter(Boolean), ...rest].map((p) => {
-    const turn = pub.phase === 'play' && pub.turn === p.id;
-    const state = pub.phase !== 'play' ? '' : pub.await?.pid === p.id ? '<span class="pst now">📣 reporting</span>' : turn ? `<span class="pst now">⛏ ${p.bot ? 'thinking' : 'digging'}</span>` : p.id === nextId ? '<span class="pst next">next</span>' : '';
-    const known = roles?.[p.id] || intel[p.id] || (p.id === app.me.key && app.showRole ? app.priv?.role : null);
-    const rk = known ? R.ROLES[known] : null;
-    const lies = (pub.claims || []).filter((c) => c.pid === p.id && c.lie).length;
-    const truths = (pub.claims || []).filter((c) => c.pid === p.id && c.lie === false).length;
-    return `<div class="pl ${turn ? 'turn' : ''} ${p.id === app.me.key ? 'me' : ''} ${p.on ? '' : 'off'} ${p.wait || p.spectator ? 'wait' : ''}" data-pid="${esc(p.id)}">
-      <div class="av-ring">${avatar(p)}</div>
-      <div class="pm"><div class="pn">${esc(p.name)}${state}${p.id === pub.hostId ? ' <span title="Host">👑</span>' : ''}${p.bot ? ' <span class="muted">bot</span>' : ''}${rk ? ` <span class="rk role-${known}" title="${rk.name}">${rk.icon}</span>` : ''}${lies ? ` <span class="liar" title="Caught lying about a vein">🤥${lies > 1 ? lies : ''}</span>` : ''}${truths ? ` <span class="honest" title="Told the truth about a vein">✅${truths > 1 ? truths : ''}</span>` : ''}</div>
-        <div class="ps">${p.spectator ? '<span class="muted">watching</span>' : p.wait ? '<span class="muted">joins next round</span>' : `${toolBadges(p)}<span class="cards" title="Cards in hand">🂠 ${p.cards}</span>`}</div></div>
-      <div class="gold-c" title="Gold">${p.gold}<small>💰</small></div>
-    </div>`;
-  }).join('');
-  if (setHtml($('#players'), rows)) updateSelection();
-}
-
-function renderHand() {
-  const priv = app.priv;
-  const hand = priv && priv.rid === app.pub.roundId ? priv.hand : [];
-  const me = meP();
-  const ids = hand.map((c) => c.id).join(',') + ':' + (app.pub.phase);
-  const el = $('#hand');
-  const turn = myTurn();
-  el.classList.toggle('my-turn', turn);
-  if (el._ids === ids) return;
-  const prevIds = new Set((el._ids || '').split(':')[0].split(',').filter(Boolean).map(Number));
-  el._ids = ids;
-  if (!me || me.spectator || me.wait) {
-    el.innerHTML = `<p class="muted small hand-empty">${me?.spectator ? 'You are watching this game.' : 'You get a role and cards when the next round starts.'}</p>`;
-    return;
-  }
-  if (!hand.length) {
-    el.innerHTML = `<p class="muted small hand-empty">${app.pub.phase === 'play' ? 'No cards left. Watch the others dig.' : ''}</p>`;
-    return;
-  }
-  const mid = (hand.length - 1) / 2;
-  el.innerHTML = hand.map((c, i) => {
-    const d = R.CARDS[c.k];
-    const o = i - mid;
-    const st = `style="--rot:${(o * 3.2).toFixed(1)}deg;--dy:${(o * o * 2.2).toFixed(1)}px"`;
-    if (d.type === 'path') return `<button class="card path ${d.dead ? 'dead' : ''}" data-id="${c.id}" ${st} title="${R.cardName(c.k)}"><span class="art">${tileSvg(c.k, 0)}</span><span class="cn">${R.cardName(c.k)}</span><span class="gem-type">${d.dead ? '✖' : '⛏'}</span></button>`;
-    const a = actionArt(c.k);
-    return `<button class="card act ${a.tone}" data-id="${c.id}" ${st} title="${esc(d.desc)}"><span class="art"><span class="ai">${a.icon}</span></span><span class="cn">${d.name}</span><span class="gem-type">★</span></button>`;
-  }).join('');
-  const fresh = [...el.querySelectorAll('.card')].filter((x) => !prevIds.has(Number(x.dataset.id)));
-  if (gsap && fresh.length && fresh.length < hand.length + 1) gsap.from(fresh, { y: 60, opacity: 0, rotation: 8, stagger: 0.06, duration: 0.45, ease: 'back.out(1.8)' });
-  updateSelection();
-}
-
-function renderRoleChip() {
-  const role = app.priv?.role;
-  const chip = $('#roleChip');
-  const me = meP();
-  if (!role || !me || me.spectator || me.wait || app.pub.phase === 'lobby') { chip.hidden = true; return; }
-  chip.hidden = false;
-  const r = R.ROLES[role];
-  chip.className = 'role-chip ' + (app.showRole ? 'role-' + role : 'hidden-role');
-  chip.innerHTML = app.showRole ? `${r.icon} <b>${r.name}</b>` : '🕵️ <b>Your role</b> <small>tap</small>';
+  const tl = Object.keys(R.TOOLS).map((k) => `<span class="tool ${p.tools?.[k] ? 'broken' : ''}" title="${esc(toolName(k))}${p.tools?.[k] ? ' · ' + esc(t('broken')) : ''}">${R.TOOL_ICON[k]}</span>`).join('');
+  return `${tl}${p.shack ? `<span class="tool broken" title="${esc(t('shackled'))}">⛓️</span>` : ''}${p.pick ? `<span class="tool pick" title="${esc(t('pickReady'))}">🫳${p.pick > 1 ? p.pick : ''}</span>` : ''}`;
 }
 
 function upcoming(k) {
@@ -1132,42 +1220,112 @@ function upcoming(k) {
   return out;
 }
 
-const BASE_TITLE = document.title;
+function renderPlayers() {
+  const pub = app.pub;
+  const order = pub.order.length ? pub.order : pub.players.map((p) => p.id);
+  const rest = pub.players.filter((p) => !order.includes(p.id));
+  const intel = app.priv?.intel || {};
+  const roles = pub.result?.roles;
+  const nextId = upcoming(1)[0];
+  const rows = [...order.map(P).filter(Boolean), ...rest].map((p) => {
+    const turn = pub.phase === 'play' && pub.turn === p.id;
+    const state = pub.phase !== 'play' ? '' : pub.await?.pid === p.id ? `<span class="pst">${esc(t('pst_report'))}</span>` : turn ? `<span class="pst">${esc(t(p.bot ? 'pst_think' : 'pst_dig'))}</span>` : p.id === nextId ? `<span class="pst next">${esc(t('pst_next'))}</span>` : '';
+    const known = roles?.[p.id] || intel[p.id] || (p.id === app.me.key && app.showRole ? app.priv?.role : null);
+    const lies = (pub.claims || []).filter((c) => c.pid === p.id && c.lie).length;
+    const truths = (pub.claims || []).filter((c) => c.pid === p.id && c.lie === false).length;
+    return `<div class="pl ${turn ? 'turn' : ''} ${p.id === app.me.key ? 'me' : ''} ${p.on || p.bot ? '' : 'off'} ${p.wait || p.spectator ? 'wait' : ''}" data-pid="${esc(p.id)}">
+      ${avatar(p)}
+      <div style="min-width:0"><div class="pn">${esc(p.name)}${p.id === pub.hostId ? ' 👑' : ''}${p.bot ? ` <small>${esc(t('bot'))}</small>` : ''}${known ? ` <span class="rk role-${known}" title="${esc(roleName(known))}">${R.ROLES[known].icon}</span>` : ''}${lies ? ` <span class="badge" title="${esc(t('liar'))}">🤥${lies > 1 ? lies : ''}</span>` : ''}${truths ? ` <span class="badge" title="${esc(t('honest'))}">✅${truths > 1 ? truths : ''}</span>` : ''}${state}</div>
+        <div class="ps">${p.spectator ? `<small>${esc(t('pst_watch'))}</small>` : p.wait ? `<small>${esc(t('pst_wait'))}</small>` : `${toolBadges(p)}<span class="cards" title="${esc(t('cardsInHand', { n: p.cards }))}">🂠 ${p.cards}</span>`}</div></div>
+      <div class="goldc" title="${esc(t('goldCount', { n: p.gold }))}">${p.gold}</div>
+    </div>`;
+  }).join('');
+  if (setHtml($('#players'), rows)) updateSelection();
+}
+
+function renderHand() {
+  const priv = app.priv;
+  const hand = priv && priv.rid === app.pub.roundId ? priv.hand : [];
+  const me = meP();
+  const ids = hand.map((c) => c.id).join(',') + ':' + app.pub.phase + ':' + getLang();
+  const el = $('#hand');
+  el.classList.toggle('my-turn', myTurn());
+  if (el._ids === ids) return;
+  const prevIds = new Set((el._ids || '').split(':')[0].split(',').filter(Boolean).map(Number));
+  const hadAny = prevIds.size > 0;
+  el._ids = ids;
+  if (!me || me.spectator || me.wait) {
+    el.innerHTML = `<p class="empty">${esc(t(me?.spectator ? 'handWatch' : 'handWait'))}</p>`;
+    return;
+  }
+  if (!hand.length) {
+    el.innerHTML = `<p class="empty">${app.pub.phase === 'play' ? esc(t('handEmpty')) : ''}</p>`;
+    return;
+  }
+  const mid = (hand.length - 1) / 2;
+  el.innerHTML = hand.map((c, i) => {
+    const d = R.CARDS[c.k];
+    const o = i - mid;
+    const fresh = hadAny && !prevIds.has(c.id) ? ' new' : '';
+    const st = `style="--rot:${(o * 3).toFixed(1)}deg;--dy:${(o * o * 2).toFixed(1)}px"`;
+    const name = esc(cardName(c.k, R.CARDS));
+    const rule = esc(cardRule(c.k, R.CARDS));
+    if (d.type === 'path') return `<button class="tcard path ${d.dead ? 'dead' : ''}${fresh}" data-id="${c.id}" ${st} title="${rule}"><span class="art">${tileSvg(c.k, 0)}</span><span class="cn">${name}</span><span class="cr">${rule}</span></button>`;
+    const a = actionArt(c.k);
+    return `<button class="tcard ${a.tone}${fresh}" data-id="${c.id}" ${st} title="${rule}"><span class="art"><span class="ai">${a.icon}</span></span><span class="cn">${name}</span><span class="cr">${rule}</span></button>`;
+  }).join('');
+  if (app.sel && app.sel.r) { const a = el.querySelector(`.tcard[data-id="${app.sel.id}"] .art`); if (a) a.style.transform = 'rotate(180deg)'; }
+  updateSelection();
+}
+
+function renderRoleChip() {
+  const role = app.priv?.role;
+  const chip = $('#roleChip');
+  const me = meP();
+  if (!role || !me || me.spectator || me.wait || app.pub.phase === 'lobby') { chip.hidden = true; return; }
+  chip.hidden = false;
+  if (app.showRole) {
+    chip.className = 'tt-role shown role-' + role;
+    chip.innerHTML = `${R.ROLES[role].icon} ${esc(roleName(role))} <small>${esc(t('tapHide'))}</small>`;
+  } else {
+    chip.className = 'tt-role';
+    chip.innerHTML = `🕵️ ${esc(t('yourRole'))} <small>${esc(t('tapPeek'))}</small>`;
+  }
+}
 
 function renderStatus() {
   const pub = app.pub;
-  const st = $('#status');
-  const bar = $('#turnBar');
-  let html = '';
+  const now = $('#now');
+  const strip = $('#turnStrip');
+  let line = '';
   let mine = false;
   let who = null;
-  const line = (p, big, hint) => `${avatar(p, 'lg')}<div class="tb-txt"><div class="tb-name">${big}</div><div class="tb-hint">${hint}</div></div>`;
+  const me = meP();
   if (pub.phase === 'play' && pub.await) {
     who = P(pub.await.pid);
     mine = pub.await.pid === app.me.key;
-    html = mine ? line(who, '<b class="your-turn">REPORT!</b>', 'Tell everyone what you saw in the vein.') : line(who, `<b>${esc(who?.name || '')}</b> is reporting`, `On vein ${pub.await.goal + 1} · gold or rock? 📣`);
+    line = esc(mine ? t('now_report', { n: pub.await.goal + 1 }) : t('now_reportOther', { name: who?.name || '?', n: pub.await.goal + 1 }));
   } else if (pub.phase === 'play') {
     who = P(pub.turn);
     if (pub.turn === app.me.key) {
       mine = true;
-      const me = meP();
-      html = line(who, '<b class="your-turn">YOUR TURN</b>', R.canDig(me) ? 'Dig a tunnel, play an action, or discard.' : me.shack ? 'You are shackled: play an action or discard.' : 'Your tools are broken: fix them, play an action, or discard.');
-    } else if (who) html = line(who, `<b>${esc(who.name)}</b>'s turn`, who.bot ? 'Thinking…' : 'Digging…');
-  } else if (pub.phase === 'end') html = '<div class="tb-txt">Round over. <button class="linkbtn" data-action="result">See results</button></div>';
-  else if (pub.phase === 'over') html = '<div class="tb-txt">Game over! <button class="linkbtn" data-action="result">Final results</button></div>';
-  setHtml(st, html);
-  bar.classList.toggle('mine', mine);
-  const wasIdle = bar.classList.contains('idle');
-  bar.classList.toggle('idle', !html);
-  if (wasIdle && html && app.board) requestAnimationFrame(() => app.board.fit(true));
-  bar.style.setProperty('--pc', who?.color || '#ffd36b');
-  document.body.classList.toggle('my-turn', mine);
-  const next = upcoming(3).map(P).filter(Boolean);
-  setHtml($('#nextRail'), next.length ? `<span>Next</span>${next.map((p, i) => `<i class="${i ? '' : 'first'}" title="${esc(p.name)}">${avatar(p, 'sm')}</i>`).join('')}` : '');
-  const t = mine ? `● Your turn — ${BASE_TITLE}` : BASE_TITLE;
-  if (document.title !== t) document.title = t;
+      line = esc(R.canDig(me) ? t('now_myTurn') : me.shack ? t('now_myTurnShack') : t('now_myTurnBroken'));
+    } else if (who) line = esc(me?.spectator ? t('now_watch') : me?.wait ? t('now_next') : t(who.bot ? 'now_waitBot' : 'now_wait', { name: who.name }));
+  } else if (pub.phase === 'end') line = `${esc(t('now_end'))} <button class="sh-link" data-action="result">${esc(t('seeResults'))}</button>`;
+  else if (pub.phase === 'over') line = `${esc(t('now_over'))} <button class="sh-link" data-action="final">${esc(t('finalResults'))}</button>`;
+  setHtml(now, line);
+  now.classList.toggle('idle', !mine);
+  document.body.classList.toggle('sh-my-turn', mine && !calm());
+  if (pub.phase === 'play' && who) {
+    const next = upcoming(1)[0];
+    strip.hidden = false;
+    strip.className = 'sh-turn-strip' + (mine ? ' mine' : '');
+    setHtml(strip, mine ? `<span>🔔 ${esc(t('turnYou'))}</span>` : `<span>${esc(who.avatar)} ${esc(t('turnOf', { name: who.name }))}</span>${next ? `<span>${esc(next === app.me.key ? t('nextYou') : t('nextUp', { name: P(next)?.name || '?' }))}</span>` : ''}`);
+  } else strip.hidden = true;
+  const ttl = mine ? `● ${t('turnYou')} ${t('docTitle')}` : t('docTitle');
+  if (document.title !== ttl) document.title = ttl;
   const hand = $('#hand');
-  const wait = pub.phase === 'play' && !mine && who ? `Waiting for ${who.name}…` : '';
+  const wait = pub.phase === 'play' && !mine && who ? t('now_wait', { name: who.name }) : '';
   if (hand.dataset.wait !== wait) hand.dataset.wait = wait;
 }
 
@@ -1175,11 +1333,9 @@ function renderGame() {
   const pub = app.pub;
   if (!pub || pub.phase === 'lobby') return;
   if (!app.board) app.board = new Board($('#board'), { onCell, onGoal, onHover });
-  $('#roundNo').textContent = `Round ${pub.round}/${pub.settings.rounds}`;
-  $('#deckInfo').textContent = `🂠 ${pub.deck}`;
-  $('#deckInfo').title = `${pub.deck} cards left in the draw pile`;
-  $('#codeMini').textContent = pub.code || app.code;
-  $$('.host-only').forEach((e) => { e.hidden = !isHost(); });
+  $('#phaseTitle').textContent = t('round', { r: pub.round, n: pub.settings.rounds });
+  $('#phaseSub').textContent = `🂠 ${t('deckLeft', { n: pub.deck })} · ${t('roomSub', { code: pub.code || app.code })}`;
+  $('#phaseSub').title = t('deckTitle', { n: pub.deck });
   const lit = new Set([...R.reach(boardState())].map((id) => id.split('#')[0]));
   app.board.render(pub, app.priv, { lit, claims: pub.claims || [] });
   renderPlayers();
@@ -1187,122 +1343,107 @@ function renderGame() {
   renderRoleChip();
   renderStatus();
   if (app.sel) updateSelection();
+  if (pub.phase === 'over' && app.resultsView) renderFinal();
 }
 
 function timerLoop() {
   const p = app.pub;
-  const t = $('#timer');
-  if ($('#game').hidden) { document.body.classList.remove('my-turn'); if (document.title !== BASE_TITLE) document.title = BASE_TITLE; }
-  if (!p || !p.left || p.phase !== 'play' || $('#game').hidden) { t.hidden = true; updateResultTimer(); return; }
-  if (p.await && p.await.pid !== app.me.key && !p.settings.turnSecs) { t.hidden = true; return; }
+  const el = $('#timer');
+  if ($('#game').hidden) document.body.classList.remove('sh-my-turn');
+  if (!p || !p.left || p.phase !== 'play' || $('#game').hidden) { el.hidden = true; updateResultTimer(); return; }
+  if (p.await && p.await.pid !== app.me.key && !p.settings.turnSecs) { el.hidden = true; return; }
   const rem = Math.max(0, p.left - (performance.now() - app.recvAt));
   const sec = Math.ceil(rem / 1000);
-  t.hidden = false;
-  $('#timerText').textContent = sec;
-  const frac = p.dur ? Math.min(1, rem / p.dur) : 0;
-  $('#timerRing').style.strokeDashoffset = String(97.4 * (1 - frac));
+  el.hidden = false;
+  el.querySelector('b').textContent = sec;
+  el.querySelector('i').style.transform = `scaleX(${p.dur ? Math.min(1, rem / p.dur).toFixed(3) : 0})`;
   const urgent = sec <= 8 && (myTurn() || p.await?.pid === app.me.key);
-  t.classList.toggle('low', urgent);
+  el.classList.toggle('warn', sec <= 8);
   if (urgent && sec !== app.lastTickSec && sec > 0) { app.lastTickSec = sec; sfx.tick(); }
 }
 setInterval(timerLoop, 250);
 
-function openHostMenu() {
+function openScore() {
+  const pub = app.pub;
+  if (!pub) return;
+  const list = pub.players.filter((p) => !p.spectator).slice().sort((a, b) => b.gold - a.gold);
+  const any = list.some((p) => p.gold);
+  openSheet(`<h3>🏆 ${esc(t('scoreboard'))}</h3>${any ? '' : `<p class="sh-fine">${esc(t('noScores'))}</p>`}<div class="tt-score">${list.map((p, i) => `<div class="row"><span class="rk">${i === 0 && p.gold ? '👑' : i + 1}</span>${avatar(p)}<b>${esc(p.name)}</b><span class="sc">${p.gold} 💰</span></div>`).join('')}</div>
+    ${(pub.hist || []).length ? `<div class="tt-hist">${pub.hist.map((h) => `<span>${h.round}. ${h.side === 'dig' ? '💰 ' + esc(t('histDig')) : '🗡️ ' + esc(t('histTrt'))}</span>`).join('')}</div>` : ''}
+    <div class="tt-acts"><button class="pp-btn primary" data-close>${esc(t('close'))}</button></div>`);
+}
+
+function menuHtml() {
   const p = app.pub;
-  const others = p.players.filter((x) => x.id !== app.me.key);
-  const tile = (h, icon, title, sub, cls = '') => `<button class="act-tile ${cls}" data-h="${h}"><span class="ai">${icon}</span><span><b>${title}</b><small>${sub}</small></span></button>`;
-  const card = modal(`<div class="pk-head"><h3>Host controls</h3><span class="grow"></span><button class="xbtn" data-close aria-label="Close">✕</button></div>
-    <div class="act-grid">
-      ${p.phase === 'end' ? tile('next', '⏭', 'Next round', 'Skip the countdown', 'hot') : ''}
-      ${p.phase === 'play' && p.turn !== app.me.key ? tile('skip', '⏩', 'Skip this turn', 'Discards a card for them') : ''}
-      ${tile('invite', '🔗', 'Invite link', 'Copy it for friends')}
-      ${tile('addbot', '🤖', 'Add a bot', 'Joins next round')}
-      ${tile('lobby', '🛑', 'End game', 'Back to the lobby', 'danger')}
+  const q = qualityMode();
+  const others = p ? p.players.filter((x) => x.id !== app.me.key) : [];
+  const host = isHost() && p;
+  return `<div class="tt-menu"><h3>☰ ${esc(t('menu'))}</h3>
+    <div class="sh-set">
+      <div class="sh-setrow"><span>${esc(t('menuLang'))}</span><div class="sh-seg"><button data-m="zh" class="${getLang() === 'zh' ? 'on' : ''}">中文</button><button data-m="en" class="${getLang() === 'en' ? 'on' : ''}">English</button></div></div>
+      <div class="sh-setrow"><span>${esc(t('menuSound'))}</span><button class="sh-tog ${getSfxVolume() > 0 ? 'on' : ''}" data-m="sfx"></button></div>
+      <div class="sh-setrow"><span>${esc(t('menuMusic'))}</span><button class="sh-tog ${getMusicVolume() > 0 ? 'on' : ''}" data-m="music"></button></div>
+      <div><div class="sh-setrow" style="margin-bottom:6px"><span>${esc(t('menuQuality'))}</span></div><div class="sh-seg">${['auto', 'high', 'med', 'low'].map((m) => `<button data-q="${m}" class="${q === m ? 'on' : ''}">${esc(t('q_' + m))}</button>`).join('')}</div></div>
     </div>
-    <div class="sec-title">Miners <span>${others.length}</span></div>
-    <div class="plist">${others.map((x) => `<div class="prow">${avatar(x)}<div class="nm">${esc(x.name)}${x.on ? '' : ' <span class="muted">· away</span>'}</div><button class="mini danger" data-kick="${esc(x.id)}">Remove</button></div>`).join('') || '<p class="muted">Nobody else yet. Share the invite link!</p>'}</div>`);
-  card.onclick = async (e) => {
-    const b = e.target.closest('[data-h]');
-    if (!b) return;
-    const h = b.dataset.h;
-    if (h === 'next') app.host.act({ a: 'next' });
-    if (h === 'skip') app.host.act({ a: 'skip' });
-    if (h === 'addbot') app.host.act({ a: 'bot' });
-    if (h === 'invite') copyInvite();
-    if (h === 'lobby') {
-      closeModal();
-      if (await ask('End this game?', 'Gold resets and everyone goes back to the lobby.', 'End game', true)) app.host.act({ a: 'lobby' });
+    ${host && p.phase !== 'lobby' ? `<div class="tt-h">${esc(t('hostTools'))}</div><div class="tt-hbtns">
+      ${p.phase === 'end' ? `<button class="pp-btn small primary" data-h="next">${esc(t('h_next'))}</button>` : ''}
+      ${p.phase === 'play' && p.turn !== app.me.key ? `<button class="pp-btn small ghost" data-h="skip">${esc(t('h_skip'))}</button>` : ''}
+      <button class="pp-btn small ghost" data-h="addbot">${esc(t('h_bot'))}</button>
+      <button class="pp-btn small ghost" data-action="invite">🔗 ${esc(t('invite'))}</button>
+      <button class="pp-btn small danger" data-h="lobby">${esc(t('h_end'))}</button></div>
+      <div class="tt-plist">${others.map((x) => `<div class="row">${avatar(x)}<span>${esc(x.name)}${x.on || x.bot ? '' : ` · ${esc(t('away'))}`}</span><button class="pp-btn small ghost" data-kick="${esc(x.id)}">${esc(t('kickBtn'))}</button></div>`).join('') || `<p class="sh-fine">${esc(t('nobody'))}</p>`}</div>` : ''}
+    <div class="tt-acts"><button class="pp-btn ghost" data-action="rules">${esc(t('menuRules'))}</button><button class="pp-btn ghost" data-action="leave">${esc(t('menuLeave'))}</button></div>
+    <div class="tt-acts"><button class="pp-btn primary" data-close>${esc(t('close'))}</button></div></div>`;
+}
+
+function openMenu() {
+  const s = openSheet(menuHtml(), { cls: 'tt-menusheet' });
+  s.el.addEventListener('click', async (e) => {
+    const m = e.target.closest('[data-m]')?.dataset.m;
+    const q = e.target.closest('[data-q]')?.dataset.q;
+    const h = e.target.closest('[data-h]')?.dataset.h;
+    if (m === 'zh' || m === 'en') setLang(m);
+    else if (m === 'sfx') setSfxVolume(getSfxVolume() > 0 ? 0 : 0.9);
+    else if (m === 'music') { setMusicVolume(getMusicVolume() > 0 ? 0 : 0.45); kickMusic(); }
+    else if (q) setQualityMode(q);
+    else if (h === 'next') { closeSheet(); app.host.act({ a: 'next' }); return; }
+    else if (h === 'skip') { closeSheet(); app.host.act({ a: 'skip' }); return; }
+    else if (h === 'addbot') { app.host.act({ a: 'bot' }); toast(t('h_bot')); }
+    else if (h === 'lobby') {
+      closeSheet();
+      if (await ask(t('endQ'), esc(t('endBody')), t('endOk'), true)) app.host.act({ a: 'lobby' });
       return;
-    }
-    closeModal();
-  };
+    } else return;
+    ui('tap');
+    if (cur === s) s.el.innerHTML = menuHtml();
+  });
 }
 
-function copyInvite() {
-  const url = inviteUrl();
-  (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(
-    () => toast('Invite link copied!', 'good'),
-    () => modal(`<h3>Invite link</h3><input value="${esc(url)}" readonly onclick="this.select()"><div class="modal-actions"><button class="btn gold" data-close>Close</button></div>`),
-  );
+function rulesSheet() {
+  const pk = R.PACKS.map((p) => `<li><b>${p.icon} ${esc(packName(p.id))}</b>: ${esc(packDesc(p.id))}</li>`).join('');
+  openSheet(`<div class="tt-rules"><h3>${esc(t('rulesTitle'))}</h3>
+    <p>${t('rules1')}</p>
+    <h4>${esc(t('rulesTurn'))}</h4><ol><li>${t('rulesT1')}</li><li>${t('rulesT2')}</li><li>${t('rulesT3')}</li></ol>
+    <h4>${esc(t('rulesSurvey'))}</h4><p>${t('rulesS1')}</p><p>${t('rulesS2')}</p><p>${t('rulesS3')}</p>
+    <h4>${esc(t('rulesBig'))}</h4><p>${t('rulesB1')}</p>
+    <h4>${esc(t('rulesPacks'))}</h4><ul>${pk}</ul>
+    <div class="tt-acts"><button class="pp-btn primary" data-close>${esc(t('gotIt'))}</button></div></div>`);
 }
 
-function rulesModal() {
-  const pk = R.PACKS.map((p) => `<li><b>${p.icon} ${p.name}</b>: ${p.desc}</li>`).join('');
-  modal(`<div class="rules">
-    <div class="pk-head"><h3>📜 How to play</h3><span class="grow"></span><button class="xbtn" data-close aria-label="Close">✕</button></div>
-    <p>Every round each miner secretly gets a role. <b>Diggers</b> want to build a tunnel from the mine entrance to the hidden <b>gold</b>. <b>Traitors</b> hide among them and want the cards to run out first. Nobody knows who is who.</p>
-    <h4>On your turn</h4>
-    <ol><li><b>Dig</b>: drag a tunnel card onto a glowing spot (or tap the spot twice). Every edge must match its neighbours and it must connect back to the entrance. Tap a selected card again (or press R) to rotate it. Tunnels connected to the entrance light up.</li>
-    <li><b>Act</b>: break someone's ⛏️ Drill, 🔦 Lamp or 🛒 Cart (a miner with any broken tool can't dig), fix a tool, cave in a tunnel, or survey a hidden vein.</li>
-    <li><b>Discard</b> one card.</li></ol>
-    <h4>📣 Survey and bluff</h4>
-    <p>A <b>Survey</b> card lets you secretly look at one hidden vein. Then you <b>must</b> tell everyone what you saw, GOLD or ROCK, with a typed message or a voice note. You may lie. Every claim is pinned under its vein (💰2 🪨1), and when a vein flips, liars get a 🤥 badge for the rest of the round. Traitors use fake reports to send diggers the wrong way.</p>
-    <p>Then you draw a card. When a tunnel reaches a hidden vein it flips: rock, or <b>gold</b>. Gold ends the round and the diggers share nuggets, starting with whoever broke through. If every hand runs dry first, the traitors get paid.</p>
-    <p>After all rounds, the miner with the most gold wins. Roles are dealt fresh every round, so yesterday's friend may be today's traitor.</p>
-    <h4>Big games</h4>
-    <p>Up to 32 miners. Bigger mines get more hidden veins (7 veins with 2 gold for 21+ players), veins further from the entrance, and up to 40% of the table are traitors. The deck holds about 4 cards per miner, so a mine can run dry: if it does before anyone strikes gold, the traitors win.</p>
-    <h4>Expansion packs</h4><ul>${pk}</ul>
-    <div class="modal-actions"><button class="btn gold" data-close>Got it</button></div></div>`, { wide: true });
-}
-
-function soundModal() {
-  const motion = document.body.classList.contains('calm');
-  const card = modal(`<div class="pk-head"><h3>🔊 Sound &amp; motion</h3><span class="grow"></span><button class="xbtn" data-close aria-label="Close">✕</button></div>
-    <label class="slider"><span>🎵 Music</span><input type="range" min="0" max="100" value="${Math.round(getMusicVolume() * 100)}" id="mVol"></label>
-    <label class="slider"><span>🔔 Sounds</span><input type="range" min="0" max="100" value="${Math.round(getSfxVolume() * 100)}" id="sVol"></label>
-    <div class="seg motion"><button data-m="full" class="${motion ? '' : 'on'}">Full motion</button><button data-m="calm" class="${motion ? 'on' : ''}">Reduced motion</button></div>
-    <div class="modal-actions"><button class="btn gold" data-close>Done</button></div>`);
-  card.querySelector('#mVol').addEventListener('input', (e) => setMusicVolume(e.target.value / 100));
-  card.querySelector('#sVol').addEventListener('input', (e) => setSfxVolume(e.target.value / 100));
-  card.querySelector('#sVol').addEventListener('change', () => sfx.coin());
-  card.querySelectorAll('[data-m]').forEach((b) => b.addEventListener('click', () => {
-    const calm = b.dataset.m === 'calm';
-    document.body.classList.toggle('calm', calm);
-    document.body.classList.remove('lite');
-    store('l', 'tt-calm', calm);
-    store('l', 'tt-full', !calm);
-    card.querySelectorAll('[data-m]').forEach((x) => x.classList.toggle('on', x === b));
-  }));
-}
-
-function credits() {
-  modal(`<h3>Credits &amp; privacy</h3>
-    <p><b>Tunnel Traitors</b> is a free, non-commercial, original hidden-role game. All card art is drawn in code for this game.</p>
-    <p><b>Privacy:</b> when you open the site, host a room or join one, the server records your IP address, your approximate location from the IP (country and city), your browser's user agent, your player name, and a count of your visits. The site owner uses this only to see how many people play. Game traffic passes through a Cloudflare relay and, as a fallback, public MQTT brokers. Chat and moves are not stored.</p>
-    <p class="muted small">Sounds and music are generated in your browser. Animations use GSAP and canvas-confetti.</p>
-    <div class="modal-actions"><button class="btn gold" data-close>Close</button></div>`);
+function creditsSheet() {
+  openSheet(`<div class="tt-rules"><h3>${esc(t('creditsTitle'))}</h3><p>${t('credits1')}</p><p>${t('credits2')}</p><p class="sh-fine">${esc(t('credits3'))}</p><div class="tt-acts"><button class="pp-btn primary" data-close>${esc(t('close'))}</button></div></div>`);
 }
 
 document.addEventListener('click', async (e) => {
   unlockAudio();
   kickMusic();
-  if (e.target.closest('[data-close]')) { closeModal(); return; }
+  if (e.target.closest('.pp-sheet [data-close]')) { closeSheet(); return; }
   const av = e.target.closest('[data-av]');
   if (av) {
     app.me.avatar = av.dataset.av;
     saveMe();
-    $$('#avatarGrid button').forEach((b) => b.classList.toggle('on', b === av));
-    if (gsap) gsap.fromTo(av, { scale: 1.5, rotation: 20 }, { scale: 1, rotation: 0, duration: 0.4, ease: 'back.out(3)' });
+    $$('[data-av]').forEach((b) => b.classList.toggle('on', b === av));
+    renderHome();
     sfx.pop();
     return;
   }
@@ -1310,23 +1451,34 @@ document.addEventListener('click', async (e) => {
   if (col) {
     app.me.color = col.dataset.col;
     saveMe();
-    $$('#colorRow button').forEach((b) => b.classList.toggle('on', b === col));
+    $$('[data-col]').forEach((b) => b.classList.toggle('on', b === col));
+    renderHome();
     sfx.select();
+    return;
+  }
+  const pre = e.target.closest('[data-preset]');
+  if (pre && isHost()) {
+    const pr = PRESETS.find((x) => x.id === pre.dataset.preset);
+    if (pr) { ui('stamp'); app.host.act({ a: 'settings', patch: pr.patch }); }
     return;
   }
   const pack = e.target.closest('[data-pack]');
-  if (pack && isHost()) {
-    const cur = new Set(app.pub.settings.packs);
-    if (cur.has(pack.dataset.pack)) cur.delete(pack.dataset.pack); else cur.add(pack.dataset.pack);
-    sfx.select();
-    app.host.act({ a: 'settings', patch: { packs: [...cur] } });
+  if (pack && isHost() && app.pub?.phase === 'lobby') {
+    const s = new Set(app.pub.settings.packs);
+    if (s.has(pack.dataset.pack)) s.delete(pack.dataset.pack); else s.add(pack.dataset.pack);
+    ui('tap');
+    app.host.act({ a: 'settings', patch: { packs: [...s] } });
     return;
   }
+  const st = e.target.closest('[data-set]');
+  if (st && isHost() && app.pub?.phase === 'lobby') { changeSetting(st.dataset.set, Number(st.dataset.d)); return; }
+  const tg = e.target.closest('[data-tog]');
+  if (tg && isHost() && app.pub?.phase === 'lobby') { ui('tap'); app.host.act({ a: 'settings', patch: { [tg.dataset.tog]: !app.pub.settings[tg.dataset.tog] } }); return; }
   const kick = e.target.closest('[data-kick]');
   if (kick && isHost()) {
     const x = P(kick.dataset.kick);
-    closeModal();
-    if (x && await ask('Remove miner?', `Remove <b>${esc(x.name)}</b> from the mine? They can't rejoin this room.`, 'Remove', true)) app.host.act({ a: 'kick', pid: x.id });
+    closeSheet();
+    if (x && await ask(t('removeQ'), esc(t('removeBody', { name: x.name })), t('remove'), true)) app.host.act({ a: 'kick', pid: x.id });
     return;
   }
   const vb = e.target.closest('[data-voice]');
@@ -1335,75 +1487,76 @@ document.addEventListener('click', async (e) => {
   if (react) {
     send({ t: 'react', e: react.dataset.react });
     if (app.role === 'client') { const c = center(react); floatText(c.x, c.y, react.dataset.react, { size: 30 }); }
-    if (gsap) gsap.fromTo(react, { scale: 1.6 }, { scale: 1, duration: 0.3 });
     return;
   }
-  const handCard = e.target.closest('#hand .card');
+  const handCard = e.target.closest('#hand .tcard');
   if (handCard) { if (performance.now() > suppressClick) selectCard(Number(handCard.dataset.id)); return; }
   const pl = e.target.closest('.pl');
   if (pl && await onPlayerTap(pl.dataset.pid)) return;
   const b = e.target.closest('[data-action]');
   if (!b) {
-    if (e.target.closest('#players') === null && window.matchMedia('(max-width: 820px)').matches && !e.target.closest('.dock')) $('#players').classList.remove('open');
+    if (!e.target.closest('#players') && window.matchMedia('(max-width: 820px)').matches && !e.target.closest('.tt-dock')) $('#players').classList.remove('open');
     return;
   }
   switch (b.dataset.action) {
+    case 'lang': setLang(getLang() === 'zh' ? 'en' : 'zh'); break;
+    case 'avatar': openAvatar(); break;
     case 'create': if (needName()) beginHost(null); break;
     case 'join': {
       if (!needName()) return;
       const code = $('#codeIn').value.trim().toUpperCase();
-      if (!/^[A-Z0-9]{5}$/.test(code)) { toast('Mine codes are 5 letters or numbers.', 'bad'); return; }
+      if (!/^[A-Z0-9]{5}$/.test(code)) { toast('badCode', 'bad'); return; }
       beginJoin(code);
       break;
     }
     case 'resume': { const s = savedHost(); if (s) beginHost(s); break; }
     case 'forget': clearSavedHost(); $('#resumeBox').hidden = true; break;
-    case 'credits': credits(); break;
-    case 'rules': rulesModal(); break;
-    case 'sound': soundModal(); break;
+    case 'credits': creditsSheet(); break;
+    case 'rules': rulesSheet(); break;
+    case 'invite': openInvite(); break;
+    case 'custom': openCustom(); break;
+    case 'togglecode': app.codeShown = !app.codeShown; if (app.pub) renderLobby(); break;
     case 'copy': copyInvite(); break;
     case 'share':
-      if (navigator.share) navigator.share({ title: 'Tunnel Traitors', text: `Join my mine! Code ${app.code}`, url: inviteUrl() }).catch(() => {});
+      if (navigator.share) navigator.share({ title: t('gameName'), text: `${t('inviteMsg')} ${app.code}`, url: inviteUrl() }).catch(() => {});
       else copyInvite();
       break;
     case 'start': {
       b.disabled = true;
-      b.textContent = 'Dealing roles…';
+      b.dataset.busy = '1';
+      b.textContent = t('dealing');
+      ui('stamp');
       const err = await app.host.act({ a: 'start' });
-      if (err) { $('#settingsBox')._h = ''; renderSettings(); toast('You need at least 3 miners. Add a bot?', 'bad'); }
+      delete b.dataset.busy;
+      if (err) { renderLobby(); toast('err_few', 'bad'); }
       break;
     }
     case 'addbot': app.host.act({ a: 'bot' }); break;
-    case 'next': closeModal(); app.host.act({ a: 'next' }); break;
-    case 'again': closeModal(); app.host.act({ a: 'lobby' }); break;
+    case 'next': closeSheet(); app.host.act({ a: 'next' }); break;
+    case 'again': app.host.act({ a: 'lobby' }); app.host.act({ a: 'start' }); break;
+    case 'tolobby': app.host.act({ a: 'lobby' }); break;
+    case 'seeboard': app.resultsView = false; $('#results').hidden = true; document.body.classList.remove('tt-over'); app.board?.fit(true); break;
     case 'result': showResult(); break;
-    case 'hostmenu': openHostMenu(); break;
-    case 'chat': promptText('Say something to the mine', 'Type a message…').then((t) => { if (t) send({ t: 'chat', text: t }); }); break;
-    case 'role': app.showRole = !app.showRole; sfx.flip(); renderRoleChip(); $('#players')._h = ''; renderPlayers(); break;
+    case 'final': showFinal(); break;
+    case 'board': openScore(); break;
+    case 'menu': openMenu(); break;
+    case 'chat': promptText(t('chatTitle'), t('chatPh')).then((v) => { if (v) send({ t: 'chat', text: v }); }); break;
+    case 'role': app.showRole = !app.showRole; ui('peel'); renderRoleChip(); $('#players')._h = ''; renderPlayers(); break;
     case 'rotate': rotateSel(); break;
     case 'cancel': clearSel(); break;
     case 'playself': if (app.sel && myTurn()) playCard({ id: app.sel.id }); break;
-    case 'discard':
-      if (app.sel && myTurn()) playCard({ id: app.sel.id, discard: true });
-      break;
+    case 'discard': if (app.sel && myTurn()) playCard({ id: app.sel.id, discard: true }); break;
     case 'fit': app.board?.fit(true); break;
     case 'zin': app.board?.zoom(1.25); break;
     case 'zout': app.board?.zoom(0.8); break;
     case 'players': $('#players').classList.toggle('open'); break;
     case 'leave': {
-      const msg = isHost() ? 'You are the host. If you leave, the mine closes for everyone.' : 'You can rejoin with the same code later.';
-      if (await ask('Leave the mine?', msg, 'Leave', true)) leaveRoom(false);
+      closeSheet();
+      if (await ask(t('leaveQ'), esc(isHost() ? t('leaveHost') : t('leaveGuest')), t('leave'), true)) leaveRoom(false);
       break;
     }
     default: break;
   }
-});
-
-document.addEventListener('change', (e) => {
-  const k = e.target.dataset?.set;
-  if (!k || !isHost()) return;
-  const v = e.target.type === 'checkbox' ? e.target.checked : Number(e.target.value);
-  app.host.act({ a: 'settings', patch: { [k]: v } });
 });
 
 $('#codeIn').addEventListener('keydown', (e) => { if (e.key === 'Enter') document.querySelector('[data-action="join"]').click(); });
@@ -1413,11 +1566,22 @@ window.addEventListener('beforeunload', (e) => {
 });
 window.addEventListener('resize', () => { if (app.board && app.pub && app.pub.phase !== 'lobby' && Date.now() - app.board.lastUser > 3000) app.board.fit(false); });
 
-if (store('l', 'tt-calm')) document.body.classList.add('calm');
-if (matchMedia('(pointer: coarse)').matches && !store('l', 'tt-full')) document.body.classList.add('lite');
+onLang(() => {
+  applyStatic();
+  renderHome();
+  if (app.raw) {
+    app.pub = localize(app.raw);
+    if (app.pub.phase === 'lobby') renderLobby();
+    else renderGame();
+  }
+  if (cur && cur.el.classList.contains('tt-menusheet')) cur.el.innerHTML = menuHtml();
+  else if (cur && cur.el.classList.contains('tt-customsheet')) openCustom();
+});
+
 onSfx(duck);
+applyStatic();
 initPwa({ toast });
-if (window.ResizeObserver) new ResizeObserver(([e]) => document.documentElement.style.setProperty('--dock-h', Math.round(e.contentRect.height) + 'px')).observe($('#dock'));
+applyStatic();
 setupHandDrag();
 renderHome();
 hit('visit');
@@ -1432,5 +1596,4 @@ window.__tt = app;
 
 initFeedback({ game: 'tunnel-traitors' });
 initVoice({ talkSelector: '.pl', me: () => app.me.key, enabled: () => !!app.pub && !!(app.host || app.client), players: () => app.pub?.players || [], toast });
-onQuality((t) => { if (t === 'low') document.body.classList.add('lite'); });
-initQuality();
+initQuality({ key: 'tt-quality' });

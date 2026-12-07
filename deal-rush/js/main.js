@@ -1,21 +1,35 @@
 import { initVoice } from '../../shared/voice.js';
-import { initQuality, onQuality } from '../../shared/perf.js';
+import { initQuality, qualityMode, setQualityMode } from '../../shared/perf.js';
 import { initFeedback } from '../../shared/feedback.js';
+import { logo } from '../../shared/logos.js';
+import { t, getLang, toggleLang, onLang, applyI18n } from '../../shared/i18n.js';
+import { note, confetti, tilt, ui } from '../../shared/paper.js';
 import { joinHost, randomCode, RELAY_URL } from './net.js';
 import { startHost, savedHost, clearSavedHost } from './host.js';
-import { GROUPS, G, ACTIONS, cardInfo, HAND_MAX, PLAYS, setsToWin, bestCover } from './rules.js';
-import { logo } from '../../shared/logos.js';
+import { GROUPS, G, cardInfo, HAND_MAX, PLAYS, setsToWin, bestCover, MAX_PLAYERS } from './rules.js';
+import { RULES, gName, actName } from './strings.js';
+import { esc, cardHtml, cardName, cardBack, bankNote, actIcon } from './cards.js';
 import { sfx, buzz, unlockAudio, getSfxVolume, setSfxVolume } from './fx.js';
 import { initPwa, keepAwake } from './pwa.js';
 
 const EMOJI = ['🦊', '🐼', '🐸', '🦁', '🐙', '🦄', '🐯', '🐧', '🐨', '🐵', '🦉', '🐳'];
-const COLORS = ['#ffb020', '#39d98a', '#4cc9ff', '#ff5ea8', '#b18cff', '#ff7a45', '#f4d03f', '#2ec4b6'];
+const COLORS = ['#2e86de', '#14b5d6', '#ff5c8a', '#ffd166', '#06d6a0', '#ff8c42', '#8e6cff', '#ef476f'];
+const NAMES_ZH = ['阿明', '小美', '阿强', '靓仔', '肥仔', '小龙', '阿花', '大头', '咸鱼', '奶茶', '榴莲', '拉茶', '阿杰', '小乐'];
+const NAMES_EN = ['Ah Ming', 'Mei Mei', 'Jason', 'Leng Zai', 'Durian', 'Teh Tarik', 'Kopi', 'Ah Boy', 'Milo', 'Roti', 'Cendol', 'Satay'];
+const PRESETS = [
+  { id: 'quick', icon: '⚡', patch: { timer: true, turnSecs: 30, reactSecs: 4 } },
+  { id: 'classic', icon: '🏙️', patch: { timer: true, turnSecs: 60, reactSecs: 6 } },
+  { id: 'big', icon: '👥', patch: { timer: true, turnSecs: 45, reactSecs: 5 } },
+  { id: 'chill', icon: '☕', patch: { timer: false, reactSecs: 8 } },
+];
+const TURN_LIST = [20, 30, 45, 60, 90, 120, 180];
+const REACT_LIST = [3, 4, 5, 6, 8, 10, 12];
 const params = new URLSearchParams(location.search);
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
-const gsap = window.gsap;
-const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const rid = () => Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 6);
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const lowFx = () => reduced || document.body.classList.contains('q-low');
 
 function store(kind, key, val) {
   try {
@@ -39,60 +53,57 @@ function loadMe() {
   };
 }
 
-const app = { me: loadMe(), role: null, code: null, pub: null, hand: [], seq: -1, host: null, client: null, welcomed: false, lastN: -1, inGame: false, shownWin: 0, recvAt: 0, modalFor: null };
+const app = { me: loadMe(), role: null, code: null, pub: null, hand: [], seq: -1, host: null, client: null, welcomed: false, lastN: -1, inGame: false, shownWin: 0, recvAt: 0, modal: null, codeShown: true, seenHand: null, sets: new Map(), playFrom: null, lines: [], resultsFor: 0 };
 
 function hit(kind, extra = {}) {
   if (params.has('nohit')) return;
   try { fetch(RELAY_URL + '/hit', { method: 'POST', body: JSON.stringify({ game: 'deal-rush', kind, name: app.me.name || '', wd: navigator.webdriver ? 1 : 0, ...extra }), keepalive: true, mode: 'cors' }).catch(() => {}); } catch { /* offline */ }
 }
 
-function toast(msg, kind = '') {
-  const el = document.createElement('div');
-  el.className = 'toast ' + kind;
-  el.innerHTML = msg;
-  const box = $('#toasts');
-  box.appendChild(el);
-  while (box.children.length > 3) box.firstElementChild.remove();
-  setTimeout(() => el.classList.add('out'), 3200);
-  setTimeout(() => el.remove(), 3700);
-}
+const toast = (msg) => note(msg);
 
 function modal(html, { tag = null, lock = false, wide = false } = {}) {
-  const m = $('#modal');
-  const card = $('#modalCard');
-  card.className = 'modal-card' + (wide ? ' wide' : '');
-  card.innerHTML = html;
-  m.hidden = false;
-  m._lock = lock;
-  app.modalFor = tag;
-  gsap.fromTo(card, { y: 24, opacity: 0 }, { y: 0, opacity: 1, duration: 0.22, ease: 'power2.out' });
-  return card;
+  closeModal();
+  const back = document.createElement('div');
+  back.className = 'pp-sheet-back dr-sheet';
+  back.innerHTML = `<div class="pp-sheet ${wide ? 'wide' : ''}">${html}</div>`;
+  const at = Date.now();
+  back.addEventListener('click', (e) => { if (e.target === back && !lock && Date.now() - at > 400) closeModal(); });
+  back.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => closeModal()));
+  document.body.appendChild(back);
+  app.modal = { el: back, tag };
+  ui('rustle');
+  return back.firstElementChild;
 }
-function closeModal(force = true) {
-  const m = $('#modal');
-  if (m.hidden || (!force && m._lock)) return;
-  m.hidden = true;
-  app.modalFor = null;
+function closeModal() {
+  if (!app.modal) return;
+  app.modal.el.remove();
+  app.modal = null;
 }
-$('#modal').addEventListener('click', (e) => { if (e.target.id === 'modal') closeModal(false); });
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeModal(false); });
+const modalTag = () => app.modal?.tag || null;
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && app.modal && !['pay', 'discard'].includes(modalTag())) closeModal(); });
 
 function show(screen) {
   for (const id of ['home', 'lobby', 'table']) {
     const el = document.getElementById(id);
-    const on = id === screen;
-    if (el.hidden === !on) continue;
-    el.hidden = !on;
-    if (on) gsap.fromTo(el, { opacity: 0 }, { opacity: 1, duration: 0.3 });
+    el.hidden = id !== screen;
   }
-  if (screen !== 'table') keepAwake(false);
+  if (screen !== 'table') { keepAwake(false); document.body.classList.remove('sh-my-turn'); }
 }
 
 const P = (id) => app.pub?.players.find((p) => p.id === id);
-const nameOf = (id) => (id === app.me.key ? 'You' : esc(P(id)?.name || '?'));
 const isHost = () => app.role === 'host';
 const myTurn = () => app.pub && app.pub.phase === 'play' && app.pub.turn === app.me.key;
-const money = (v) => `${v}M`;
+const canPlay = () => myTurn() && app.pub.stage === 'act';
+function rawName(p) {
+  if (!p) return '?';
+  const m = p.bot && /^Bot (\d+)$/.exec(p.name || '');
+  return m ? t('botName', { n: m[1] }) : p.name || '?';
+}
+const nm = (id) => (id === app.me.key ? t('you') : rawName(P(id)));
+const av = (p, cls = '') => `<span class="pp-avatar ${cls}" style="--c:${esc(p?.color || '#2e86de')}">${esc(p?.emoji || '🙂')}</span>`;
+const goal = () => setsToWin(app.pub.phase === 'lobby' ? Math.max(2, seatedN()) : app.pub.order.length);
+const seatedN = () => app.pub.players.filter((x) => !x.spectator).length;
 
 function gCount(p, g) { return p.table.filter((e) => e.g === g).length; }
 function gComplete(p, g) { const l = p.table.filter((e) => e.g === g); return l.length >= G[g].size && l.some((e) => !cardInfo(e.k).any); }
@@ -105,39 +116,49 @@ function rentFor(p, g) {
 }
 const lockedIds = (p) => new Set(p.table.filter((e) => gComplete(p, e.g)).map((e) => e.id));
 
-function cardHtml(k, { id = null, cls = '', mini = false } = {}) {
-  const i = cardInfo(k);
-  const attrs = `${id != null ? `data-id="${id}"` : ''} data-k="${esc(k)}"`;
-  const val = i.v ? `<span class="cv">${i.v}M</span>` : '';
-  if (i.type === 'money') return `<div class="card money ${cls}" ${attrs}><span class="cv">${i.v}M</span><b class="big">${i.v}M</b><small>Money</small></div>`;
-  if (i.type === 'prop') {
-    const g = G[i.g];
-    return `<div class="card prop ${cls}" ${attrs} style="--g:${g.color}"><div class="band">${esc(g.name)}</div><b>${esc(i.name)}</b>${mini ? '' : `<div class="ladder">${g.rent.map((r, n) => `<span>${n + 1}🏠 ${r}M</span>`).join('')}</div>`}${val}</div>`;
-  }
-  if (i.type === 'wild') {
-    if (i.any) return `<div class="card wild any ${cls}" ${attrs}><div class="band rainbow">Any city</div><b>🌍 Wild</b><small>Counts as any colour</small></div>`;
-    const [a, b] = i.gs.map((x) => G[x]);
-    return `<div class="card wild ${cls}" ${attrs} style="--a:${a.color};--b:${b.color}"><div class="band split"><span>${esc(a.name)}</span><span>${esc(b.name)}</span></div><b>🔀 Wild city</b><small>Either colour</small>${val}</div>`;
-  }
-  if (i.type === 'rent') {
-    if (i.any) return `<div class="card rent any ${cls}" ${attrs}><div class="band rainbow">Rent · any colour</div><b>💰 Rent</b><small>One player pays you rent for any set you own</small>${val}</div>`;
-    const [a, b] = i.gs.map((x) => G[x]);
-    return `<div class="card rent ${cls}" ${attrs} style="--a:${a.color};--b:${b.color}"><div class="band split"><span>${esc(a.name)}</span><span>${esc(b.name)}</span></div><b>💰 Rent</b><small>Everyone pays you rent for one of these colours</small>${val}</div>`;
-  }
-  const a = ACTIONS[k];
-  return `<div class="card action act-${k} ${cls}" ${attrs}><div class="band">Action</div><span class="ai">${a.icon}</span><b>${esc(a.name)}</b>${mini ? '' : `<small>${esc(a.text)}</small>`}${val}</div>`;
+function setHtml(el, html) {
+  if (!el || el._h === html) return false;
+  el._h = html;
+  el.innerHTML = html;
+  return true;
+}
+
+function applyStatic() {
+  applyI18n();
+  $$('[data-langbtn]').forEach((b) => { b.textContent = getLang() === 'zh' ? 'EN' : '中文'; });
+  $('#heroLogo').setAttribute('aria-label', t('gameName'));
+  if (!app.pub || app.pub.phase === 'lobby') document.title = t('docTitle');
+}
+
+const randName = () => {
+  const list = getLang() === 'en' ? NAMES_EN : NAMES_ZH;
+  return list[Math.floor(Math.random() * list.length)] + (10 + Math.floor(Math.random() * 90));
+};
+
+function renderHow() {
+  const art = [
+    `<div class="hw-art"><span class="mini-env">🔗</span></div>`,
+    `<div class="hw-art fan3">${cardBack('xs')}${cardBack('xs')}${cardBack('xs')}</div>`,
+    `<div class="hw-art">${bankNote(2, 'xs r1')}${bankNote(5, 'xs r2')}</div>`,
+    `<div class="hw-art"><span class="hw-sticker">★</span></div>`,
+  ];
+  setHtml($('#howto'), `<h2>${esc(t('howTitle'))}</h2><ol class="how-steps">${[1, 2, 3, 4].map((i) => `<li style="--tilt:${tilt('how' + i, 2).toFixed(2)}deg">${art[i - 1]}<div><b>${esc(t('how' + i))}</b><p>${esc(t('how' + i + 'd'))}</p></div></li>`).join('')}</ol>`);
 }
 
 function renderHome() {
-  $('#heroLogo').innerHTML = logo('deal-rush', { text: true });
+  if (!$('#heroLogo').firstChild) $('#heroLogo').innerHTML = logo('deal-rush');
+  if (!app.me.name) { app.me.name = randName(); store('l', 'dr-me', { name: app.me.name, emoji: app.me.emoji, color: app.me.color }); }
   $('#nameIn').value = app.me.name;
-  $('#emojiRow').innerHTML = EMOJI.map((e) => `<button type="button" data-emoji="${e}" class="${e === app.me.emoji ? 'on' : ''}">${e}</button>`).join('');
-  $('#colorRow').innerHTML = COLORS.map((c) => `<button type="button" data-col="${c}" style="background:${c}" class="${c === app.me.color ? 'on' : ''}" aria-label="colour ${c}"></button>`).join('');
+  const ma = $('#meAv');
+  ma.textContent = app.me.emoji;
+  ma.style.setProperty('--c', app.me.color);
+  setHtml($('#avPick'), `<div class="sh-label">${esc(t('pickToken'))}</div><div class="pick-row">${EMOJI.map((e) => `<button type="button" data-emoji="${e}" class="${e === app.me.emoji ? 'on' : ''}">${e}</button>`).join('')}</div><div class="sh-label">${esc(t('pickColor'))}</div><div class="pick-row colors">${COLORS.map((c) => `<button type="button" data-col="${c}" style="background:${c}" class="${c === app.me.color ? 'on' : ''}" aria-label="${c}"></button>`).join('')}</div>`);
   const code = (params.get('room') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
-  if (code) $('#codeIn').value = code;
+  if (code && !$('#codeIn').value) $('#codeIn').value = code;
   const saved = savedHost();
   $('#resumeBox').hidden = !saved;
   if (saved) $('#resumeCode').textContent = saved.code;
+  renderHow();
 }
 
 function saveMe() {
@@ -148,7 +169,7 @@ function saveMe() {
 function needName() {
   saveMe();
   if (app.me.name) return true;
-  toast('Type your name first.', 'bad');
+  toast(t('needName'));
   $('#nameIn').focus();
   return false;
 }
@@ -166,6 +187,10 @@ function resetView() {
   app.lastN = -1;
   app.shownWin = 0;
   app.inGame = false;
+  app.seenHand = null;
+  app.sets = new Map();
+  app.lines = [];
+  app.resultsFor = 0;
   closeModal();
 }
 
@@ -178,7 +203,6 @@ function beginHost(resume) {
   resetView();
   document.body.classList.add('is-host');
   setUrl(code);
-  $('#netNote').textContent = 'Opening the room…';
   show('lobby');
   app.host = startHost({
     code,
@@ -186,9 +210,9 @@ function beginHost(resume) {
     resume,
     onUpdate: (pub, mine) => { app.hand = mine.hand; onPub(pub); },
     onFx,
-    onReady: () => { $('#netNote').textContent = 'Room is open. Share the code!'; },
-    onError: () => { $('#netNote').textContent = 'Network trouble. Retrying…'; toast('Could not reach the game servers. Check your connection.', 'bad'); },
-    onToast: (m, k) => toast(esc(m), k),
+    onReady: () => toast(t('opening')),
+    onError: () => toast(t('cantReach')),
+    onToast: () => toast(t('need2')),
   });
   hit('host', { room: code });
 }
@@ -200,31 +224,31 @@ function beginJoin(code) {
   app.welcomed = false;
   document.body.classList.remove('is-host');
   setUrl(code);
-  toast(`Joining room ${esc(code)}…`);
+  toast(t('joining', { code }));
   const join = () => app.client && app.client.send({ t: 'join', key: app.me.key, name: app.me.name, emoji: app.me.emoji, color: app.me.color });
   app.client = joinHost(code, {
     onOpen: () => join(),
     onData: (m) => {
       if (!m) return;
       if (m.t === 'welcome') {
-        if (!app.welcomed) { toast('You are in! 🏙️', 'good'); hit('join', { room: code }); }
+        if (!app.welcomed) { toast(t('joined')); hit('join', { room: code }); }
         app.welcomed = true;
-        if (m.spectator) toast('A game is running, so you are watching. You will be dealt in next game.');
+        if (m.spectator) toast(t('spectate'));
       } else if (m.t === 'state') {
         if (m.seq < app.seq && m.seq > 2) return;
         app.seq = m.seq;
         onPub(m.pub);
       } else if (m.t === 'hand') {
         app.hand = m.hand || [];
-        if (app.pub && app.pub.phase !== 'lobby') renderTable();
+        if (app.pub && app.pub.phase !== 'lobby') { renderHand(); }
       } else if (m.t === 'fx') onFx(m);
       else if (m.t === 'rejoin') join();
-      else if (m.t === 'kicked') { toast('The host removed you from the room.', 'bad'); leaveRoom(true); }
+      else if (m.t === 'kicked') { toast(t('kicked')); leaveRoom(true); }
       else if (m.t === 'err') errToast(m.err);
     },
-    onClose: () => { if (app.welcomed) toast('Connection hiccup, reconnecting…'); },
+    onClose: () => { if (app.welcomed) toast(t('hiccup')); },
     onError: (e) => {
-      toast(e.type === 'peer-unavailable' ? `Room ${esc(code)} was not found. Check the code.` : 'Could not connect. Check your connection.', 'bad');
+      toast(e.type === 'peer-unavailable' ? t('notFound', { code }) : t('cantConnect'));
       leaveRoom(true);
     },
   });
@@ -239,26 +263,22 @@ function leaveRoom(silent) {
     setTimeout(() => c.destroy(), 150);
   }
   app.role = null;
-  document.body.classList.remove('is-host', 'my-turn');
+  app.code = null;
+  document.body.classList.remove('is-host', 'sh-my-turn');
   resetView();
   setUrl(null);
+  applyStatic();
   renderHome();
   show('home');
 }
 
-const ERRS = {
-  'no-plays': `You have used all ${PLAYS} plays this turn. End your turn.`,
-  'cannot-bank-cities': 'Cities go on the table, not in the bank.',
-  'need-city': 'You need at least one city of that colour to charge rent.',
-  'need-full-set': 'Upgrades go on a complete set (not Airports or Utilities).',
-  'need-sky': 'A Terminal needs a Skyscraper on that set first.',
-  'already': 'That set already has one.',
-  'bad-pick': 'That card can no longer be taken.',
-  'bad-give': 'You cannot give that city.',
-  'not-enough': 'That is not enough. Pick more cards.',
-  'bank-it': 'Veto and Double Up cannot be played alone. Bank them or keep them.',
-};
-function errToast(e) { if (ERRS[e]) toast(ERRS[e], 'bad'); else if (/^pick-/.test(e)) toast(`Pick exactly ${e.slice(5)} cards.`, 'bad'); }
+function errToast(e) {
+  if (!e) return;
+  if (/^pick-/.test(e)) { toast(t('err_pick', { n: e.slice(5) })); return; }
+  const k = 'err_' + e;
+  const s = t(k);
+  if (s !== k) { toast(s); sfx.bad(); }
+}
 
 function send(m) {
   if (app.role === 'host') return m.t === 'act' ? app.host.act(m) : app.host.react(m);
@@ -285,43 +305,40 @@ function act(a, extra = {}) {
 
 function onFx(m) {
   if (m.k === 'react') {
-    const el = document.querySelector(`[data-pid="${CSS.escape(m.from)}"] .oav, #turnBar .tav`);
-    const r = (document.querySelector(`.opp[data-pid="${CSS.escape(m.from)}"]`) || $('#turnBar')).getBoundingClientRect();
+    const el = boardEl(m.from);
+    if (!el || reduced) return;
+    const r = clampRect(el.getBoundingClientRect());
     const f = document.createElement('div');
     f.className = 'floater';
     f.textContent = m.e;
     f.style.left = `${r.left + r.width / 2}px`;
-    f.style.top = `${r.top + 10}px`;
-    document.body.appendChild(f);
-    gsap.to(f, { y: -70, opacity: 0, duration: 1.4, ease: 'power1.out', onComplete: () => f.remove() });
-    if (el) gsap.fromTo(el, { scale: 1.25 }, { scale: 1, duration: 0.4 });
+    f.style.top = `${r.top + 6}px`;
+    $('#fly').appendChild(f);
+    setTimeout(() => f.remove(), 1500);
   }
-  if (m.k === 'chat') toast(`<b>${nameOf(m.from)}:</b> ${esc(m.text)}`);
+  if (m.k === 'chat') toast(`${nm(m.from)}: ${m.text}`);
 }
 
 function describe(e) {
-  const card = (k) => (k ? esc(cardInfo(k).name) : '');
+  const c = (k) => (!k ? '' : cardInfo(k).type === 'wild' ? t(cardInfo(k).any ? 'wildAny' : 'wildTwo') : cardName(k));
   switch (e.k) {
-    case 'place': return [`${nameOf(e.pid)} placed ${card(e.card)} in ${esc(G[e.g].name)}`, 'place'];
-    case 'bank': return [`${nameOf(e.pid)} banked ${money(e.v)}`, 'coin'];
-    case 'rent': return [`${nameOf(e.pid)} charges ${e.double ? 'DOUBLE ' : ''}rent: <b>${money(e.amount)}</b> for ${esc(G[e.g].name)}${e.targets.length === 1 ? ` from ${nameOf(e.targets[0])}` : ' from everyone'}`, 'rent'];
-    case 'action': {
-      const a = ACTIONS[e.card];
-      const tg = e.targets.length === 1 ? ` on ${nameOf(e.targets[0])}` : '';
-      const extra = e.card === 'swipe' ? `: wants ${card(e.take)}` : e.card === 'swap' ? `: ${card(e.give)} for ${card(e.take)}` : e.card === 'takeover' ? `: wants the whole ${esc(G[e.g].name)} set` : '';
-      return [`${nameOf(e.pid)} played ${a.icon} <b>${a.name}</b>${tg}${extra}`, 'rent'];
-    }
-    case 'veto': return [`✋ ${nameOf(e.pid)} played Veto${e.blocked ? '' : ' back'}!`, 'veto'];
-    case 'paid': return [`${nameOf(e.pid)} paid ${nameOf(e.to)} <b>${money(e.amount)}</b>${e.amount < e.owed ? ' (all they had)' : ''}`, 'coin'];
-    case 'broke': return [`${nameOf(e.pid)} had nothing to pay`, null];
-    case 'took': return [`🫳 ${nameOf(e.pid)} swiped ${card(e.card)} from ${nameOf(e.from)}`, 'steal'];
-    case 'swapped': return [`🔁 ${nameOf(e.pid)} swapped with ${nameOf(e.with)}`, 'steal'];
-    case 'takeover': return [`🏴 ${nameOf(e.pid)} took over ${nameOf(e.from)}'s ${esc(G[e.g].name)} set!`, 'steal'];
-    case 'blocked': return ['The action was vetoed.', 'veto'];
-    case 'upgrade': return [`${nameOf(e.pid)} built a ${ACTIONS[e.card].name} on ${esc(G[e.g].name)}`, 'place'];
-    case 'payday': return [`${nameOf(e.pid)} drew 2 extra cards`, 'deal'];
-    case 'timeout': return [`${nameOf(e.pid)} ran out of time`, null];
-    case 'reshuffle': return ['The discard pile was shuffled into a new deck', null];
+    case 'place': return [t('l_place', { a: nm(e.pid), c: c(e.card), g: gName(e.g) }), 'place'];
+    case 'bank': return [t('l_bank', { a: nm(e.pid), m: e.v }), 'coin'];
+    case 'rent': return [(e.targets.length === 1 ? t('l_rentOne', { a: nm(e.pid), b: nm(e.targets[0]), g: gName(e.g), m: e.amount }) : t('l_rentAll', { a: nm(e.pid), g: gName(e.g), m: e.amount })) + (e.double ? t('l_double') : ''), 'rent'];
+    case 'action': return [e.targets.length === 1 ? t('l_actionOn', { a: nm(e.pid), b: nm(e.targets[0]), n: actName(e.card) }) : t('l_action', { a: nm(e.pid), n: actName(e.card) }), 'deal'];
+    case 'veto': return [t(e.blocked ? 'l_veto' : 'l_vetoBack', { a: nm(e.pid) }), 'veto'];
+    case 'paid': return [t(e.amount < e.owed ? 'l_paidAll' : 'l_paid', { a: nm(e.pid), b: nm(e.to), m: e.amount }), 'coin'];
+    case 'broke': return [t('l_broke', { a: nm(e.pid) }), null];
+    case 'took': return [t('l_took', { a: nm(e.pid), b: nm(e.from), c: c(e.card) }), 'steal'];
+    case 'swapped': return [t('l_swapped', { a: nm(e.pid), b: nm(e.with) }), 'steal'];
+    case 'takeover': return [t('l_takeover', { a: nm(e.pid), b: nm(e.from), g: gName(e.g) }), 'steal'];
+    case 'blocked': return [t('l_blocked'), 'veto'];
+    case 'upgrade': return [t('l_upgrade', { a: nm(e.pid), n: actName(e.card), g: gName(e.g) }), 'place'];
+    case 'payday': return [t('l_payday', { a: nm(e.pid) }), 'deal'];
+    case 'timeout': return [t('l_timeout', { a: nm(e.pid) }), null];
+    case 'reshuffle': return [t('l_reshuffle'), 'deal'];
+    case 'move': return [t('l_move', { a: nm(e.pid), g: gName(e.g) }), 'tap'];
+    case 'upsdrop': return [t('l_upsdrop', { a: nm(e.pid), g: gName(e.g) }), null];
     default: return null;
   }
 }
@@ -332,172 +349,539 @@ function onPub(pub) {
   app.recvAt = performance.now();
   if (pub.phase === 'lobby') {
     app.inGame = false;
+    app.resultsFor = 0;
     show('lobby');
     renderLobby();
+    refreshCustom();
     return;
   }
-  if (!app.inGame) {
+  const starting = !app.inGame;
+  if (starting) {
     app.inGame = true;
     const me = P(app.me.key);
     if (me && !me.spectator) hit('game', { room: pub.code, players: pub.order.filter((id) => !P(id)?.bot).length });
   }
+  if (app.modal && ['custom', 'invite'].includes(modalTag())) closeModal();
   show('table');
   keepAwake(pub.phase === 'play');
   const fresh = app.lastN < 0;
-  let last = null;
-  for (const e of pub.log) {
-    if (e.n <= app.lastN) continue;
-    if (fresh) continue;
-    if (e.k === 'turn' && e.pid === app.me.key) { sfx.turn(); buzz([30, 40, 30]); }
-    const d = describe(e);
-    if (!d) continue;
-    last = d[0];
-    if (d[1] && sfx[d[1]]) sfx[d[1]]();
-    const involved = e.pid === app.me.key || e.to === app.me.key || e.from === app.me.key || e.with === app.me.key || (e.targets || []).includes(app.me.key);
-    if (involved || ['takeover', 'win'].includes(e.k)) toast(d[0], ['took', 'takeover', 'swapped'].includes(e.k) && e.pid !== app.me.key ? 'bad' : '');
-  }
+  const evs = fresh ? [] : pub.log.filter((e) => e.n > app.lastN);
   if (pub.log.length) app.lastN = Math.max(app.lastN, pub.log[pub.log.length - 1].n);
-  if (last) app.lastLine = last;
-  if (prev && prev.players) {
-    const before = new Map(prev.players.map((p) => [p.id, p.sets.length]));
-    for (const p of pub.players) if ((before.get(p.id) || 0) < p.sets.length && p.id === app.me.key) { sfx.set(); toast(`🏙️ Set complete! ${p.sets.length} of ${setsToWin(pub.order.length)}`, 'good'); }
-  }
+  if (fresh) app.lines = pub.log.map(describe).filter(Boolean).slice(-3).map((d) => d[0]);
+  const before = new Map((prev?.players || []).map((p) => [p.id, p.sets.slice()]));
   renderTable();
+  if (fresh && pub.phase === 'play' && pub.log.some((e) => e.k === 'start') && pub.log.length < 6) titleCard({ icon: '🏙️', title: t('tc_start'), sub: t('tc_startSub', { n: goal() }) });
+  playEvents(evs);
+  if (prev && prev.phase !== 'lobby') {
+    for (const p of pub.players) {
+      const was = before.get(p.id) || [];
+      const fresh2 = p.sets.filter((g) => !was.includes(g));
+      if (!fresh2.length) continue;
+      fresh2.forEach((g, i) => setTimeout(() => burst(groupEl(p.id, g) || boardEl(p.id)), 420 + i * 160));
+      if (p.id === app.me.key) { sfx.set(); toast(t('setDoneToast', { n: p.sets.length, g: goal() })); buzz([40, 30, 80]); }
+    }
+  }
   stagePrompts();
-  if (pub.phase === 'over' && app.shownWin !== pub.round) { app.shownWin = pub.round; setTimeout(showWin, 600); }
+  if (pub.phase === 'over' && app.shownWin !== pub.round) {
+    app.shownWin = pub.round;
+    const w = P(pub.winner);
+    setTimeout(() => {
+      if (app.pub?.phase !== 'over') return;
+      sfx.win();
+      confetti(innerWidth / 2, innerHeight / 3, 70);
+      titleCard({ icon: '🏆', title: pub.winner === app.me.key ? t('tc_winYou') : t('tc_win', { name: rawName(w) }), tone: 'win' });
+    }, 500);
+    setTimeout(() => { if (app.pub?.phase === 'over') renderResults(); }, 1900);
+  }
 }
 
-let qrFor = null;
-function inviteUrl() {
-  return `${location.origin}${location.pathname}?room=${app.pub.code}`;
-}
+function inviteUrl() { return `${location.origin}${location.pathname}?room=${app.code}`; }
 
-function setHtml(el, html) {
-  if (el._h === html) return false;
-  el._h = html;
-  el.innerHTML = html;
-  return true;
+function curPreset(st) {
+  const p = PRESETS.find((x) => x.patch.timer === st.timer && x.patch.reactSecs === st.reactSecs && (!st.timer || x.patch.turnSecs === st.turnSecs));
+  return p ? p.id : 'custom';
 }
 
 function renderLobby() {
   const p = app.pub;
-  $('#bigCode').textContent = p.code;
-  if (qrFor !== p.code && window.QRCode) {
-    qrFor = p.code;
-    $('#qr').innerHTML = '';
-    try { new window.QRCode($('#qr'), { text: inviteUrl(), width: 150, height: 150, colorDark: '#0c1222', colorLight: '#ffffff' }); } catch { /* qr failed */ }
-  }
+  applyStatic();
+  $('#topCode').innerHTML = `<span class="${app.codeShown ? '' : 'blur'}">${esc(app.code || p.code)}</span> 👁`;
   const seated = p.players.filter((x) => !x.spectator);
-  $('#lobbyHead').textContent = `${seated.length} player${seated.length === 1 ? '' : 's'} (2–32)`;
-  setHtml($('#lobbyPlayers'), seated.map((x) => `<div class="lp ${x.id === app.me.key ? 'me' : ''}" style="--c:${esc(x.color)}"><span class="av">${esc(x.emoji)}</span><span class="nm">${esc(x.name)}${x.id === p.hostId ? ' 👑' : ''}${x.bot ? ' <small>bot</small>' : ''}</span>${isHost() && x.id !== app.me.key ? `<button class="xbtn" data-kick="${esc(x.id)}" aria-label="Remove">✕</button>` : ''}</div>`).join(''));
+  const n = seated.length;
+  $('#lobbyCount').textContent = `${n}/${MAX_PLAYERS}`;
+  const want = Math.min(MAX_PLAYERS, Math.max(6, n + 2));
+  const empties = Math.max(0, want - n);
+  setHtml($('#lobbyPlayers'), seated.map((x) => `<div class="sh-seat vt ${x.id === app.me.key ? 'me' : ''} ${!x.on && !x.bot ? 'off' : ''}" data-pid="${esc(x.id)}" style="--tilt:${tilt(x.id, 1.5).toFixed(2)}deg">${av(x)}<span class="nm">${esc(rawName(x))}</span><span class="tg">${x.id === p.hostId ? '👑' : ''}${x.bot ? '🤖' : ''}</span>${isHost() && x.id !== app.me.key ? `<button class="x" data-kick="${esc(x.id)}" aria-label="${esc(t('remove'))}">✕</button>` : ''}</div>`).join('')
+    + Array.from({ length: empties }, () => `<div class="sh-seat empty"><span class="pp-avatar ghost">＋</span><span class="nm">${esc(t('emptySeat'))}</span><span class="tg"></span></div>`).join(''));
   const st = p.settings;
-  const n = Math.max(2, seated.length);
-  setHtml($('#settings'), `<div class="set-row"><span>Turn timer</span><div class="seg">${[0, 45, 60, 90].map((v) => `<button data-timer="${v}" class="${(v === 0 ? !st.timer : st.timer && st.turnSecs === v) ? 'on' : ''}">${v ? v + 's' : 'Off'}</button>`).join('')}</div></div>
-    <div class="set-row"><span>Veto window</span><div class="seg">${[4, 6, 8].map((v) => `<button data-react="${v}" class="${st.reactSecs === v ? 'on' : ''}">${v}s</button>`).join('')}</div></div>
-    <p class="muted small">${p.decks} deck${p.decks > 1 ? 's' : ''} for ${n} players · first to <b>${setsToWin(n)} complete sets</b> wins.</p>`);
+  const cur = curPreset(st);
+  const ro = isHost() ? '' : 'ro';
+  setHtml($('#presets'), PRESETS.map((pr) => `<button class="sh-pre ${cur === pr.id ? 'on' : ''} ${ro}" data-preset="${pr.id}"><span class="ic">${pr.icon}</span><b>${esc(t('p_' + pr.id))}</b><small>${esc(t('p_' + pr.id + 'd'))}</small></button>`).join('')
+    + `<button class="sh-pre custom ${cur === 'custom' ? 'on' : ''}" data-action="custom"><span class="ic">⚙️</span><b>${esc(t('custom'))}</b><small>${esc(t(cur === 'custom' ? 'customOn' : 'customSub'))}</small></button>`);
+  setHtml($('#lobbyChips'), `<button class="pp-chip ${st.timer ? 'on' : ''} ${ro}" data-action="custom">${esc(st.timer ? t('chipTimer', { s: st.turnSecs }) : t('chipNoTimer'))}</button><button class="pp-chip ${ro}" data-action="custom">${esc(t('chipVeto', { s: st.reactSecs }))}</button><span class="pp-chip">${esc(t('chipDecks', { n: p.decks }))}</span><span class="pp-chip on">${esc(t('chipGoal', { n: goal() }))}</span>`);
+  setHtml($('#lobbyFan'), ['p:ea:2', 'm5', 'swipe', 'r:me:ce', 'w:oc:ea:4'].map((k, i) => `<div class="lf" style="--i:${i - 2}">${cardHtml(k)}</div>`).join(''));
+  const short = Math.max(0, 2 - n);
+  $('#startBtn').disabled = short > 0;
+  $('#startWhy').textContent = short ? t('needMore', { n: short }) : t('readyGo', { n });
+}
+
+function openInvite() {
+  const url = inviteUrl();
+  const msg = `${t('inviteMsg')} ${app.code} ${url}`;
+  const card = modal(`<h2>🔗 ${esc(t('invite'))}</h2><div class="inv-code">${esc(app.code)}</div><div id="invQr" class="qr"></div><div class="sh-actions"><a class="pp-btn wa" href="https://wa.me/?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">WhatsApp</a><button class="pp-btn primary" data-m="copy">${esc(t('copyLink'))}</button>${navigator.share ? `<button class="pp-btn ghost" data-m="share">${esc(t('share'))}</button>` : ''}</div><div class="sh-actions"><button class="pp-btn ghost" data-close>${esc(t('close'))}</button></div>`, { tag: 'invite' });
+  try { if (window.QRCode) new window.QRCode(card.querySelector('#invQr'), { text: url, width: 184, height: 184, colorDark: '#2b2a4c', colorLight: '#fffdf6' }); } catch { /* qr missing */ }
+}
+
+function customRows() {
+  const st = app.pub.settings;
+  const n = Math.max(2, seatedN());
+  const ro = isHost() ? '' : 'ro';
+  return `<div class="sh-setrow"><span>${esc(t('s_timer'))}<small>${esc(t('s_timerd'))}</small></span><button class="sh-tog ${st.timer ? 'on' : ''} ${ro}" data-set="timer" aria-pressed="${st.timer}"></button></div>
+    ${st.timer ? `<div class="sh-setrow"><span>${esc(t('s_turn'))}<small>${esc(t('s_turnd'))}</small></span><div class="sh-step ${ro}"><button data-set="turnSecs" data-d="-1">−</button><b>${esc(t('secs', { n: st.turnSecs }))}</b><button data-set="turnSecs" data-d="1">+</button></div></div>` : ''}
+    <div class="sh-setrow"><span>${esc(t('s_react'))}<small>${esc(t('s_reactd'))}</small></span><div class="sh-step ${ro}"><button data-set="reactSecs" data-d="-1">−</button><b>${esc(t('secs', { n: st.reactSecs }))}</b><button data-set="reactSecs" data-d="1">+</button></div></div>
+    <h3 class="set-h">${esc(t('s_info'))}</h3>
+    <div class="sh-setrow"><span>${esc(t('s_goal'))}<small>${esc(t('s_goald'))}</small></span><b class="set-val">${esc(t('chipGoal', { n: setsToWin(n) }))}</b></div>
+    <div class="sh-setrow"><span>${esc(t('s_decks'))}<small>${esc(t('s_decksd'))}</small></span><b class="set-val">${esc(t('chipDecks', { n: app.pub.decks }))}</b></div>
+    <div class="sh-setrow"><span>${esc(t('s_plays'))}</span><b class="set-val">${esc(t('nPlays', { n: PLAYS }))}</b></div>
+    <div class="sh-setrow"><span>${esc(t('s_hand'))}</span><b class="set-val">${esc(t('nCards', { n: HAND_MAX }))}</b></div>`;
+}
+function openCustom() {
+  modal(`<h2>⚙️ ${esc(t('customTitle'))}</h2><div class="sh-set" id="customSets">${customRows()}</div><div class="sh-actions"><button class="pp-btn primary" data-close>${esc(t('done'))}</button></div>`, { tag: 'custom' });
+}
+function refreshCustom() {
+  if (modalTag() !== 'custom') return;
+  const box = document.getElementById('customSets');
+  if (box) setHtml(box, customRows());
+}
+function changeSetting(el) {
+  if (!isHost()) return;
+  const st = app.pub.settings;
+  const k = el.dataset.set;
+  let patch;
+  if (k === 'timer') patch = { timer: !st.timer };
+  else {
+    const list = k === 'turnSecs' ? TURN_LIST : REACT_LIST;
+    let i = list.indexOf(st[k]);
+    if (i < 0) i = list.findIndex((v) => v > st[k]) - (Number(el.dataset.d) > 0 ? 1 : 0);
+    patch = { [k]: list[Math.max(0, Math.min(list.length - 1, i + Number(el.dataset.d)))] };
+  }
+  ui('tap');
+  app.host.act({ a: 'settings', patch });
+}
+
+function groupPips(p) {
+  return GROUPS.filter((g) => gCount(p, g.id)).map((g) => {
+    const c = Math.min(gCount(p, g.id), g.size);
+    const full = gComplete(p, g.id);
+    return `<span class="pg ${full ? 'full' : ''}" data-g="${g.id}" style="--g:${g.color}" title="${esc(gName(g.id))} ${c}/${g.size}">${Array.from({ length: g.size }, (_, i) => `<i class="${i < c ? '' : 'e'}"></i>`).join('')}</span>`;
+  }).join('');
 }
 
 function oppHtml(p, pub) {
-  const turn = pub.turn === p.id;
-  const sets = GROUPS.filter((g) => gCount(p, g.id)).map((g) => {
-    const full = gComplete(p, g.id);
-    return `<i class="${full ? 'full' : ''}" style="--g:${g.color}" title="${esc(g.name)} ${Math.min(gCount(p, g.id), g.size)}/${g.size}">${Math.min(gCount(p, g.id), g.size)}/${g.size}</i>`;
-  }).join('');
-  return `<button class="opp ${turn ? 'turn' : ''} ${p.on ? '' : 'off'}" data-pid="${esc(p.id)}" style="--c:${esc(p.color)}">
-    <span class="oav">${esc(p.emoji)}</span>
-    <span class="on">${esc(p.name)}</span>
-    <span class="ostats"><b title="Complete sets">🏙️${p.sets.length}</b><b title="Bank">💰${p.worth}M</b><b title="Cards in hand">🂠${p.hand}</b></span>
-    <span class="osets">${sets || '<em>no cities</em>'}</span>
+  const turn = pub.turn === p.id && pub.phase === 'play';
+  const pd = pub.pending;
+  const hitMe = pub.stage === 'react' && pd && pd.targets.includes(p.id) && pd.chain[p.id] % 2 === 0;
+  const win = pub.phase === 'over' && pub.winner === p.id;
+  return `<button class="oboard vt ${turn ? 'turn' : ''} ${p.on || p.bot ? '' : 'off'} ${hitMe ? 'hit' : ''} ${win ? 'win' : ''}" data-pid="${esc(p.id)}" style="--c:${esc(p.color)};--tilt:${tilt(p.id, 1.4).toFixed(2)}deg">
+    <i class="pin"></i>
+    <span class="ob-head">${av(p, 'sm')}<b class="nm">${esc(rawName(p))}</b></span>
+    <span class="ob-stats"><span class="ob-sets" title="${esc(t('oppSets'))}">★ ${p.sets.length}/${goal()}</span><span class="env" title="${esc(t('oppBank'))}">✉ ${p.worth}M</span><span class="ob-hand" title="${esc(t('oppHand'))}">🂠 ${p.hand}</span></span>
+    <span class="ob-groups">${groupPips(p) || `<em>${esc(t('noCities'))}</em>`}</span>
+    <span class="hit-mark">🎯</span>
   </button>`;
 }
 
-function mineHtml(p) {
-  const groups = GROUPS.filter((g) => gCount(p, g.id));
-  const sets = groups.map((g) => {
+function colsHtml(p, { movable = false } = {}) {
+  return GROUPS.filter((g) => gCount(p, g.id)).map((g) => {
     const cards = p.table.filter((e) => e.g === g.id);
     const full = gComplete(p, g.id);
     const u = p.ups[g.id] || {};
-    return `<div class="set ${full ? 'full' : ''}" style="--g:${g.color}">
-      <div class="set-head"><b>${esc(g.name)}</b><span>${Math.min(cards.length, g.size)}/${g.size}${full ? ' ✓' : ''}</span><span class="rent">rent ${rentFor(p, g.id)}M</span></div>
-      <div class="set-cards">${cards.map((e) => cardHtml(e.k, { id: e.id, cls: 'mini' + (cardInfo(e.k).type === 'wild' ? ' movable' : ''), mini: true })).join('')}${u.sky != null ? '<span class="up">🏢</span>' : ''}${u.term != null ? '<span class="up">🛫</span>' : ''}</div>
+    return `<div class="gcol ${full ? 'full' : ''}" data-g="${g.id}" style="--g:${g.color};--tilt:${tilt(p.id + g.id, 1.2).toFixed(2)}deg">
+      <div class="gc-head"><b>${esc(gName(g.id))}</b><small>${Math.min(cards.length, g.size)}/${g.size} · ${esc(t('rentTag', { n: rentFor(p, g.id) }))}</small></div>
+      <div class="gc-stack" style="--n:${cards.length}">${cards.map((e, i) => `<div class="gs" style="--i:${i}">${cardHtml(e.k, { id: e.id, cls: movable && cardInfo(e.k).type === 'wild' ? 'movable' : '', mini: true })}</div>`).join('')}</div>
+      ${u.sky != null || u.term != null ? `<div class="ups">${u.sky != null ? '<span class="up">🏢</span>' : ''}${u.term != null ? '<span class="up">🛫</span>' : ''}</div>` : ''}
+      ${full ? `<span class="done-stk">${esc(t('complete'))} ✓</span>` : ''}
     </div>`;
   }).join('');
-  const bank = p.bank.length ? p.bank.map((b) => `<span class="chip">${cardInfo(b.k).v}M</span>`).join('') : '<em class="muted">empty</em>';
-  return `<div class="mine-head"><span class="me-av" style="--c:${esc(p.color)}">${esc(p.emoji)}</span><b>Your empire</b><span class="muted">🏙️ ${p.sets.length}/${setsToWin(app.pub.order.length)} sets</span><span class="bank">💰 Bank <b>${p.worth}M</b> ${bank}</span></div>
-    <div class="sets">${sets || '<p class="muted empty">Play city cards from your hand to start building sets.</p>'}</div>`;
 }
 
-function turnHtml(pub) {
-  const t = P(pub.turn);
-  if (pub.phase === 'over') {
-    const w = P(pub.winner);
-    return `<span class="tav">${esc(w?.emoji || '🏆')}</span><div class="tt"><b>${w ? `${nameOf(w.id)} ${w.id === app.me.key ? 'win' : 'wins'}!` : 'Game over'}</b><small>${app.lastLine || ''}</small></div>`;
-  }
-  if (!t) return '';
-  const mine = t.id === app.me.key;
-  let sub = '';
-  if (pub.stage === 'act') sub = mine ? `${PLAYS - pub.plays} play${PLAYS - pub.plays === 1 ? '' : 's'} left · tap a card` : `${PLAYS - pub.plays} play${PLAYS - pub.plays === 1 ? '' : 's'} left`;
-  if (pub.stage === 'react') sub = 'Waiting for Vetoes…';
-  if (pub.stage === 'pay') sub = `Waiting for ${Object.keys(pub.pending?.debts || {}).length} to pay…`;
-  if (pub.stage === 'discard') sub = 'Discarding down to 7…';
-  const next = pub.order[(pub.order.indexOf(pub.turn) + 1) % pub.order.length];
-  return `<span class="tav" style="--c:${esc(t.color)}">${esc(t.emoji)}</span>
-    <div class="tt"><b>${mine ? 'YOUR TURN' : `${esc(t.name)}'s turn`}</b><small>${sub}${app.lastLine ? ` · ${app.lastLine}` : ''}</small></div>
-    <div class="timer" id="timer" hidden><svg viewBox="0 0 36 36"><circle class="tr-bg" cx="18" cy="18" r="15.5"/><circle class="tr-fg" id="timerRing" cx="18" cy="18" r="15.5"/></svg><span id="timerText"></span></div>
-    <span class="next" title="Next player">next ${esc(P(next)?.emoji || '')}</span>`;
+function envelopeHtml(p, id = '') {
+  const notes = p.bank.slice(-6).map((b, i) => bankNote(cardInfo(b.k).v, `pk pk${i}`)).join('');
+  return `<div class="envelope" ${id ? `id="${id}"` : ''}><div class="env-notes">${notes}</div><div class="env-body"><small>${esc(t('bank'))}</small><b>${p.worth}M</b></div></div>`;
+}
+
+function mineHtml(p) {
+  const cols = colsHtml(p, { movable: canPlay() });
+  return `<div class="myboard vt" data-pid="${esc(p.id)}">
+    <i class="pin l"></i><i class="pin r"></i>
+    <div class="mb-head">${av(p, 'sm')}<b>${esc(t('myTable'))}</b><span class="mb-sets">★ ${esc(t('setsOf', { n: p.sets.length, g: goal() }))}</span></div>
+    <div class="mb-body"><div class="cols">${cols || `<p class="empty-note">${esc(t('emptyTable'))}</p>`}</div>${envelopeHtml(p, 'myBank')}</div>
+  </div>`;
+}
+
+function nowText(pub) {
+  const me = app.me.key;
+  const pd = pub.pending;
+  if (pub.phase === 'over') return [t('now_over'), false];
+  if (P(me)?.spectator) return [t('watching'), false];
+  const tn = nm(pub.turn);
+  if (pub.stage === 'act') return pub.turn === me ? [PLAYS - pub.plays > 0 ? t('now_act', { n: PLAYS - pub.plays }) : t('now_actDone'), true] : [t('now_wait', { name: tn }), false];
+  if (pub.stage === 'react') return pd && pd.targets.includes(me) && pd.chain[me] % 2 === 0 ? [t('now_reactMe'), true] : [t('now_react'), false];
+  if (pub.stage === 'pay') return pd?.debts?.[me] != null ? [t('now_payMe'), true] : [t('now_pay', { n: Object.keys(pd?.debts || {}).length }), false];
+  if (pub.stage === 'discard') return pub.turn === me ? [t('now_discardMe', { n: HAND_MAX }), true] : [t('now_discard', { name: tn }), false];
+  return ['', false];
 }
 
 function renderTable() {
   const pub = app.pub;
   if (!pub || pub.phase === 'lobby') return;
   const me = P(app.me.key);
-  $('#goalInfo').textContent = `First to ${setsToWin(pub.order.length)} sets`;
-  $('#codeMini').textContent = pub.code;
-  $('#deckInfo').textContent = `🂠 ${pub.deck}`;
+  const over = pub.phase === 'over';
+  const tp = P(pub.turn);
+  setHtml($('#phaseTitle'), esc(over ? t('now_over') : myTurn() ? t('turnYou') : t('turnOf', { name: rawName(tp) })));
+  setHtml($('#phaseSub'), esc(t('goalSub', { n: goal(), d: pub.deck })));
+  const strip = $('#turnStrip');
+  if (over || !tp) strip.hidden = true;
+  else {
+    strip.hidden = false;
+    const next = pub.order[(pub.order.indexOf(pub.turn) + 1) % pub.order.length];
+    strip.className = 'sh-turn-strip' + (myTurn() ? ' mine' : '');
+    strip.style.setProperty('--tc', tp.color);
+    setHtml(strip, myTurn()
+      ? `<span>🔔 ${esc(t('turnYou'))} · ${esc(t('playsLeft', { n: PLAYS - pub.plays }))}</span>`
+      : `<span class="tw">${av(tp, 'xs')}<b>${esc(t('turnOf', { name: rawName(tp) }))}</b></span><span class="tn">${next === app.me.key ? `⚡ ${esc(t('turnNextYou'))}` : esc(t('turnNext', { name: nm(next) }))}</span>`);
+  }
+  document.body.classList.toggle('sh-my-turn', canPlay());
+  const [nt, urgent] = nowText(pub);
+  const nl = $('#nowLine');
+  setHtml(nl, esc(nt));
+  nl.classList.toggle('idle', !urgent);
   const opps = pub.order.filter((id) => id !== app.me.key).map(P).filter(Boolean);
   setHtml($('#opps'), opps.map((p) => oppHtml(p, pub)).join(''));
-  const tb = $('#turnBar');
-  const tbHtml = turnHtml(pub);
-  if (setHtml(tb, tbHtml)) { tb.style.setProperty('--c', P(pub.turn)?.color || '#ffd35a'); timerLoop(); }
-  tb.classList.toggle('mine', myTurn());
-  document.body.classList.toggle('my-turn', myTurn() && pub.stage === 'act');
-  setHtml($('#mine'), me && !me.spectator ? mineHtml(me) : '<p class="muted empty">You are watching this game. You will be dealt in next game.</p>');
-  const canPlay = myTurn() && pub.stage === 'act';
-  setHtml($('#hand'), app.hand.map((c) => cardHtml(c.k, { id: c.id, cls: canPlay ? 'can' : '' })).join('') || '<p class="muted empty">No cards in hand</p>');
-  $('#endBtn').hidden = !canPlay;
-  $('#dockInfo').innerHTML = canPlay ? `<b>${PLAYS - pub.plays}</b> play${PLAYS - pub.plays === 1 ? '' : 's'} left · hand ${app.hand.length}${app.hand.length > HAND_MAX ? ` <span class="warn">(max ${HAND_MAX})</span>` : ''}` : `Hand ${app.hand.length}`;
-  const t = `${myTurn() && pub.phase === 'play' ? '● Your turn — ' : ''}Deal Rush`;
-  if (document.title !== t) document.title = t;
+  $('#opps').classList.toggle('many', opps.length > 8);
+  $('#deckCount').textContent = pub.deck;
+  setHtml($('#discPile'), `${pub.discardTop ? cardHtml(pub.discardTop, { mini: true }) : '<div class="card slot"></div>'}<small>${esc(t('discardPile'))}</small>`);
+  setHtml($('#mine'), me && !me.spectator ? mineHtml(me) : `<p class="empty-note pp-tape">${esc(t('watching'))}</p>`);
+  const logBox = $('.log-slip') || (() => { const d = document.createElement('div'); d.className = 'log-slip'; $('.piles').appendChild(d); return d; })();
+  setHtml(logBox, app.lines.map((l) => `<p>${esc(l)}</p>`).join(''));
+  const showRes = over && app.resultsFor === pub.round;
+  $('#game').hidden = showRes;
+  $('#nowLine').hidden = showRes;
+  $('#results').hidden = !showRes;
+  $('#dock').hidden = showRes || !me || me.spectator;
+  renderHand();
+  const ttl = `${myTurn() && pub.phase === 'play' ? '● ' : ''}${t('gameName')}`;
+  if (document.title !== ttl) document.title = ttl;
+  timerTick();
 }
 
-function timerLoop() {
-  const p = app.pub;
-  const t = $('#timer');
-  if (!t) return;
-  if (!p || p.phase !== 'play' || !p.left || !p.dur) { t.hidden = true; return; }
-  const rem = Math.max(0, p.left - (performance.now() - app.recvAt));
-  t.hidden = false;
-  $('#timerText').textContent = Math.ceil(rem / 1000);
-  $('#timerRing').style.strokeDashoffset = String(97.4 * (1 - Math.min(1, rem / p.dur)));
-  t.classList.toggle('low', rem < 8000 && myTurn());
+function renderHand() {
+  const pub = app.pub;
+  if (!pub) return;
+  const ok = canPlay();
+  const hand = $('#hand');
+  const ids = app.hand.map((c) => c.id);
+  const html = app.hand.map((c, i) => `<div class="hc" data-id="${c.id}" style="--z:${i}">${cardHtml(c.k, { id: c.id, cls: ok ? 'can' : '' })}</div>`).join('') || `<p class="empty-note">${esc(t('noHand'))}</p>`;
+  const changed = setHtml(hand, html);
+  hand.classList.toggle('idle', !ok);
+  $('#endBtn').hidden = !ok;
+  $('#endBtn').textContent = t('endTurn');
+  setHtml($('#dockInfo'), ok ? `<b>${PLAYS - pub.plays}</b> ${esc(t('playsLeft', { n: PLAYS - pub.plays }).replace(/^\d+\s*/, ''))} · ${esc(t('handCount', { n: app.hand.length }))}${app.hand.length > HAND_MAX ? ` <span class="warn">(${esc(t('handMax', { n: HAND_MAX }))})</span>` : ''}` : esc(t('handCount', { n: app.hand.length })));
+  if (changed) layoutFan();
+  const seen = app.seenHand;
+  app.seenHand = new Set(ids);
+  if (!seen || !changed || lowFx()) return;
+  const deck = $('#deckPile').getBoundingClientRect();
+  let k = 0;
+  for (const id of ids) {
+    if (seen.has(id)) continue;
+    const slot = hand.querySelector(`.hc[data-id="${id}"] .card`);
+    if (!slot) continue;
+    const r = slot.getBoundingClientRect();
+    const dx = deck.left + deck.width / 2 - (r.left + r.width / 2);
+    const dy = deck.top + deck.height / 2 - (r.top + r.height / 2);
+    slot.animate([{ transform: `translate(${dx}px, ${dy}px) rotate(-18deg) scale(.55)`, opacity: 0.2 }, { transform: 'translate(0,0) rotate(3deg) scale(1.04)', opacity: 1, offset: 0.8 }, { transform: 'none', opacity: 1 }], { duration: 380, delay: k * 90, easing: 'cubic-bezier(.2,.8,.2,1.1)', fill: 'backwards' });
+    if (k === 0) setTimeout(() => sfx.deal(), 40);
+    k++;
+  }
 }
-setInterval(timerLoop, 500);
+
+function layoutFan() {
+  const hand = $('#hand');
+  const slots = [...hand.querySelectorAll('.hc')];
+  const n = slots.length;
+  if (!n) return;
+  const mid = (n - 1) / 2;
+  const w = slots[0].offsetWidth || 96;
+  const spread = Math.min(4, 22 / Math.max(1, n));
+  const avail = hand.clientWidth - 28 - Math.sin(spread * mid * Math.PI / 180) * (slots[0].offsetHeight || 130) * 2.6;
+  const step = n > 1 ? Math.min(w - 6, (avail - w) / (n - 1)) : 0;
+  slots.forEach((s, i) => {
+    const d = i - mid;
+    s.style.setProperty('--ml', i ? `${(step - w).toFixed(1)}px` : '0px');
+    s.style.setProperty('--r', `${(d * spread).toFixed(2)}deg`);
+    s.style.setProperty('--y', `${(Math.abs(d) * Math.abs(d) * 1.4 * spread / 5).toFixed(1)}px`);
+  });
+}
+addEventListener('resize', () => { if (app.pub && app.pub.phase !== 'lobby') layoutFan(); });
+
+function timerTick() {
+  const p = app.pub;
+  const el = $('#timer');
+  if (!el) return;
+  if (!p || p.phase !== 'play' || !p.left || !p.dur) { el.hidden = true; return; }
+  const rem = Math.max(0, p.left - (performance.now() - app.recvAt));
+  el.hidden = false;
+  el.querySelector('b').textContent = Math.ceil(rem / 1000);
+  el.querySelector('i').style.transform = `scaleX(${Math.min(1, rem / p.dur).toFixed(3)})`;
+  el.classList.toggle('warn', rem < 8000);
+}
+setInterval(timerTick, 500);
+
+function titleCard({ icon, title, sub = '', tone = '' }) {
+  const el = $('#titleCard');
+  el.className = 'pp-title ' + tone;
+  el.innerHTML = `<div class="in"><div class="ic">${icon}</div><div class="tt">${esc(title)}</div>${sub ? `<div class="ts">${esc(sub)}</div>` : ''}</div>`;
+  void el.offsetWidth;
+  el.classList.add('on');
+  ui('reveal');
+  clearTimeout(el._t);
+  el.onclick = () => el.classList.remove('on');
+  el._t = setTimeout(() => el.classList.remove('on'), tone === 'win' ? 1500 : 1300);
+}
+
+function turnSplash() {
+  const el = $('#titleCard');
+  const me = P(app.me.key);
+  el.className = 'pp-title splash';
+  el.style.setProperty('--tc', me?.color || '#2e86de');
+  el.innerHTML = `<div class="in">${av(me, 'big')}<div class="tt">${esc(t('turnYou'))}</div><div class="ts">${esc(t('now_act', { n: PLAYS }))}</div></div>`;
+  void el.offsetWidth;
+  el.classList.add('on');
+  sfx.turn();
+  buzz([40, 40, 40]);
+  clearTimeout(el._t);
+  el.onclick = () => el.classList.remove('on');
+  el._t = setTimeout(() => el.classList.remove('on'), 1100);
+}
+
+function clampRect(r) {
+  const w = Math.max(20, r.width);
+  const h = Math.max(20, r.height);
+  const left = Math.max(-w / 2, Math.min(innerWidth - w / 2, r.left));
+  const top = Math.max(-h / 2, Math.min(innerHeight - h / 2, r.top));
+  return { left, top, width: w, height: h };
+}
+const rectOf = (el) => (el ? clampRect(el.getBoundingClientRect ? el.getBoundingClientRect() : el) : null);
+function boardEl(pid) { return pid === app.me.key ? ($('#mine .myboard') || $('#hand')) : $(`#opps [data-pid="${CSS.escape(pid)}"]`); }
+function groupEl(pid, g) { return pid === app.me.key ? $(`#mine .gcol[data-g="${g}"]`) : $(`#opps [data-pid="${CSS.escape(pid)}"] .pg[data-g="${g}"]`); }
+function bankEl(pid) { return pid === app.me.key ? $('#myBank') : $(`#opps [data-pid="${CSS.escape(pid)}"] .env`); }
+function srcOf(pid) {
+  if (pid === app.me.key && app.playFrom && performance.now() - app.playFrom.at < 4000) { const r = app.playFrom.r; app.playFrom = null; return r; }
+  return rectOf(boardEl(pid));
+}
+
+function fly(html, from, to, { delay = 0, dur = 380, rot = 0, cls = '', arc = 70 } = {}) {
+  if (lowFx() || !from || !to) return;
+  const el = document.createElement('div');
+  el.className = 'flyer ' + cls;
+  el.innerHTML = html;
+  const fx = from.left + from.width / 2;
+  const fy = from.top + from.height / 2;
+  const dx = to.left + to.width / 2 - fx;
+  const dy = to.top + to.height / 2 - fy;
+  el.style.left = `${fx}px`;
+  el.style.top = `${fy}px`;
+  $('#fly').appendChild(el);
+  const a = el.animate([
+    { transform: 'translate(-50%,-50%) translate(0,0) scale(.7) rotate(0deg)', opacity: 0 },
+    { transform: `translate(-50%,-50%) translate(${dx * 0.1}px,${dy * 0.1 - arc * 0.3}px) scale(1) rotate(${rot * 0.2}deg)`, opacity: 1, offset: 0.15 },
+    { transform: `translate(-50%,-50%) translate(${dx * 0.5}px,${dy * 0.5 - arc}px) scale(1.05) rotate(${rot * 0.6}deg)`, opacity: 1, offset: 0.55 },
+    { transform: `translate(-50%,-50%) translate(${dx}px,${dy}px) scale(.75) rotate(${rot}deg)`, opacity: 0.9 },
+  ], { duration: dur, delay, easing: 'cubic-bezier(.3,.7,.3,1)', fill: 'both' });
+  a.onfinish = () => el.remove();
+  setTimeout(() => el.remove(), delay + dur + 400);
+}
+
+function stamp(el, cls = 'stamp') {
+  if (!el || reduced) return;
+  el.classList.remove(cls);
+  void el.offsetWidth;
+  el.classList.add(cls);
+  setTimeout(() => el.classList.remove(cls), 600);
+}
+
+function sticker(text, el, cls = '') {
+  if (!el || reduced) return;
+  const r = rectOf(el);
+  const s = document.createElement('div');
+  s.className = 'pop-stk ' + cls;
+  s.textContent = text;
+  s.style.left = `${r.left + r.width / 2}px`;
+  s.style.top = `${r.top + r.height / 2}px`;
+  $('#fly').appendChild(s);
+  setTimeout(() => s.remove(), 1300);
+}
+
+function burst(el) {
+  if (!el) return;
+  stamp(el, 'pulse');
+  sticker(t('setDone'), el, 'set');
+  const r = rectOf(el);
+  if (!lowFx()) confetti(r.left + r.width / 2, r.top + r.height / 2, 18);
+}
+
+function tear(el) {
+  if (!el || lowFx()) return;
+  const r = rectOf(el);
+  const d = document.createElement('div');
+  d.className = 'tear';
+  d.innerHTML = '<i></i><i></i>';
+  d.style.left = `${r.left + r.width / 2}px`;
+  d.style.top = `${r.top + Math.min(r.height / 2, 30)}px`;
+  $('#fly').appendChild(d);
+  setTimeout(() => d.remove(), 900);
+}
+
+function playEvents(evs) {
+  if (!evs.length) return;
+  let delay = 0;
+  const me = app.me.key;
+  let line = null;
+  for (const e of evs) {
+    const d = describe(e);
+    if (d) {
+      line = d[0];
+      app.lines.push(d[0]);
+      if (app.lines.length > 3) app.lines.shift();
+      const involved = e.pid === me || e.to === me || e.from === me || e.with === me || (e.targets || []).includes(me);
+      if (involved && e.pid !== me && !['place', 'bank', 'upgrade', 'move'].includes(e.k)) toast(d[0]);
+    }
+    const at = delay;
+    const run = (f) => setTimeout(f, at);
+    switch (e.k) {
+      case 'turn':
+        if (e.pid === me) run(() => turnSplash());
+        else if (!lowFx()) { const to = rectOf(boardEl(e.pid)); const from = rectOf($('#deckPile')); for (let i = 0; i < Math.min(2, e.drew); i++) fly(cardBack('mini'), from, to, { delay: at + i * 90, dur: 360, rot: 12 }); }
+        break;
+      case 'place': {
+        const from = srcOf(e.pid);
+        run(() => { const to = groupEl(e.pid, e.g) || boardEl(e.pid); fly(cardHtml(e.card, { mini: true }), from, rectOf(to), { rot: -6 }); setTimeout(() => { stamp(to); sfx.place(); }, 340); });
+        break;
+      }
+      case 'bank': {
+        const from = srcOf(e.pid);
+        run(() => { const to = bankEl(e.pid); fly(bankNote(e.v), from, rectOf(to), { rot: 10, arc: 40 }); setTimeout(() => { stamp(to); sfx.coin(); }, 340); });
+        break;
+      }
+      case 'rent':
+      case 'action':
+      case 'payday': {
+        const from = srcOf(e.pid);
+        const k = e.k === 'payday' ? 'payday' : e.k === 'action' ? e.card : null;
+        run(() => {
+          const disc = $('#discPile');
+          fly(k ? cardHtml(k) : `<div class="card t-rent mini"><div class="c-band">${esc(t('t_rent'))}</div><span class="c-ic">💰</span><b class="c-nm">${e.amount}M</b></div>`, from, rectOf(disc), { rot: 8, dur: 380, cls: 'big' });
+          setTimeout(() => { stamp(disc); ui('stamp'); }, 360);
+          if (d && d[1] && e.k !== 'action') sfx[d[1]]?.();
+          if (e.k === 'action') sfx.deal();
+          (e.targets || []).forEach((x) => setTimeout(() => stamp(boardEl(x), 'aim'), 460));
+        });
+        break;
+      }
+      case 'upgrade':
+        run(() => { const to = groupEl(e.pid, e.g); fly(`<span class="up big">${actIcon(e.card)}</span>`, srcOf(e.pid), rectOf(to), { rot: -10 }); setTimeout(() => { stamp(to); sfx.place(); }, 400); });
+        break;
+      case 'veto':
+        run(() => { sticker(`✋ ${actName('veto')}!`, boardEl(e.pid), 'veto'); sfx.veto(); stamp(boardEl(e.pid), 'shake'); });
+        break;
+      case 'blocked':
+        run(() => sfx.veto());
+        break;
+      case 'paid': {
+        const n = Math.max(1, Math.min(5, (e.cards || []).length));
+        run(() => {
+          const from = rectOf(bankEl(e.pid) || boardEl(e.pid));
+          const to = rectOf(bankEl(e.to) || boardEl(e.to));
+          (e.cards || ['m1']).slice(0, n).forEach((k, i) => { const v = cardInfo(k).v || 1; fly(cardInfo(k).type === 'money' || cardInfo(k).type === 'action' || cardInfo(k).type === 'rent' ? bankNote(v) : cardHtml(k, { mini: true }), from, to, { delay: i * 110, dur: 460, rot: (i % 2 ? 1 : -1) * 18, arc: 50 }); });
+          sfx.rent();
+          setTimeout(() => stamp(bankEl(e.to)), 460 + n * 110);
+        });
+        delay += n * 80;
+        break;
+      }
+      case 'took':
+        run(() => {
+          const vb = boardEl(e.from);
+          stamp(vb, 'yank');
+          tear(vb);
+          const to = groupEl(e.pid, e.g) || boardEl(e.pid);
+          fly(cardHtml(e.card, { mini: true }), rectOf(vb), rectOf(to), { rot: 25, dur: 520, arc: 90, cls: 'stolen' });
+          sfx.steal();
+          setTimeout(() => stamp(to), 520);
+        });
+        delay += 200;
+        break;
+      case 'swapped':
+        run(() => {
+          const a = boardEl(e.pid);
+          const b = boardEl(e.with);
+          tear(a); tear(b);
+          fly(cardHtml(e.take, { mini: true }), rectOf(b), rectOf(a), { rot: -20, dur: 520, cls: 'stolen' });
+          fly(cardHtml(e.give, { mini: true }), rectOf(a), rectOf(b), { rot: 20, dur: 520, arc: -60 });
+          sfx.steal();
+        });
+        delay += 200;
+        break;
+      case 'takeover':
+        run(() => {
+          titleCard({ icon: '🏴', title: t('tc_takeover'), sub: t('l_takeover', { a: nm(e.pid), b: nm(e.from), g: gName(e.g) }), tone: 'danger' });
+          const vb = boardEl(e.from);
+          stamp(vb, 'yank');
+          tear(vb);
+          const to = groupEl(e.pid, e.g) || boardEl(e.pid);
+          for (let i = 0; i < Math.min(3, e.n || 3); i++) fly(cardHtml(`p:${e.g}:${i % G[e.g].size}`, { mini: true }), rectOf(vb), rectOf(to), { delay: i * 120, rot: 20 + i * 6, dur: 560, cls: 'stolen' });
+          sfx.steal();
+        });
+        delay += 300;
+        break;
+      case 'reshuffle':
+        run(() => { stamp($('#deckPile'), 'shuffle'); sfx.deal(); });
+        break;
+      default:
+        if (d && d[1] && sfx[d[1]]) run(() => sfx[d[1]]());
+    }
+    delay += 140;
+    if (delay > 1400) delay = 1400;
+  }
+  if (line) setHtml($('.log-slip'), app.lines.map((l) => `<p>${esc(l)}</p>`).join(''));
+}
 
 function pickList(title, items, cb, { sub = '' } = {}) {
-  const card = modal(`<h3>${title}</h3>${sub ? `<p class="muted">${sub}</p>` : ''}<div class="pick-list">${items.map((it, i) => `<button class="pick ${it.disabled ? 'off' : ''}" data-i="${i}" ${it.disabled ? 'disabled' : ''}>${it.html}</button>`).join('')}</div><div class="modal-actions"><button class="btn ghost" data-close>Cancel</button></div>`, { wide: items.length > 6 });
-  card.querySelectorAll('[data-i]').forEach((b) => b.addEventListener('click', () => { const it = items[Number(b.dataset.i)]; closeModal(); cb(it.v); }));
+  const card = modal(`<h2>${esc(title)}</h2>${sub ? `<p class="muted">${esc(sub)}</p>` : ''}<div class="pick-list">${items.map((it, i) => `<button class="pick ${it.disabled ? 'off' : ''}" data-i="${i}" ${it.disabled ? 'disabled' : ''}>${it.html}</button>`).join('')}</div><div class="sh-actions"><button class="pp-btn ghost" data-close>${esc(t('cancel'))}</button></div>`, { wide: items.length > 4 });
+  card.querySelectorAll('[data-i]').forEach((b) => b.addEventListener('click', () => { const it = items[Number(b.dataset.i)]; closeModal(); ui('tap'); cb(it.v); }));
 }
 
-const playerItem = (p, note = '') => ({ v: p.id, html: `<span class="pav" style="--c:${esc(p.color)}">${esc(p.emoji)}</span><span><b>${esc(p.name)}</b><small>${note}</small></span>` });
+function targetTile(p, noteText) {
+  return `<span class="tgt-board" style="--c:${esc(p.color)}"><i class="pin"></i>${av(p, 'sm')}<span class="tgt-t"><b>${esc(rawName(p))}</b><small>${esc(noteText)}</small><span class="ob-groups">${groupPips(p)}</span></span><span class="xh">🎯</span></span>`;
+}
 
-function pickTarget(title, cb, filter = () => true, note = (p) => `💰 ${p.worth}M · 🏙️ ${p.sets.length} sets`) {
+function pickTarget(title, cb, filter = () => true, noteFn = (p) => t('targetNote', { m: p.worth, s: p.sets.length })) {
   const others = app.pub.order.filter((id) => id !== app.me.key).map(P).filter(Boolean);
-  const items = others.map((p) => ({ ...playerItem(p, note(p)), disabled: !filter(p) }));
-  if (!items.some((x) => !x.disabled)) { toast('Nobody can be targeted with that right now.', 'bad'); return; }
+  const items = others.map((p) => ({ v: p.id, html: targetTile(p, noteFn(p)), disabled: !filter(p) }));
+  if (!items.some((x) => !x.disabled)) { toast(t('nobody')); sfx.bad(); return; }
+  items.sort((a, b) => a.disabled - b.disabled);
   pickList(title, items, cb);
 }
 
-function cardMenu(id) {
+function pickCity(pid, title, cb) {
+  const p = P(pid);
+  const locked = lockedIds(p);
+  const items = p.table.map((e) => ({ v: e.id, disabled: locked.has(e.id), html: `${cardHtml(e.k, { mini: true })}<small>${esc(locked.has(e.id) ? t('inSet') : gName(e.g))}</small>` }));
+  pickList(title, items, cb);
+}
+
+function cardMenu(id, slotEl) {
   const pub = app.pub;
   const c = app.hand.find((x) => x.id === id);
   if (!c) return;
@@ -505,224 +889,247 @@ function cardMenu(id) {
   const i = cardInfo(c.k);
   const opts = [];
   const left = PLAYS - pub.plays;
-  if (i.type === 'prop') opts.push({ label: `🏙️ Place in ${G[i.g].name} (${Math.min(gCount(me, i.g) + 1, G[i.g].size)}/${G[i.g].size})`, run: () => act('play', { id, g: i.g }) });
-  if (i.type === 'wild') for (const g of i.gs) if (!i.any || gCount(me, g)) opts.push({ label: `🔀 Place as ${G[g].name} (${Math.min(gCount(me, g) + 1, G[g].size)}/${G[g].size})`, run: () => act('play', { id, g }) });
-  if (i.type === 'wild' && i.any && !opts.length) for (const g of GROUPS) opts.push({ label: `🔀 Place as ${g.name}`, run: () => act('play', { id, g: g.id }) });
+  const go = (fn) => () => { if (slotEl?.isConnected) app.playFrom = { r: rectOf(slotEl), at: performance.now() }; fn(); };
+  const cnt = (g) => ({ a: Math.min(gCount(me, g) + 1, G[g].size), b: G[g].size });
+  if (i.type === 'prop') opts.push({ label: t('o_place', { g: gName(i.g), ...cnt(i.g) }), run: go(() => act('play', { id, g: i.g })) });
+  if (i.type === 'wild') for (const g of i.gs) if (!i.any || gCount(me, g)) opts.push({ label: t('o_placeAs', { g: gName(g), ...cnt(g) }), run: go(() => act('play', { id, g })) });
+  if (i.type === 'wild' && i.any && !opts.length) for (const g of GROUPS) opts.push({ label: t('o_placeAs', { g: gName(g.id), ...cnt(g.id) }), run: go(() => act('play', { id, g: g.id })) });
   if (i.type === 'rent') {
     const dbl = app.hand.find((x) => x.k === 'double');
     for (const g of i.gs) {
       const r = rentFor(me, g);
       if (!r) continue;
-      const go = (double) => (i.any ? pickTarget(`Who pays ${money(r * (double ? 2 : 1))} rent?`, (t) => act('play', { id, g, target: t, double })) : act('play', { id, g, double }));
-      opts.push({ label: `💰 Charge ${money(r)} for ${G[g].name}${i.any ? ' (one player)' : ' (everyone)'}`, run: () => go(undefined) });
-      if (dbl && left >= 2) opts.push({ label: `✖️ Double Up: charge ${money(r * 2)} for ${G[g].name} (uses 2 plays)`, run: () => go(dbl.id) });
+      const fire = (double) => (i.any ? pickTarget(t('whoPays', { m: r * (double ? 2 : 1) }), (tg) => go(() => act('play', { id, g, target: tg, double }))()) : go(() => act('play', { id, g, double }))());
+      opts.push({ label: t('o_rent', { g: gName(g), m: r, who: t(i.any ? 'o_rentOne' : 'o_rentAll') }), run: () => fire(undefined) });
+      if (dbl && left >= 2) opts.push({ label: t('o_rentDouble', { g: gName(g), m: r * 2 }), run: () => fire(dbl.id) });
     }
-    if (!opts.length) opts.push({ label: 'You own no city of these colours yet', disabled: true });
+    if (!opts.length) opts.push({ label: t('o_noRent'), disabled: true });
   }
   if (i.type === 'action') {
     switch (c.k) {
-      case 'payday': opts.push({ label: '💸 Draw 2 cards', run: () => act('play', { id }) }); break;
-      case 'house': opts.push({ label: '🎁 Everyone pays me 2M', run: () => act('play', { id }) }); break;
-      case 'debt': opts.push({ label: '🧾 Make one player pay 5M', run: () => pickTarget('Who pays you 5M?', (t) => act('play', { id, target: t })) }); break;
-      case 'swipe': opts.push({ label: '🫳 Take one city', run: () => pickTarget('Swipe from whom?', (t) => pickCity(t, 'Which city?', (take) => act('play', { id, target: t, take })), (p) => p.table.some((e) => !lockedIds(p).has(e.id))) }); break;
+      case 'payday': opts.push({ label: t('o_payday'), run: go(() => act('play', { id })) }); break;
+      case 'house': opts.push({ label: t('o_house'), run: go(() => act('play', { id })) }); break;
+      case 'debt': opts.push({ label: t('o_debt'), run: () => pickTarget(t('whoPays5'), (tg) => go(() => act('play', { id, target: tg }))()) }); break;
+      case 'swipe': opts.push({ label: t('o_swipe'), run: () => pickTarget(t('swipeWho'), (tg) => pickCity(tg, t('whichCity'), (take) => go(() => act('play', { id, target: tg, take }))()), (p) => p.table.some((e) => !lockedIds(p).has(e.id))) }); break;
       case 'swap': opts.push({
-        label: '🔁 Swap a city', run: () => {
+        label: t('o_swap'), run: () => {
           const mineFree = me.table.filter((e) => !lockedIds(me).has(e.id));
-          if (!mineFree.length) { toast('You need a city outside a complete set to swap.', 'bad'); return; }
-          pickTarget('Swap with whom?', (t) => pickCity(t, 'Which of their cities?', (take) => pickCity(app.me.key, 'Which of yours do you give?', (give) => act('play', { id, target: t, take, give }))), (p) => p.table.some((e) => !lockedIds(p).has(e.id)));
+          if (!mineFree.length) { toast(t('needLoose')); sfx.bad(); return; }
+          pickTarget(t('swapWho'), (tg) => pickCity(tg, t('theirCity'), (take) => pickCity(app.me.key, t('yourCity'), (give) => go(() => act('play', { id, target: tg, take, give }))())), (p) => p.table.some((e) => !lockedIds(p).has(e.id)));
         },
       }); break;
       case 'takeover': opts.push({
-        label: '🏴 Take a complete set', run: () => pickTarget('Take over whom?', (t) => {
-          const p = P(t);
-          pickList('Which set?', p.sets.map((g) => ({ v: g, html: `<span class="sw" style="--g:${G[g].color}"></span><b>${esc(G[g].name)}</b><small>rent ${rentFor(p, g)}M</small>` })), (g) => act('play', { id, target: t, g }));
-        }, (p) => p.sets.length > 0, (p) => `${p.sets.length} complete set${p.sets.length === 1 ? '' : 's'}`),
+        label: t('o_takeover'), run: () => pickTarget(t('takeWho'), (tg) => {
+          const p = P(tg);
+          pickList(t('whichSet'), p.sets.map((g) => ({ v: g, html: `<span class="sw" style="--g:${G[g].color}"></span><span class="tgt-t"><b>${esc(gName(g))}</b><small>${esc(t('rentTag', { n: rentFor(p, g) }))}</small></span>` })), (g) => go(() => act('play', { id, target: tg, g }))());
+        }, (p) => p.sets.length > 0, (p) => t('targetSets', { s: p.sets.length })),
       }); break;
       case 'sky':
       case 'term': {
         const ok = me.sets.filter((g) => !G[g].noUp && (c.k === 'sky' ? me.ups[g]?.sky == null : me.ups[g]?.sky != null && me.ups[g]?.term == null));
-        for (const g of ok) opts.push({ label: `${ACTIONS[c.k].icon} Build on ${G[g].name} (+${c.k === 'sky' ? 3 : 4}M rent)`, run: () => act('play', { id, g }) });
-        if (!ok.length) opts.push({ label: c.k === 'sky' ? 'Needs a complete set (not Airports/Utilities)' : 'Needs a set with a Skyscraper', disabled: true });
+        for (const g of ok) opts.push({ label: t('o_build', { i: actIcon(c.k), g: gName(g), n: c.k === 'sky' ? 3 : 4 }), run: go(() => act('play', { id, g })) });
+        if (!ok.length) opts.push({ label: t(c.k === 'sky' ? 'o_needSet' : 'o_needSky'), disabled: true });
         break;
       }
-      case 'veto': opts.push({ label: '✋ Keep it: it pops up when someone acts against you', disabled: true }); break;
-      case 'double': opts.push({ label: '✖️ Play it together with a rent card', disabled: true }); break;
+      case 'veto': opts.push({ label: t('o_veto'), disabled: true }); break;
+      case 'double': opts.push({ label: t('o_double'), disabled: true }); break;
       default: break;
     }
   }
-  if (i.type !== 'prop' && i.type !== 'wild') opts.push({ label: `🏦 Bank it as ${money(i.v)}`, run: () => act('play', { id, as: 'bank' }) });
-  const card = modal(`<div class="menu-card">${cardHtml(c.k)}</div><div class="menu-opts">${opts.map((o, n) => `<button class="btn ${o.disabled ? 'ghost' : n === 0 ? 'gold' : 'blue'}" data-o="${n}" ${o.disabled ? 'disabled' : ''}>${esc(o.label)}</button>`).join('')}<button class="btn ghost" data-close>Cancel</button></div>`, { tag: 'menu' });
-  card.querySelectorAll('[data-o]').forEach((b) => b.addEventListener('click', () => { const o = opts[Number(b.dataset.o)]; closeModal(); sfx.tap(); o.run(); }));
+  if (i.type !== 'prop' && i.type !== 'wild') opts.push({ label: t('o_bank', { m: i.v }), run: go(() => act('play', { id, as: 'bank' })), bank: true });
+  const card = modal(`<div class="menu-card">${cardHtml(c.k, { cls: 'hero' })}</div><div class="menu-opts">${opts.map((o, n) => `<button class="pp-btn wide ${o.disabled ? 'ghost' : o.bank ? 'ghost bankbtn' : n === 0 ? 'primary' : ''}" data-o="${n}" ${o.disabled ? 'disabled' : ''}>${esc(o.label)}</button>`).join('')}<button class="pp-btn ghost wide" data-close>${esc(t('cancel'))}</button></div>`, { tag: 'card:' + id });
+  card.querySelectorAll('[data-o]').forEach((b) => b.addEventListener('click', () => { const o = opts[Number(b.dataset.o)]; closeModal(); ui('tap'); o.run(); }));
 }
 
-function pickCity(pid, title, cb) {
-  const p = P(pid);
-  const locked = lockedIds(p);
-  const items = p.table.map((e) => ({ v: e.id, disabled: locked.has(e.id), html: `${cardHtml(e.k, { cls: 'mini', mini: true })}<small>${locked.has(e.id) ? 'in a complete set' : esc(G[e.g].name)}</small>` }));
-  pickList(title, items, cb);
-}
-
-function oppDetail(pid) {
+function boardSheet(pid) {
   const p = P(pid);
   if (!p) return;
-  const sets = GROUPS.filter((g) => gCount(p, g.id)).map((g) => `<div class="set ${gComplete(p, g.id) ? 'full' : ''}" style="--g:${g.color}"><div class="set-head"><b>${esc(g.name)}</b><span>${Math.min(gCount(p, g.id), g.size)}/${g.size}</span><span class="safety">${gComplete(p, g.id) ? '🔒 safe from Swipe/Swap · 🏴 Takeover target' : '🫳 can be swiped'}</span><span class="rent">rent ${rentFor(p, g.id)}M</span></div><div class="set-cards">${p.table.filter((e) => e.g === g.id).map((e) => cardHtml(e.k, { cls: 'mini', mini: true })).join('')}${p.ups[g.id]?.sky != null ? '<span class="up">🏢</span>' : ''}${p.ups[g.id]?.term != null ? '<span class="up">🛫</span>' : ''}</div></div>`).join('');
-  modal(`<h3><span class="pav" style="--c:${esc(p.color)}">${esc(p.emoji)}</span> ${esc(p.name)}</h3><p class="muted">🏙️ ${p.sets.length} complete · 💰 ${p.worth}M in the bank (${p.bank.map((b) => cardInfo(b.k).v + 'M').join(', ') || 'empty'}) · 🂠 ${p.hand} in hand</p><div class="sets">${sets || '<p class="muted">No cities yet.</p>'}</div><div class="modal-actions"><button class="btn gold" data-close>Close</button></div>`, { wide: true });
+  const notes = p.bank.map((b) => cardInfo(b.k).v + 'M').join(' · ');
+  const safety = GROUPS.filter((g) => gCount(p, g.id)).map((g) => `<li><span class="sw" style="--g:${g.color}"></span>${esc(gName(g.id))}: ${esc(gComplete(p, g.id) ? t('safeSet') : t('looseSet'))}</li>`).join('');
+  modal(`<div class="bs-head">${av(p)}<div><h2>${esc(rawName(p))}</h2><p class="muted">★ ${esc(t('setsOf', { n: p.sets.length, g: goal() }))} · ✉ ${p.worth}M · 🂠 ${p.hand}</p></div></div>
+    <div class="myboard sheetboard"><div class="mb-body"><div class="cols">${colsHtml(p) || `<p class="empty-note">${esc(t('noCities'))}</p>`}</div>${envelopeHtml(p)}</div></div>
+    ${notes ? `<p class="muted">${esc(t('bank'))}: ${esc(notes)}</p>` : ''}
+    ${safety ? `<ul class="safety">${safety}</ul>` : ''}
+    <div class="sh-actions"><button class="pp-btn primary" data-close>${esc(t('close'))}</button></div>`, { wide: true });
 }
 
 function stagePrompts() {
   const pub = app.pub;
   const pd = pub.pending;
-  if (pub.phase !== 'play') { if (['react', 'pay', 'discard'].includes(app.modalFor)) closeModal(); return; }
+  const tag = modalTag();
+  if (pub.phase !== 'play') { if (tag && /^(react|pay|discard)/.test(tag)) closeModal(); return; }
   const me = app.me.key;
   if (pub.stage === 'react' && pd) {
     const vetoes = app.hand.filter((c) => c.k === 'veto').length;
     const imTarget = pd.targets.includes(me) && pd.chain[me] % 2 === 0;
     const counters = pd.by === me ? pd.targets.filter((x) => pd.chain[x] % 2 === 1) : [];
     const key = `react:${pub.turnId}`;
-    if (app.modalFor === key) return;
+    if (tag === key) return;
     if (imTarget) {
-      const what = pd.a === 'rent' ? `charges you <b>${money(pd.amount)}</b> rent` : pd.a === 'charge' ? `wants <b>${money(pd.amount)}</b> from you` : pd.a === 'swipe' ? `wants to swipe your <b>${esc(cardInfo(pd.take).name)}</b>` : pd.a === 'swap' ? `wants your <b>${esc(cardInfo(pd.take).name)}</b> for their <b>${esc(cardInfo(pd.give).name)}</b>` : `wants your whole <b>${esc(G[pd.g].name)}</b> set`;
-      const card = modal(`<h3>${pd.chain[me] ? 'They vetoed your Veto!' : 'Incoming!'}</h3><p>${nameOf(pd.by)} ${what}.</p><div class="menu-opts">${vetoes ? `<button class="btn gold" data-veto>✋ Veto it (${vetoes} in hand)</button>` : '<p class="muted">You have no Veto card.</p>'}<button class="btn ghost" data-close>Let it happen</button></div>`, { tag: key });
+      const who = nm(pd.by);
+      const what = pd.a === 'rent' ? t('w_rent', { name: who, m: pd.amount }) : pd.a === 'charge' ? t('w_charge', { name: who, m: pd.amount }) : pd.a === 'swipe' ? t('w_swipe', { name: who, c: cardName(pd.take) }) : pd.a === 'swap' ? t('w_swap', { name: who, c: cardName(pd.take), g: cardName(pd.give) }) : t('w_takeover', { name: who, s: gName(pd.g) });
+      const shown = pd.a === 'swipe' || pd.a === 'swap' ? cardHtml(pd.take, { mini: true }) : pd.k ? cardHtml(pd.k, { mini: true }) : '';
+      const card = modal(`<div class="alert-head"><span class="alert-ic">🎯</span><h2>${esc(pd.chain[me] ? t('vetoedBack') : t('incoming'))}</h2></div><div class="alert-body">${shown}<p>${esc(what)}</p></div><div class="menu-opts">${vetoes ? `<button class="pp-btn primary wide big" data-veto>${esc(t('vetoIt', { n: vetoes }))}</button>` : `<p class="muted">${esc(t('noVeto'))}</p>`}<button class="pp-btn ghost wide" data-close>${esc(t('letIt'))}</button></div>`, { tag: key });
       card.querySelector('[data-veto]')?.addEventListener('click', () => { closeModal(); sfx.veto(); act('veto'); });
-      if (vetoes) buzz([60, 40, 60]);
+      buzz(vetoes ? [60, 40, 60] : 40);
       return;
     }
     if (counters.length && vetoes) {
-      const card = modal(`<h3>Vetoed!</h3><p>${counters.map(nameOf).join(', ')} vetoed your action. Veto back?</p><div class="menu-opts">${counters.map((x) => `<button class="btn gold" data-for="${esc(x)}">✋ Veto ${nameOf(x)}</button>`).join('')}<button class="btn ghost" data-close>Accept it</button></div>`, { tag: key });
+      const card = modal(`<div class="alert-head"><span class="alert-ic">✋</span><h2>${esc(t('vetoed'))}</h2></div><p>${esc(t('vetoedBy', { names: counters.map(nm).join(', ') }))}</p><div class="menu-opts">${counters.map((x) => `<button class="pp-btn primary wide" data-for="${esc(x)}">${esc(t('vetoFor', { name: nm(x) }))}</button>`).join('')}<button class="pp-btn ghost wide" data-close>${esc(t('accept'))}</button></div>`, { tag: key });
       card.querySelectorAll('[data-for]').forEach((b) => b.addEventListener('click', () => { closeModal(); sfx.veto(); act('veto', { for: b.dataset.for }); }));
       return;
     }
-    if (app.modalFor?.startsWith('react:')) closeModal();
+    if (tag?.startsWith('react:')) closeModal();
     return;
   }
-  if (app.modalFor?.startsWith('react:')) closeModal();
+  if (tag?.startsWith('react:')) closeModal();
   if (pub.stage === 'pay' && pd?.debts?.[me] != null) {
-    if (app.modalFor === 'pay') return;
+    if (modalTag() === 'pay') return;
     payModal(pd.debts[me], pd.by);
     return;
   }
-  if (app.modalFor === 'pay') closeModal();
+  if (modalTag() === 'pay') closeModal();
   if (pub.stage === 'discard' && pub.turn === me) {
-    if (app.modalFor === 'discard') return;
+    if (modalTag() === 'discard') return;
     discardModal(app.hand.length - HAND_MAX);
     return;
   }
-  if (app.modalFor === 'discard') closeModal();
+  if (modalTag() === 'discard') closeModal();
 }
 
 function payModal(owed, to) {
   const me = P(app.me.key);
   const items = [
-    ...me.bank.map((b) => ({ id: b.id, k: b.k, v: cardInfo(b.k).v, where: 'bank' })),
-    ...me.table.filter((e) => cardInfo(e.k).v > 0).map((e) => ({ id: e.id, k: e.k, v: cardInfo(e.k).v, where: G[e.g].name })),
-    ...Object.values(me.ups).flatMap((u) => [u.sky, u.term].filter((x) => x != null)).map((id) => ({ id, k: '?', v: 0, where: 'upgrade' })),
+    ...me.bank.map((b) => ({ id: b.id, k: b.k, v: cardInfo(b.k).v, where: t('bank') })),
+    ...me.table.filter((e) => cardInfo(e.k).v > 0).map((e) => ({ id: e.id, k: e.k, v: cardInfo(e.k).v, where: gName(e.g) })),
+    ...Object.values(me.ups).flatMap((u) => [u.sky, u.term].filter((x) => x != null)).map((id) => ({ id, k: '?', v: 0, where: t('payUp') })),
   ];
   const sel = new Set();
-  let sum = 0;
-  const bankItems = items.filter((x) => x.where === 'bank');
+  const bankItems = items.filter((x) => x.where === t('bank'));
   const cover = bestCover(bankItems.map((x) => x.v), owed);
   if (cover) cover.forEach((i) => sel.add(bankItems[i].id));
-  else for (const it of bankItems) { sel.add(it.id); sum += it.v; }
+  else for (const it of bankItems) sel.add(it.id);
   const total = items.reduce((a, x) => a + x.v, 0);
-  const card = modal(`<h3>Pay ${nameOf(to)} ${money(owed)}</h3><p class="muted">Pick cards from your bank or cities. No change is given.</p><div class="pay-list">${items.map((it) => `<button class="pay-item" data-id="${it.id}">${it.k === '?' ? '<span class="chip">🏢</span>' : cardHtml(it.k, { cls: 'mini', mini: true })}<small>${esc(it.where)}</small></button>`).join('')}</div><div class="modal-actions"><span id="paySum" class="muted"></span><button class="btn gold" id="payGo">Pay</button></div>`, { tag: 'pay', lock: true, wide: true });
+  const card = modal(`<div class="alert-head"><span class="alert-ic">✉</span><h2>${esc(t('payTitle', { name: nm(to), m: owed }))}</h2></div><p class="muted">${esc(t('payHint'))}</p><div class="pay-list">${items.map((it) => `<button class="pay-item" data-id="${it.id}">${it.k === '?' ? '<span class="up big">🏢</span>' : cardInfo(it.k).type === 'money' ? bankNote(it.v, 'pay') : cardHtml(it.k, { mini: true })}<small>${esc(it.where)}</small></button>`).join('')}</div><div class="pay-foot"><span id="paySum" class="muted"></span><button class="pp-btn primary" id="payGo">${esc(t('payGo'))}</button></div>`, { tag: 'pay', lock: true, wide: true });
   const upd = () => {
     let s2 = 0;
     card.querySelectorAll('.pay-item').forEach((b) => { const on = sel.has(Number(b.dataset.id)); b.classList.toggle('on', on); if (on) s2 += items.find((x) => x.id === Number(b.dataset.id)).v; });
-    card.querySelector('#paySum').textContent = `Selected ${money(s2)} of ${money(owed)}`;
+    card.querySelector('#paySum').textContent = t('paySel', { a: s2, b: owed });
     card.querySelector('#payGo').disabled = !(s2 >= owed || s2 >= total);
   };
-  card.querySelectorAll('.pay-item').forEach((b) => b.addEventListener('click', () => { const id = Number(b.dataset.id); if (sel.has(id)) sel.delete(id); else sel.add(id); sfx.tap(); upd(); }));
-  card.querySelector('#payGo').addEventListener('click', () => { closeModal(); act('pay', { ids: [...sel] }); sfx.coin(); });
+  card.querySelectorAll('.pay-item').forEach((b) => b.addEventListener('click', () => { const id = Number(b.dataset.id); if (sel.has(id)) sel.delete(id); else sel.add(id); ui('tap'); upd(); }));
+  card.querySelector('#payGo').addEventListener('click', () => { closeModal(); act('pay', { ids: [...sel] }); });
   upd();
 }
 
 function discardModal(n) {
   const sel = new Set();
-  const card = modal(`<h3>Too many cards</h3><p class="muted">You can keep ${HAND_MAX}. Pick ${n} to discard.</p><div class="pay-list">${app.hand.map((c) => `<button class="pay-item" data-id="${c.id}">${cardHtml(c.k, { cls: 'mini', mini: true })}</button>`).join('')}</div><div class="modal-actions"><button class="btn gold" id="discGo" disabled>Discard</button></div>`, { tag: 'discard', lock: true, wide: true });
+  const card = modal(`<h2>${esc(t('discTitle'))}</h2><p class="muted">${esc(t('discHint', { max: HAND_MAX, n }))}</p><div class="pay-list">${app.hand.map((c) => `<button class="pay-item" data-id="${c.id}">${cardHtml(c.k, { mini: true })}</button>`).join('')}</div><div class="pay-foot"><span></span><button class="pp-btn primary" id="discGo" disabled>${esc(t('discGo'))}</button></div>`, { tag: 'discard', lock: true, wide: true });
   const upd = () => { card.querySelectorAll('.pay-item').forEach((b) => b.classList.toggle('on', sel.has(Number(b.dataset.id)))); card.querySelector('#discGo').disabled = sel.size !== n; };
-  card.querySelectorAll('.pay-item').forEach((b) => b.addEventListener('click', () => { const id = Number(b.dataset.id); if (sel.has(id)) sel.delete(id); else if (sel.size < n) sel.add(id); upd(); }));
+  card.querySelectorAll('.pay-item').forEach((b) => b.addEventListener('click', () => { const id = Number(b.dataset.id); if (sel.has(id)) sel.delete(id); else if (sel.size < n) sel.add(id); ui('tap'); upd(); }));
   card.querySelector('#discGo').addEventListener('click', () => { closeModal(); act('discard', { ids: [...sel] }); });
 }
 
-function showWin() {
+function ranking() {
+  const pub = app.pub;
+  return pub.order.map(P).filter(Boolean).sort((a, b) => (b.id === pub.winner) - (a.id === pub.winner) || b.sets.length - a.sets.length || b.worth - a.worth);
+}
+
+function renderResults() {
   const pub = app.pub;
   if (!pub || pub.phase !== 'over') return;
+  if (modalTag() !== null && modalTag() !== 'menu') closeModal();
+  app.resultsFor = pub.round;
   const w = P(pub.winner);
-  const mine = pub.winner === app.me.key;
-  sfx.win();
-  const ranks = pub.order.map(P).filter(Boolean).sort((a, b) => b.sets.length - a.sets.length || b.worth - a.worth);
-  const card = modal(`<div class="win">
-      <div class="win-stage"><div class="win-rays"></div><div class="win-crown">👑</div><div class="win-av" style="--c:${esc(w?.color || '#ffd35a')}">${esc(w?.emoji || '🏆')}</div></div>
-      <h2>${mine ? 'YOU WIN!' : `${esc(w?.name || '?')} WINS!`}</h2>
-      <p class="muted">${w ? w.sets.map((g) => `<span class="sw" style="--g:${G[g].color}"></span>${esc(G[g].name)}`).join(' · ') : ''}</p>
-      <div class="standings">${ranks.map((p, i) => `<div><b>#${i + 1}</b><span class="pav" style="--c:${esc(p.color)}">${esc(p.emoji)}</span><span>${esc(p.name)}</span><span class="grow"></span><span class="muted">🏙️ ${p.sets.length} · 💰 ${p.worth}M · 🏆 ${p.wins}</span></div>`).join('')}</div>
-      <div class="modal-actions">${isHost() ? '<button class="btn ghost" data-action="tolobby">Lobby</button><button class="btn gold" data-action="again">🔁 Play again</button>' : '<button class="btn gold" data-close>Nice</button>'}</div></div>`, { tag: 'win', wide: true });
-  const $c = (s) => card.querySelector(s);
-  gsap.timeline()
-    .fromTo($c('.win-rays'), { scale: 0.2, opacity: 0, rotation: -30 }, { scale: 1, opacity: 1, rotation: 0, duration: 1.2, ease: 'expo.out' }, 0)
-    .fromTo($c('.win-av'), { y: 60, scale: 0.6, opacity: 0 }, { y: 0, scale: 1, opacity: 1, duration: 0.6, ease: 'back.out(2)' }, 0.1)
-    .fromTo($c('.win-crown'), { y: -140, opacity: 0, rotation: -15 }, { y: 0, opacity: 1, rotation: 0, duration: 0.5, ease: 'power3.in' }, 0.5)
-    .fromTo($c('.win-av'), { scaleY: 1 }, { scaleY: 0.88, duration: 0.08, yoyo: true, repeat: 1 }, 1.0)
-    .fromTo(card.querySelectorAll('.standings > div'), { x: -20, opacity: 0 }, { x: 0, opacity: 1, stagger: 0.05, duration: 0.3 }, 1.0);
+  const rk = ranking();
+  const pod = [rk[1], rk[0], rk[2]];
+  const places = [2, 1, 3];
+  setHtml($('#results'), `
+    <div class="pp-podium">${pod.map((p, i) => (p ? `<div class="pd p${places[i]}">${places[i] === 1 ? '<span class="crown">👑</span>' : ''}${av(p)}<span class="nm">${esc(rawName(p))}</span><div class="blk">${places[i]}</div></div>` : '')).join('')}</div>
+    <div class="sh-hero"><div class="hero-ic">🏆</div><h2>${esc(pub.winner === app.me.key ? t('tc_winYou') : t('tc_win', { name: rawName(w) }))}</h2>
+      <p>${esc(t('winsWith'))} ${w ? w.sets.map((g) => `<span class="set-stk" style="--g:${G[g].color}">${esc(gName(g))}</span>`).join(' ') : ''}</p></div>
+    <div class="pp-card res-list"><h3>${esc(t('ptsTitle'))}</h3>
+      <div class="res-row hd"><span></span><span></span><span>${esc(t('colSets'))}</span><span>${esc(t('colBank'))}</span><span>${esc(t('colWins'))}</span></div>
+      ${rk.map((p, i) => `<div class="res-row ${p.id === pub.winner ? 'win' : ''} ${p.id === app.me.key ? 'me' : ''}"><span class="rk">${i + 1}</span><span class="who">${av(p, 'xs')}<b>${esc(rawName(p))}</b></span><span>★ ${p.sets.length}</span><span>${p.worth}M</span><span>🏆 ${p.wins}</span></div>`).join('')}
+    </div>
+    <div class="sh-actions">${isHost() ? `<button class="pp-btn big primary" data-action="again">${esc(t('again'))}</button><button class="pp-btn big ghost" data-action="tolobby">${esc(t('toLobby'))}</button>` : `<p class="muted">${esc(t('waitNext'))}</p>`}</div>`);
+  renderTable();
+  window.scrollTo({ top: 0 });
+}
+
+function openBoard() {
+  if (!app.pub || app.pub.phase === 'lobby') return;
+  const rk = ranking();
+  modal(`<h2>${esc(t('boardTitle'))}</h2><div class="res-list"><div class="res-row hd"><span></span><span></span><span>${esc(t('colSets'))}</span><span>${esc(t('colBank'))}</span><span>${esc(t('colWins'))}</span></div>${rk.map((p, i) => `<div class="res-row ${p.id === app.me.key ? 'me' : ''}"><span class="rk">${i + 1}</span><span class="who">${av(p, 'xs')}<b>${esc(rawName(p))}</b></span><span>★ ${p.sets.length}/${goal()}</span><span>${p.worth}M</span><span>🏆 ${p.wins}</span></div>`).join('')}</div><div class="sh-actions"><button class="pp-btn primary" data-close>${esc(t('close'))}</button></div>`, { tag: 'board' });
 }
 
 function rules() {
-  modal(`<h3>How to play Deal Rush</h3>
-    <p><b>Goal:</b> be the first with complete city sets in different colours: 3 sets for up to 5 players, 4 up to 10, 5 up to 15, 6 for bigger tables.</p>
-    <ul>
-      <li>On your turn you draw 2 cards (5 if your hand was empty), then make up to <b>${PLAYS} plays</b>.</li>
-      <li>A play is: put a city on the table, bank a money or action card, or use an action.</li>
-      <li>Cities never go in the bank. Wild cities can be moved between their colours on your turn by tapping them.</li>
-      <li><b>Rent</b> cards charge for a colour you own. The amount grows with how many of that set you have, plus 🏢 Skyscraper (+3M) and 🛫 Terminal (+4M) on complete sets.</li>
-      <li>When you owe money you pick what to pay with, from your bank or your cities. No change is given. If you cannot cover it you pay everything you have.</li>
-      <li><b>✋ Veto</b> cancels an action against you. The other player can Veto your Veto.</li>
-      <li>Swipe and Swap cannot touch cities in a complete set. Hostile Takeover takes a whole complete set.</li>
-      <li>End your turn with at most ${HAND_MAX} cards in hand.</li>
-      <li>Big tables use more decks: one per 5 players.</li>
-    </ul>
-    <div class="modal-actions"><button class="btn gold" data-close>Got it</button></div>`, { wide: true });
+  modal(`<h2>❓ ${esc(t('rules'))}</h2><div class="rules">${RULES[getLang()]({ goal: app.pub ? goal() : 3, plays: PLAYS, hand: HAND_MAX })}</div><div class="rules-cards">${['p:se:2', 'm2', 'r:si:se', 'debt', 'veto'].map((k) => cardHtml(k)).join('')}</div><div class="sh-actions"><button class="pp-btn primary" data-close>${esc(t('ok'))}</button></div>`, { wide: true, tag: 'rules' });
 }
 
-function soundModal() {
-  const card = modal(`<h3>🔊 Sound</h3><label class="slider"><span>Sounds</span><input type="range" min="0" max="100" value="${Math.round(getSfxVolume() * 100)}" id="sVol"></label><div class="modal-actions"><button class="btn gold" data-close>Done</button></div>`);
+function credits() {
+  modal(`<h2>${esc(t('credits'))}</h2><p>${esc(t('creditsBody'))}</p><div class="sh-actions"><button class="pp-btn primary" data-close>${esc(t('ok'))}</button></div>`, { tag: 'credits' });
+}
+
+function openMenu() {
+  const q = qualityMode();
+  const pub = app.pub;
+  const others = isHost() && pub ? pub.players.filter((p) => p.id !== app.me.key) : [];
+  const card = modal(`<h2>☰ ${esc(t('menu'))}</h2>
+    <div class="sh-set">
+      <div class="sh-setrow"><span>${esc(t('lang'))}</span><button class="pp-btn small ghost" data-m="lang">${getLang() === 'zh' ? 'English' : '中文'}</button></div>
+      <div class="sh-setrow"><span>${esc(t('sound'))}</span><input type="range" min="0" max="100" value="${Math.round(getSfxVolume() * 100)}" id="sVol" class="vol"></div>
+      <div class="sh-setrow"><span>${esc(t('music'))}<small>${esc(t('musicNone'))}</small></span><button class="sh-tog ro" aria-disabled="true"></button></div>
+      <div><div class="sh-setrow" style="margin-bottom:6px"><span>${esc(t('quality'))}</span></div><div class="sh-seg">${['auto', 'low', 'med', 'high'].map((m) => `<button data-q="${m}" class="${q === m ? 'on' : ''}">${esc(t('q_' + m))}</button>`).join('')}</div></div>
+    </div>
+    ${isHost() && pub && pub.phase !== 'lobby' ? `<h3 class="set-h">${esc(t('hostTools'))}</h3><div class="menu-opts"><button class="pp-btn ghost wide" data-m="lobby">${esc(t('backLobby'))}</button></div><div class="kick-list">${others.map((p) => `<div class="kick-row">${av(p, 'xs')}<span>${esc(rawName(p))}${p.on || p.bot ? '' : ` <small class="muted">(${esc(t('offline'))})</small>`}</span><button class="pp-btn small ghost" data-kick="${esc(p.id)}">${esc(t('remove'))}</button></div>`).join('') || `<p class="muted">${esc(t('nobodyElse'))}</p>`}</div>` : ''}
+    <div class="sh-actions"><button class="pp-btn ghost" data-m="rules">${esc(t('rules'))}</button><button class="pp-btn danger" data-m="leave">${esc(t('leave'))}</button><button class="pp-btn primary" data-close>${esc(t('close'))}</button></div>`, { tag: 'menu' });
   card.querySelector('#sVol').addEventListener('input', (e) => setSfxVolume(e.target.value / 100));
   card.querySelector('#sVol').addEventListener('change', () => sfx.coin());
 }
 
-function hostMenu() {
-  const pub = app.pub;
-  const others = pub.players.filter((p) => p.id !== app.me.key);
-  const card = modal(`<h3>⚙️ Host controls</h3><div class="menu-opts"><button class="btn blue" data-h="lobby">↩ Back to lobby</button></div><h4>Players</h4><div class="pick-list">${others.map((p) => `<div class="kick-row"><span class="pav" style="--c:${esc(p.color)}">${esc(p.emoji)}</span><span>${esc(p.name)}${p.on ? '' : ' <small class="muted">(offline)</small>'}</span><span class="grow"></span><button class="btn small ghost" data-kick="${esc(p.id)}">Remove</button></div>`).join('') || '<p class="muted">Nobody else here.</p>'}</div><div class="modal-actions"><button class="btn gold" data-close>Close</button></div>`, { wide: true });
-  card.querySelector('[data-h="lobby"]').addEventListener('click', () => { closeModal(); app.host.act({ a: 'lobby' }); });
+function confirmLeave() {
+  modal(`<h2>${esc(t('leaveQ'))}</h2><div class="sh-actions"><button class="pp-btn ghost" data-close>${esc(t('no'))}</button><button class="pp-btn danger" data-m="leaveyes">${esc(t('yes'))}</button></div>`);
 }
 
-function chat() {
-  const card = modal(`<h3>💬 Say something</h3><input id="chatIn" maxlength="140" placeholder="Type a message"><div class="modal-actions"><button class="btn ghost" data-close>Cancel</button><button class="btn gold" id="chatGo">Send</button></div>`);
+function reactMenu() {
+  const card = modal(`<h2>${esc(t('react'))}</h2><div class="react-row">${['😂', '😱', '🤑', '😤', '🙏', '🔥', '👏', '💀'].map((e) => `<button class="sh-icon" data-react="${e}">${e}</button>`).join('')}</div><div class="sh-row"><input id="chatIn" class="pp-input grow" maxlength="140" placeholder="${esc(t('chatPh'))}"><button class="pp-btn primary" id="chatGo">${esc(t('send'))}</button></div>`, { tag: 'react' });
   const go = () => { const v = card.querySelector('#chatIn').value.trim(); if (v) send({ t: 'chat', text: v }); closeModal(); };
   card.querySelector('#chatGo').addEventListener('click', go);
   card.querySelector('#chatIn').addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
-  card.querySelector('#chatIn').focus();
 }
 
 async function share() {
   const url = inviteUrl();
-  if (navigator.share) { try { await navigator.share({ title: 'Deal Rush', text: `Join my Deal Rush room ${app.pub.code}`, url }); return; } catch { /* cancelled */ } }
+  if (navigator.share) { try { await navigator.share({ title: t('gameName'), text: `${t('inviteMsg')} ${app.code}`, url }); return; } catch { /* cancelled */ } }
   copyLink();
 }
 async function copyLink() {
-  try { await navigator.clipboard.writeText(inviteUrl()); toast('Invite link copied.', 'good'); } catch { toast(inviteUrl()); }
+  try { await navigator.clipboard.writeText(inviteUrl()); toast(t('copied')); } catch { toast(inviteUrl()); }
 }
 
-document.addEventListener('click', async (e) => {
+document.addEventListener('click', (e) => {
   unlockAudio();
-  const b = e.target.closest('[data-action], [data-emoji], [data-col], [data-kick], [data-timer], [data-react], [data-close]');
-  if (b?.dataset.close !== undefined && b.matches('[data-close]')) { closeModal(); return; }
-  if (b?.dataset.emoji) { app.me.emoji = b.dataset.emoji; saveMe(); renderHome(); return; }
-  if (b?.dataset.col) { app.me.color = b.dataset.col; saveMe(); renderHome(); return; }
-  if (b?.dataset.kick && isHost()) { app.host.act({ a: 'kick', pid: b.dataset.kick }); closeModal(); return; }
-  if (b?.dataset.timer !== undefined && isHost()) { const v = Number(b.dataset.timer); app.host.act({ a: 'settings', patch: v ? { timer: true, turnSecs: v } : { timer: false } }); return; }
-  if (b?.matches('[data-react]') && b.closest('#settings') && isHost()) { app.host.act({ a: 'settings', patch: { reactSecs: Number(b.dataset.react) } }); return; }
-  if (b?.matches('[data-react]') && b.closest('#reactBar')) { send({ t: 'react', e: b.dataset.react }); onFx({ k: 'react', from: app.me.key, e: b.dataset.react }); return; }
+  const b = e.target.closest('[data-action], [data-emoji], [data-col], [data-kick], [data-react], [data-preset], [data-set], [data-m], [data-q]');
+  if (b?.dataset.emoji) { app.me.emoji = b.dataset.emoji; saveMe(); renderHome(); ui('tap'); return; }
+  if (b?.dataset.col) { app.me.color = b.dataset.col; saveMe(); renderHome(); ui('tap'); return; }
+  if (b?.dataset.kick) { if (isHost()) { app.host.act({ a: 'kick', pid: b.dataset.kick }); if (modalTag() === 'menu') closeModal(); } return; }
+  if (b?.dataset.preset) { if (isHost()) { const pr = PRESETS.find((x) => x.id === b.dataset.preset); app.host.act({ a: 'settings', patch: pr.patch }); ui('stamp'); } return; }
+  if (b?.dataset.set) { changeSetting(b); return; }
+  if (b?.dataset.q) { setQualityMode(b.dataset.q); b.parentElement.querySelectorAll('[data-q]').forEach((x) => x.classList.toggle('on', x === b)); return; }
+  if (b?.dataset.react) { send({ t: 'react', e: b.dataset.react }); if (!isHost()) onFx({ k: 'react', from: app.me.key, e: b.dataset.react }); closeModal(); return; }
+  if (b?.dataset.m) {
+    switch (b.dataset.m) {
+      case 'copy': copyLink(); return;
+      case 'share': share(); return;
+      case 'lang': toggleLang(); return;
+      case 'rules': rules(); return;
+      case 'leave': confirmLeave(); return;
+      case 'leaveyes': closeModal(); leaveRoom(false); return;
+      case 'lobby': closeModal(); app.host?.act({ a: 'lobby' }); return;
+      default: return;
+    }
+  }
   const a = b?.dataset.action;
   if (a) {
     switch (a) {
@@ -730,54 +1137,76 @@ document.addEventListener('click', async (e) => {
       case 'join': {
         if (app.role || !needName()) return;
         const code = $('#codeIn').value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
-        if (code.length !== 5) { toast('Room codes have 5 characters.', 'bad'); return; }
+        if (code.length !== 5) { toast(t('codeLen')); return; }
         beginJoin(code);
         return;
       }
+      case 'avatar': $('#avPick').hidden = !$('#avPick').hidden; ui('tap'); return;
+      case 'randname': app.me.name = randName(); $('#nameIn').value = app.me.name; saveMe(); ui('scribble'); return;
+      case 'lang': toggleLang(); return;
       case 'resume': { const s = savedHost(); if (s) beginHost(s); return; }
       case 'forget': clearSavedHost(); renderHome(); return;
-      case 'leave': leaveRoom(false); return;
+      case 'leave': confirmLeave(); return;
       case 'rules': rules(); return;
-      case 'sound': soundModal(); return;
-      case 'hostmenu': hostMenu(); return;
-      case 'addbot': app.host?.act({ a: 'bot' }); sfx.deal(); return;
+      case 'credits': credits(); return;
+      case 'menu': openMenu(); return;
+      case 'board': openBoard(); return;
+      case 'invite': openInvite(); return;
+      case 'custom': openCustom(); return;
+      case 'togglecode': app.codeShown = !app.codeShown; if (app.pub) renderLobby(); return;
+      case 'addbot': app.host?.act({ a: 'bot' }); ui('pop'); return;
       case 'start': app.host?.act({ a: 'start' }); return;
-      case 'tolobby': closeModal(); app.host?.act({ a: 'lobby' }); return;
-      case 'again': closeModal(); app.host?.act({ a: 'again' }); return;
-      case 'copy': copyLink(); return;
-      case 'share': share(); return;
-      case 'chat': chat(); return;
-      case 'end': if (myTurn()) { act('end'); sfx.tap(); } return;
+      case 'tolobby': app.host?.act({ a: 'lobby' }); return;
+      case 'again': app.resultsFor = 0; app.host?.act({ a: 'again' }); return;
+      case 'reactmenu': reactMenu(); return;
+      case 'end': if (myTurn()) { act('end'); ui('tap'); } return;
       default: return;
     }
   }
-  const opp = e.target.closest('.opp');
-  if (opp) { oppDetail(opp.dataset.pid); return; }
-  const hc = e.target.closest('#hand .card');
+  const opp = e.target.closest('.oboard');
+  if (opp) { boardSheet(opp.dataset.pid); return; }
+  const hc = e.target.closest('#hand .hc');
   if (hc) {
-    if (!(myTurn() && app.pub.stage === 'act')) { toast(myTurn() ? 'Wait a moment…' : 'It is not your turn yet.'); return; }
-    cardMenu(Number(hc.dataset.id));
+    if (!canPlay()) { toast(myTurn() ? t('waitMoment') : t('notYourTurn')); return; }
+    ui('tap');
+    cardMenu(Number(hc.dataset.id), hc.querySelector('.card'));
     return;
   }
   const mv = e.target.closest('#mine .card.movable');
-  if (mv && myTurn() && app.pub.stage === 'act') {
+  if (mv && canPlay()) {
     const i = cardInfo(mv.dataset.k);
-    pickList('Move this wild city to…', i.gs.map((g) => ({ v: g, html: `<span class="sw" style="--g:${G[g].color}"></span><b>${esc(G[g].name)}</b>` })), (g) => act('move', { id: Number(mv.dataset.id), g }));
+    pickList(t('moveTo'), i.gs.map((g) => ({ v: g, html: `<span class="sw" style="--g:${G[g].color}"></span><b>${esc(gName(g))}</b>` })), (g) => act('move', { id: Number(mv.dataset.cid), g }));
   }
 });
 
 $('#nameIn').addEventListener('change', saveMe);
 $('#codeIn').addEventListener('keydown', (e) => { if (e.key === 'Enter') document.querySelector('[data-action="join"]').click(); });
-document.addEventListener('visibilitychange', () => { if (!document.hidden && app.pub) renderTable(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && app.pub && app.pub.phase !== 'lobby') renderTable(); });
 
-if (window.ResizeObserver) new ResizeObserver(([e]) => document.documentElement.style.setProperty('--dock-h', Math.round(e.contentRect.height + 14) + 'px')).observe($('#dock'));
+onLang(() => {
+  applyStatic();
+  renderHome();
+  $$('[id]').forEach((el) => { el._h = null; });
+  $$('.log-slip').forEach((el) => { el._h = null; });
+  if (app.pub) {
+    if (app.pub.log) app.lines = app.pub.log.map(describe).filter(Boolean).slice(-3).map((d) => d[0]);
+    if (app.pub.phase === 'lobby') renderLobby(); else { renderTable(); if (app.resultsFor) renderResults(); }
+  }
+  const reopen = { menu: openMenu, rules, board: openBoard, custom: openCustom, invite: openInvite, credits }[modalTag()];
+  if (reopen) reopen();
+  else if (/^card:/.test(modalTag() || '')) cardMenu(Number(modalTag().slice(5)));
+  else if (app.pub && /^(react:|pay$|discard$)/.test(modalTag() || '')) { closeModal(); stagePrompts(); }
+});
+
+if (window.ResizeObserver) new ResizeObserver(([e]) => document.documentElement.style.setProperty('--dock-h', Math.round(e.contentRect.height + 10) + 'px')).observe($('#dock'));
+applyStatic();
 renderHome();
-initPwa({ toast: (m, k) => toast(esc(m), k) });
+initPwa({ toast: (m) => toast(m) });
 hit('visit');
 const roomParam = (params.get('room') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
-if (roomParam && app.me.name && !params.has('nojoin')) setTimeout(() => { if (!app.role) beginJoin(roomParam); }, 50);
+if (roomParam && store('l', 'dr-me')?.name && !params.has('nojoin')) setTimeout(() => { if (!app.role) beginJoin(roomParam); }, 50);
 window.__dr = app;
 
 initFeedback({ game: 'deal-rush' });
-initVoice({ talkSelector: '.opp', me: () => app.me.key, enabled: () => !!app.pub && !!(app.host || app.client), players: () => app.pub?.players || [], toast: (m, k) => toast(esc(m), k) });
+initVoice({ talkSelector: '.vt', me: () => app.me.key, enabled: () => !!app.pub && !!(app.host || app.client), players: () => app.pub?.players || [], toast: (m) => toast(m) });
 initQuality();
