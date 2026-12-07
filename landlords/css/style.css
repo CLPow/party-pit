@@ -493,3 +493,4 @@ body.land .tabbar { display: none; }
 .q-low #side { transition: none; }
 .q-low .how-step, .q-low .sh-pre, .q-low .sh-seat { transform: none; }
 @media (prefers-reduced-motion: reduce) { .cell.flash { animation: none; } }
+@media (max-width: 600px) { .feed { font-size: 15px; line-height: 1.45; color: var(--ink); } }

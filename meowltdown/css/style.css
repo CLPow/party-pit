@@ -330,3 +330,11 @@ body.calm *, .q-low * { animation: none !important; }
 .q-low .seat, .q-low .hand .card, .q-low .sh-pre { transition: none; }
 .q-low .rc-glow { background: color-mix(in srgb, var(--heat) 30%, transparent); }
 .q-low .how-steps li, .q-low .home-card, .q-low .sh-seat, .q-low .sh-pre { transform: none; }
+@media (max-width: 600px) {
+  .ticker { left: 8px; right: 8px; bottom: 6px; align-items: flex-start; }
+  .ticker .tk:last-child { display: block; max-width: 100%; font-size: 15px; font-weight: 800; color: var(--ink); background: var(--paper-2); border: 1.5px solid var(--ink); border-radius: 8px; padding: 4px 10px; white-space: normal; line-height: 1.3; }
+  .ticker .tk.bad:last-child { background: #ffe0e7; color: #8a1534; }
+  .ticker .tk.good:last-child { background: #d7f7ec; color: #06593f; }
+  .ticker .tk.hiss:last-child { background: #ffe0ef; color: #8c0f43; }
+  .log-list .tk { font-size: 15px; }
+}

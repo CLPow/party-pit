@@ -345,7 +345,7 @@ body.tt-over .tt-wrap, body.tt-over .tt-dock { visibility: hidden; }
   .tt-board { border-radius: 10px; box-shadow: inset 0 0 0 5px var(--kraft), inset 0 0 0 7px var(--dark), var(--shadow); }
   .plane { inset: 7px; }
   .tt-feed { left: 10px; bottom: 10px; max-width: 76%; }
-  .tt-feed .fl { font-size: 11px; }
+  .tt-feed .fl { font-size: 14px; line-height: 1.35; }
   .tt-zoom { right: 10px; bottom: 10px; }
   .tt-zoom .sh-icon { width: 32px; height: 32px; }
   .tt-hand { min-height: 112px; padding-top: 14px; }

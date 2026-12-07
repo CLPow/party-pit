@@ -193,3 +193,9 @@ body.night .rolemini { border-color: #f4ead8; }
 .phonedown .pd-t { font: 800 24px/1.25 var(--display); margin-top: 10px; }
 .phonedown .pd-s { font-size: 17px; font-weight: 800; margin-top: 10px; color: var(--dim); }
 [data-hold] { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; touch-action: none; }
+@media (max-width: 600px) {
+  .feed, .loglist { font-size: 15px; color: var(--ink); line-height: 1.4; }
+  .cluelog div { font-size: 15px; }
+  .cluelog .r { font-size: 13px; }
+  .blog span { font-size: 14px; }
+}
