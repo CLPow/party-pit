@@ -148,7 +148,7 @@ html[lang=en] .sh-brand .brand-word { font-family: var(--display); }
 
 .dr-stage { padding-bottom: calc(var(--dock-h, 220px) + 14px); gap: 10px; }
 .dr-game { display: flex; flex-direction: column; gap: 12px; }
-.opps { display: flex; gap: 12px; overflow-x: auto; padding: 12px 4px 10px; scroll-snap-type: x proximity; scrollbar-width: thin; }
+.opps { display: flex; gap: 12px; overflow-x: auto; padding: 12px 4px 10px; scroll-snap-type: x proximity; -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); }
 @media (min-width: 900px) {
   .opps { display: grid; grid-template-columns: repeat(auto-fill, minmax(196px, 1fr)); overflow: visible; }
   .opps.many { max-height: 340px; overflow-y: auto; }

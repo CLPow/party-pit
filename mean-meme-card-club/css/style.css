@@ -252,7 +252,7 @@ body.mm-scores-open .mm-scores { flex-wrap: wrap; }
 .mm-handbar { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; padding: 2px 10px 6px; min-height: 0; }
 .mm-handbar:empty { display: none; }
 .mm-handbar .hint { font-weight: 800; font-size: 13px; color: var(--ink); background: var(--paper-2); border: 1.5px solid var(--ink); border-radius: 6px; padding: 4px 10px; }
-.mm-hand { display: flex; gap: 10px; overflow-x: auto; padding: 18px 16px 6px; scroll-snap-type: x proximity; scrollbar-width: thin; }
+.mm-hand { display: flex; gap: 10px; overflow-x: auto; padding: 18px 16px 6px; scroll-snap-type: x proximity; }
 .mm-hand::before, .mm-hand::after { content: ""; flex: 1 0 0; }
 .mm-hand .mm-white { flex: 0 0 auto; width: 116px; min-height: 134px; font-size: 13.5px; scroll-snap-align: center; cursor: pointer; transform: rotate(var(--r, 0deg)) translateY(var(--y, 0px)); transition: transform var(--t-mid) var(--ease), box-shadow var(--t-mid); touch-action: pan-x; }
 .mm-hand .mm-white.sel { transform: translateY(-16px) rotate(0deg); box-shadow: 0 0 0 3px var(--accent), var(--shadow-l); }

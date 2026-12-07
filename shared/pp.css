@@ -165,3 +165,6 @@ body.pp input, body.pp textarea { user-select: text; -webkit-user-select: text; 
 @media (prefers-reduced-motion: reduce) { .pp * { animation: none !important; transition: none !important; } }
 html.pp-big { font-size: 112%; }
 html.pp-big body.pp { font-size: 17px; }
+
+* { scrollbar-width: none; }
+*::-webkit-scrollbar { display: none; }

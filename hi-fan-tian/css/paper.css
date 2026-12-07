@@ -179,3 +179,6 @@ body.night .now-line { background: #2a253d; color: #f4ead8; border-color: #f4ead
 .q-low .result-hero, .q-low .now-line, .q-low .prompt { transform: none; }
 .q-low .topbar { background: var(--bg); }
 body.night.q-low .topbar { background: #1f1b2e; }
+
+* { scrollbar-width: none; }
+*::-webkit-scrollbar { display: none; }
