@@ -198,7 +198,7 @@ function scoreTW(ctx, F, cap) {
   else if (F.concealedP === 4) it.push(['siAnKeTw', 5]);
   else if (F.concealedP === 3) it.push(['sanAnKe', 2]);
   if (F.allPung) it.push(['pengPeng', 4]);
-  if (F.allHonor) it.push(['ziYiSe', 8]);
+  if (F.allHonor) it.push(['ziYiSe', 16]);
   else if (F.pure) it.push(['qingYiSe', 8]);
   else if (F.mixed) it.push(['hunYiSe', 4]);
   const sum = it.reduce((a, x) => a + x[1], 0);

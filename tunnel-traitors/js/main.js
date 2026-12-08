@@ -672,6 +672,13 @@ function showFinal() {
   setTimeout(() => confetti(innerWidth / 2, innerHeight * 0.3, 60), 1500);
 }
 
+function heroLine(pod) {
+  const tied = pod.filter((x) => x.gold === pod[0].gold).map((x) => P(x.id).name);
+  if (tied.length < 2) return t('heroWin', { name: tied[0] });
+  const sep = getLang() === 'zh' ? '、' : ', ';
+  return t('heroTie', { name: tied.slice(0, 3).join(sep) + (tied.length > 3 ? ` +${tied.length - 3}` : '') });
+}
+
 function renderFinal() {
   const pub = app.pub;
   const res = pub.result;
@@ -690,7 +697,7 @@ function renderFinal() {
   }).join('');
   const html = `<div class="sh-results">
     <div class="pp-podium">${cell(top[1], 2)}${cell(top[0], 1)}${cell(top[2], 3)}</div>
-    <div class="sh-hero"><h2>${esc(win ? t('heroWin', { name: win.name }) : t('noScores'))}</h2>${win ? `<p>${esc(t('heroSub', { g: top[0].gold, r: pub.settings.rounds }))}</p>` : ''}${res ? `<p>${esc(res.side === 'dig' ? t('resDig') : t('resTrt'))} · ${esc(whyLine(res))}</p>` : ''}</div>
+    <div class="sh-hero"><h2>${esc(win ? heroLine(pod) : t('noScores'))}</h2>${win ? `<p>${esc(t(pub.settings.rounds === 1 ? 'heroSub1' : 'heroSub', { g: top[0].gold, r: pub.settings.rounds }))}</p>` : ''}${res ? `<p>${esc(res.side === 'dig' ? t('resDig') : t('resTrt'))} · ${esc(whyLine(res))}</p>` : ''}</div>
     <div class="pp-card sh-panel"><h3>${esc(t('resultsTitle'))}</h3><div class="tt-rlist">${list}</div>
       <div class="tt-hist">${(pub.hist || []).map((h) => `<span>${h.round}. ${h.side === 'dig' ? '💰 ' + esc(t('histDig')) : '🗡️ ' + esc(t('histTrt'))}</span>`).join('')}</div></div>
     <div class="sh-actions">${isHost() ? `<button class="pp-btn primary big" data-action="again">${esc(t('playAgain'))}</button><button class="pp-btn ghost big" data-action="tolobby">${esc(t('backLobby'))}</button>` : `<div class="sh-now idle">${esc(t('waitNext'))}</div>`}</div>
@@ -1075,7 +1082,7 @@ function updateSelection() {
   const ts = R.targets(targetState(), app.me.key, sel.k);
   ts.forEach((id) => rowOf(id)?.classList.add('target'));
   info.innerHTML += `<span class="hint2">${esc(ts.length ? t('sel_player') : t('sel_noPlayer'))}</span>`;
-  if (window.matchMedia('(max-width: 820px)').matches && ts.length) $('#players').classList.add('open');
+  if (window.matchMedia('(max-width: 820px), (orientation: landscape) and (max-height: 560px)').matches && ts.length) $('#players').classList.add('open');
 }
 
 let suppressClick = 0;
@@ -1495,7 +1502,7 @@ document.addEventListener('click', async (e) => {
   if (pl && await onPlayerTap(pl.dataset.pid)) return;
   const b = e.target.closest('[data-action]');
   if (!b) {
-    if (!e.target.closest('#players') && window.matchMedia('(max-width: 820px)').matches && !e.target.closest('.tt-dock')) $('#players').classList.remove('open');
+    if (!e.target.closest('#players') && window.matchMedia('(max-width: 820px), (orientation: landscape) and (max-height: 560px)').matches && !e.target.closest('.tt-dock')) $('#players').classList.remove('open');
     return;
   }
   switch (b.dataset.action) {

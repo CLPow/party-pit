@@ -46,13 +46,6 @@ export function turnOf(c) {
   return { id: g.cur, next: g.order[(((k + g.dir) % n) + n) % n], what: t('bo_yourTurn'), key: `${g.round}:${g.log.length}` };
 }
 
-export function narration(c) {
-  const g = c.g;
-  if (g.phase === 'boom') return { seq: ['bo_boom'], sub: t('bo_nBoom', { name: c.rawName(g.boom.id), n: g.bomb }) };
-  if (g.phase === 'turn' && c.mode !== 'online') return t('bo_nTurn', { name: c.rawName(g.cur), lo: g.lo + 1, hi: g.hi - 1 });
-  return '';
-}
-
 export function onPhase(c) {
   const g = c.g;
   if (g.phase === 'turn') {
@@ -214,7 +207,6 @@ addStrings({
     bo_tBoom: '💥 {name} 踩中炸弹！',
     bo_tYou: '轮到你！',
     bo_tTurn: '轮到 {name}',
-    bo_nBoom: '砰！{name}踩中了炸弹，数字是{n}。',
     bo_boomMsg: '{name} 踩中了炸弹！炸弹是 <b>{n}</b>',
     bo_left: '还剩 {n} 个数字',
     bo_yourTurn: '选一个数字，或者用功能卡',
@@ -224,7 +216,6 @@ addStrings({
     bo_sub2: '已炸 {n}/{m} 人',
     bo_out: '你被炸出局了，看大家继续 💀',
     bo_waitTurn: '轮到 {name}，炸到 {goal} 人结束（已炸 {n}）',
-    bo_nTurn: '{name}，{lo}到{hi}。',
     bo_noChain: '上一个人刚用了功能卡，你必须猜数字！',
     bo_rev: '反转',
     bo_pick: '指定',
@@ -254,7 +245,6 @@ addStrings({
     bo_tBoom: '💥 {name} hit the bomb!',
     bo_tYou: 'Your turn!',
     bo_tTurn: '{name}’s turn',
-    bo_nBoom: 'Boom! {name} hit the bomb. It was {n}.',
     bo_boomMsg: '{name} hit the bomb! It was <b>{n}</b>',
     bo_left: '{n} numbers left',
     bo_yourTurn: 'Pick a number, or play a card',
@@ -264,7 +254,6 @@ addStrings({
     bo_sub2: '{n}/{m} blown up',
     bo_out: 'You blew up. Watch the rest 💀',
     bo_waitTurn: '{name}’s turn. Ends after {goal} blasts ({n} so far)',
-    bo_nTurn: '{name}, {lo} to {hi}.',
     bo_noChain: 'The last player used a card, so you must guess!',
     bo_rev: 'Reverse',
     bo_pick: 'Pick',

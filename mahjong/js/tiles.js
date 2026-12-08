@@ -18,7 +18,7 @@ const DOTS = {
   3: () => dot(16, 20, 8.5, BLU) + dot(30, 41, 8.5, RED) + dot(44, 62, 8.5, GRN),
   4: () => dot(18, 26, 9, BLU) + dot(42, 26, 9, GRN) + dot(18, 58, 9, GRN) + dot(42, 58, 9, BLU),
   5: () => dot(17, 22, 8, BLU) + dot(43, 22, 8, GRN) + dot(30, 42, 8, RED) + dot(17, 62, 8, GRN) + dot(43, 62, 8, BLU),
-  6: () => dot(19, 18, 7.5, GRN) + dot(41, 18, 7.5, GRN) + [38, 54, 70].map((y) => dot(19, y - 4, 7.5, RED) + dot(41, y - 4, 7.5, RED)).join(''),
+  6: () => dot(19, 20, 8, GRN) + dot(41, 20, 8, GRN) + [46, 66].map((y) => dot(19, y, 8, RED) + dot(41, y, 8, RED)).join(''),
   7: () => dot(14, 14, 6.5, GRN) + dot(30, 22, 6.5, GRN) + dot(46, 30, 6.5, GRN) + dot(19, 50, 7, RED) + dot(41, 50, 7, RED) + dot(19, 67, 7, RED) + dot(41, 67, 7, RED),
   8: () => [15, 32, 49, 66].map((y) => dot(19, y, 7, BLU) + dot(41, y, 7, BLU)).join(''),
   9: () => [18, 41, 64].map((y, i) => [12, 30, 48].map((x) => dot(x, y, 7, [BLU, RED, GRN][i])).join('')).join(''),
@@ -36,7 +36,7 @@ const BAM = {
     <path d="M14 54L6 66M18 57L12 70M23 59L20 72" stroke="${RED}" stroke-width="3" stroke-linecap="round"/>
     <path d="M32 60V70M38 59V70" stroke="${INK}" stroke-width="1.6" stroke-linecap="round"/>`,
   2: () => stick(30, 25, GRN, 24) + stick(30, 59, BLU, 24),
-  3: () => stick(30, 24, GRN, 24) + stick(19, 59, GRN, 24) + stick(41, 59, GRN, 24),
+  3: () => stick(30, 24, BLU, 24) + stick(19, 59, GRN, 24) + stick(41, 59, GRN, 24),
   4: () => stick(19, 25, GRN, 24) + stick(41, 25, BLU, 24) + stick(19, 59, BLU, 24) + stick(41, 59, GRN, 24),
   5: () => stick(16, 25, GRN, 24) + stick(44, 25, BLU, 24) + stick(30, 42, RED, 24) + stick(16, 59, BLU, 24) + stick(44, 59, GRN, 24),
   6: () => [14, 30, 46].map((x) => stick(x, 25, GRN, 24) + stick(x, 59, BLU, 24)).join(''),
@@ -62,10 +62,12 @@ const ANIMAL_ART = [
   () => `<path d="M12 62Q20 50 30 58Q40 66 48 52" fill="none" stroke="${INK}" stroke-width="7" stroke-linecap="round"/><path d="M12 62Q20 50 30 58Q40 66 48 52" fill="none" stroke="#8e6cff" stroke-width="4.4" stroke-linecap="round"/>${[[16, 57], [22, 54], [28, 57], [34, 61], [40, 60], [45, 55]].map(([x, y]) => `<path d="M${x} ${y - 4}L${x - 2} ${y - 9}M${x} ${y + 4}L${x - 2} ${y + 9}" stroke="${INK}" stroke-width="1.2"/>`).join('')}<circle cx="49" cy="51" r="2" fill="${RED}"/>`,
 ];
 
+const pips = (art) => `<g transform="translate(4.5 9) scale(.85)">${art}</g>`;
+
 export function face(c) {
   if (c < 9) return `${txt(30, 25, NUM[c], 24, INK)}${txt(30, 58, '萬', 25, RED)}`;
-  if (c < 18) return idx(c - 8, BLU) + DOTS[c - 8]();
-  if (c < 27) return idx(c - 17, GRN) + BAM[c - 17]();
+  if (c < 18) return idx(c - 8, BLU) + pips(DOTS[c - 8]());
+  if (c < 27) return idx(c - 17, GRN) + pips(BAM[c - 17]());
   if (c < 31) return txt(30, 42, WIND[c - 27], 36, INK);
   if (c < 33) return txt(30, 42, DRAGON[c - 31][0], 38, DRAGON[c - 31][1]);
   if (c === 33) return `<rect x="13" y="16" width="34" height="50" rx="3" fill="none" stroke="${BLU}" stroke-width="3.4"/><rect x="18.5" y="21.5" width="23" height="39" rx="2" fill="none" stroke="${BLU}" stroke-width="1.6"/>`;

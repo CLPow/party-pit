@@ -1,4 +1,4 @@
-import { RELAY_BASE } from './net.js';
+import { RELAY_BASE } from './relay.js';
 import { addStrings, t, onLang } from './i18n.js';
 
 addStrings({
@@ -14,20 +14,21 @@ const CSS = `
 .fb-card h3 { margin: 0 0 4px; font: 800 1.3rem/1.2 var(--display, "Baloo 2", system-ui, sans-serif); }
 .fb-card p { margin: 0 0 12px; color: var(--ink-soft, #5e5b86); font-size: .9rem; }
 .fb-stars { display: flex; gap: 6px; margin-bottom: 12px; }
-.fb-stars button { width: 40px; height: 40px; border-radius: 12px; border: 2px solid var(--ink, #2b2a4c); background: var(--paper, #f4ead8); font-size: 1.3rem; cursor: pointer; filter: grayscale(1) opacity(.55); }
+.fb-stars button { width: 44px; height: 44px; border-radius: 12px; border: 2px solid var(--ink, #2b2a4c); background: var(--paper, #f4ead8); font-size: 1.3rem; cursor: pointer; filter: grayscale(1) opacity(.55); }
 .fb-stars button.on { filter: none; background: var(--yellow, #ffd166); }
 .fb-card label { display: block; font-size: .82rem; color: var(--ink-soft, #5e5b86); margin: 0 0 4px; font-weight: 700; }
 .fb-card textarea, .fb-card input { width: 100%; box-sizing: border-box; background: #fff; color: var(--ink, #2b2a4c); border: 2px solid var(--ink, #2b2a4c); border-radius: 12px; padding: 10px 12px; font: inherit; margin-bottom: 12px; -webkit-user-select: text; user-select: text; }
 .fb-card textarea { min-height: 120px; resize: vertical; }
 .fb-row { display: flex; justify-content: flex-end; align-items: center; gap: 8px; flex-wrap: wrap; }
 .fb-row span { margin-right: auto; color: var(--ink-mute, #8d89ad); font-size: .8rem; }
-.fb-btn { border: 2px solid var(--ink, #2b2a4c); border-radius: 14px; padding: 9px 18px; font: 800 15px var(--display, "Baloo 2", system-ui, sans-serif); cursor: pointer; background: var(--paper-2, #fffdf6); color: var(--ink, #2b2a4c); box-shadow: 3px 4px 0 rgba(43,42,76,.28); }
+.fb-btn { min-height: 44px; border: 2px solid var(--ink, #2b2a4c); border-radius: 14px; padding: 9px 18px; font: 800 15px var(--display, "Baloo 2", system-ui, sans-serif); cursor: pointer; background: var(--paper-2, #fffdf6); color: var(--ink, #2b2a4c); box-shadow: 3px 4px 0 rgba(43,42,76,.28); }
 .fb-btn:active { transform: translate(2px, 3px); box-shadow: 1px 1px 0 rgba(43,42,76,.28); }
 .fb-btn.go { background: var(--yellow, #ffd166); }
 .fb-btn:disabled { opacity: .5; cursor: default; }
 .fb-ok { text-align: center; padding: 10px 0; }
 .fb-ok b { display: block; font-size: 2.4rem; }
-@media (orientation: landscape) and (max-height: 560px) { .fb-tab { padding: 10px 5px; font-size: 11px; } }
+@media (max-width: 520px) and (orientation: portrait), (orientation: landscape) and (max-height: 560px) { .fb-tab { top: auto; bottom: 22%; transform: none; padding: 9px 4px 9px 5px; opacity: .92; } .fb-tab .fb-l { display: none; } .fb-tab::before { content: "💬"; font-size: 15px; writing-mode: horizontal-tb; } .fb-tab::after { content: ""; position: absolute; inset: -6px 0 -6px -12px; } }
+@media (orientation: landscape) and (max-height: 560px) { .fb-tab { bottom: calc(10px + env(safe-area-inset-bottom)); } }
 `;
 
 const SCREENS = ['home', 'lobby'];
@@ -40,7 +41,7 @@ export function initFeedback({ game, always = false }) {
   const tab = document.createElement('button');
   tab.className = 'fb-tab';
   tab.type = 'button';
-  const label = () => { tab.textContent = t('fb_tab'); tab.setAttribute('aria-label', t('fb_aria')); };
+  const label = () => { tab.innerHTML = `<span class="fb-l">${t('fb_tab')}</span>`; tab.setAttribute('aria-label', t('fb_aria')); };
   label();
   onLang(label);
   document.body.appendChild(tab);
@@ -73,7 +74,10 @@ function open(game) {
   document.body.appendChild(back);
   const $ = (s) => back.querySelector(s);
   let rating = 0;
-  const close = () => back.remove();
+  const opener = document.activeElement;
+  const onKey = (e) => { if (e.key === 'Escape') close(); };
+  const close = () => { back.remove(); document.removeEventListener('keydown', onKey); if (opener && opener.isConnected && opener.focus) opener.focus({ preventScroll: true }); };
+  document.addEventListener('keydown', onKey);
   back.addEventListener('click', (e) => { if (e.target === back || e.target.matches('[data-x]')) close(); });
   back.querySelectorAll('[data-r]').forEach((b) => b.addEventListener('click', () => {
     rating = Number(b.dataset.r) === rating ? 0 : Number(b.dataset.r);
@@ -88,14 +92,19 @@ function open(game) {
     $('#fbGo').disabled = true;
     $('#fbGo').textContent = t('fb_sending');
     let ok = false;
+    const ac = new AbortController();
+    const timer = setTimeout(() => ac.abort(), 10000);
     try {
       const res = await fetch(RELAY_BASE + '/feedback', {
         method: 'POST',
         mode: 'cors',
+        signal: ac.signal,
         body: JSON.stringify({ game, rating, text: $('#fbText').value.trim(), name: $('#fbName').value.trim(), contact: $('#fbContact').value.trim(), wd: navigator.webdriver ? 1 : 0 }),
       });
       ok = res.ok;
     } catch { /* offline */ }
+    clearTimeout(timer);
+    if (!back.isConnected) return;
     if (!ok) {
       $('#fbGo').disabled = false;
       $('#fbGo').textContent = t('fb_retry');
@@ -103,6 +112,7 @@ function open(game) {
       return;
     }
     back.querySelector('.fb-card').innerHTML = `<div class="fb-ok"><b>🙏</b><h3>${t('fb_thanks')}</h3><p>${t('fb_sent')}</p><button type="button" class="fb-btn go" data-x>${t('fb_close')}</button></div>`;
+    back.querySelector('[data-x]').focus();
   });
   setTimeout(() => $('#fbText').focus(), 50);
 }

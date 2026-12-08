@@ -54,17 +54,23 @@ export function startHost({ code, me, resume, onUpdate, onReady, onError, onToas
 
   const pub = () => ({ code, now: Date.now(), displays: displays.size, ...X.publicView(B) });
 
-  function save() {
+  let saveLater = 0;
+  function save(force) {
     const now = Date.now();
-    if (now - saveAt < 2000) return;
+    if (destroyed) return;
+    if (!force && now - saveAt < 2000) {
+      if (!saveLater) saveLater = setTimeout(() => { saveLater = 0; save(); }, 2000 - (now - saveAt));
+      return;
+    }
     saveAt = now;
     try { localStorage.setItem(SAVE_KEY, JSON.stringify({ code, B, kicked: [...kicked], at: now, me }, (k, v) => (k === 'ink' ? [] : v))); } catch { /* quota */ }
   }
 
   function flush() {
-    if (queued || destroyed) return;
-    queued = true;
+    if (destroyed) return;
     syncTicker();
+    if (queued) return;
+    queued = true;
     setTimeout(() => {
       queued = false;
       if (destroyed) return;
@@ -288,6 +294,9 @@ export function startHost({ code, me, resume, onUpdate, onReady, onError, onToas
     else if (!want && stopTick) { stopTick(); stopTick = null; }
   }
   syncTicker();
+  if (resume) flush();
+  const onHide = () => save(true);
+  addEventListener('pagehide', onHide);
 
   return {
     box: B,
@@ -301,6 +310,8 @@ export function startHost({ code, me, resume, onUpdate, onReady, onError, onToas
     debug: () => net.debug(),
     destroy() {
       destroyed = true;
+      clearTimeout(saveLater);
+      removeEventListener('pagehide', onHide);
       if (stopTick) stopTick();
       net.destroy();
       clearSavedHost();

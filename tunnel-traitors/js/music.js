@@ -29,7 +29,7 @@ const SONGS = {
   },
 };
 
-const isPhoneDevice = () => window.matchMedia('(max-width: 820px)').matches;
+const isPhoneDevice = () => window.matchMedia('(max-width: 820px), (orientation: landscape) and (max-height: 560px)').matches;
 let volume = isPhoneDevice() ? 0 : 0.45;
 try {
   const v = localStorage.getItem('tt-music');

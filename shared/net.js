@@ -1,8 +1,7 @@
 import { bindVoice, unbindVoice, handle as handleVoice, validVoice, cleanVoice, voiceOn } from './voice.js';
-export const RELAY_URL = 'https://party-pit-relay.landlords.workers.dev';
-const relayOverride = (() => { try { return new URLSearchParams(window.location.search).get('relay'); } catch { return null; } })();
-const RELAY = relayOverride || RELAY_URL;
-export const RELAY_BASE = RELAY;
+import { RELAY_URL, RELAY_BASE } from './relay.js';
+export { RELAY_URL, RELAY_BASE };
+const RELAY = RELAY_BASE;
 const BROKERS = [
   ...(RELAY ? ['relay:' + RELAY] : []),
   'wss://broker.emqx.io:8084/mqtt',

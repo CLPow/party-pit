@@ -37,7 +37,7 @@ export function startHost({ code, me, resume, onUpdate, onReady, onError, onToas
   const lastPriv = new Map();
   const lastFx = new Map();
   const kicked = new Set(resume?.kicked || []);
-  let seq = 0;
+  let seq = resume ? (resume.seq || 0) + 1000 : 0;
   let queued = false;
   let saveAt = 0;
   let destroyed = false;
@@ -56,7 +56,7 @@ export function startHost({ code, me, resume, onUpdate, onReady, onError, onToas
     const now = Date.now();
     if (now - saveAt < 1500) return;
     saveAt = now;
-    try { localStorage.setItem(SAVE_KEY, JSON.stringify({ code, s, kicked: [...kicked], at: now, me })); } catch { /* quota */ }
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify({ code, s, kicked: [...kicked], at: now, me, seq })); } catch { /* quota */ }
   }
 
   function flush() {
@@ -205,6 +205,9 @@ export function startHost({ code, me, resume, onUpdate, onReady, onError, onToas
     },
   });
 
+  const flushSave = () => { if (!destroyed) { saveAt = 0; save(); } };
+  addEventListener('pagehide', flushSave);
+
   const stopTick = ticker(() => {
     const now = Date.now();
     let changed = R.botStep(s, now);
@@ -219,6 +222,7 @@ export function startHost({ code, me, resume, onUpdate, onReady, onError, onToas
     debug: () => net.debug(),
     destroy() {
       destroyed = true;
+      removeEventListener('pagehide', flushSave);
       stopTick();
       net.destroy();
       clearSavedHost();

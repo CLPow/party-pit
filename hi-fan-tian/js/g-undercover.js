@@ -372,7 +372,7 @@ export function bot(B, g, now, rng) {
       if (!isBot(x) || g.vote.votes[x] || !due('v' + (g.pk ? 'p' : ''), x, 1200, 6000)) continue;
       const pool = g.vote.cands.filter((c) => c !== x);
       if (!pool.length) continue;
-      const heat = (c) => rng() + (g.roles[x] === 'civ' && odd(g, c) ? 0.35 : 0) + Object.values(g.vote.votes).filter((t) => t === c).length * 0.25;
+      const heat = (c) => rng() + (g.roles[x] === 'civ' && odd(g, c) && isBot(c) ? 0.2 : 0) + Object.values(g.vote.votes).filter((t) => t === c).length * 0.25;
       const t = pool.map((c) => [c, heat(c)]).sort((a, b) => b[1] - a[1])[0][0];
       act(B, g, x, { a: 'vote', target: t }, now, rng);
       changed = true;

@@ -595,7 +595,10 @@ export function bot(B, g, now, rng) {
       if (roleOf(g, x) === 'wolf') pool = pool.filter((y) => roleOf(g, y) !== 'wolf').concat(pool.length ? [] : g.vote.cands);
       else if (roleOf(g, x) === 'seer') { const known = pool.filter((y) => g.checks[y] === 'wolf'); if (known.length) pool = known; }
       if (!pool.length) { run(x, { a: 'vote', target: 'x' }); continue; }
-      run(x, { a: 'vote', target: pick(pool, rng) });
+      const tally = (y) => Object.values(g.vote.votes).filter((v) => v === y).length;
+      const good = roleOf(g, x) !== 'wolf';
+      const heat = (y) => rng() + (good && isBot(B, y) && roleOf(g, y) === 'wolf' ? 0.2 : 0) + tally(y) * 0.15;
+      run(x, { a: 'vote', target: pool.map((y) => [y, heat(y)]).sort((a, b) => b[1] - a[1])[0][0] });
       if (g.phase !== 'vote' && g.phase !== 's-vote') break;
     } break;
     case 'shoot': if (isBot(B, g.shooter) && due('sh', 1500, 4000)) run(g.shooter, { a: 'shoot', target: rng() < 0.7 ? pick(others(g.shooter), rng) : null }); break;

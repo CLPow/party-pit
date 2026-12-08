@@ -38,6 +38,7 @@ export const MAX_PLAYERS = 32;
 const LOG_KEEP = 60;
 const BOT_MS = 900;
 const QUIET_MS = 1100;
+const OFF_MS = 15000;
 
 export function cardInfo(k) {
   if (k[0] === 'm') return { type: 'money', v: Number(k.slice(1)), name: k.slice(1) + 'M' };
@@ -190,6 +191,7 @@ function stage(s, name, ms, now) {
   s.stage = name;
   s.turnId++;
   s.dur = ms;
+  s.at = now;
   s.deadline = ms ? now + ms : 0;
 }
 
@@ -646,8 +648,17 @@ function cardValueForKeep(s, id) {
   return i.v;
 }
 
+function offDue(s) {
+  if (s.stage !== 'act' && s.stage !== 'discard') return 0;
+  const p = P(s, s.turn);
+  return p && !p.bot && !p.on ? Math.max(p.offAt || 0, s.at || 0) + OFF_MS : 0;
+}
+
 export function tick(s, t = Date.now()) {
-  if (s.phase !== 'play' || !s.deadline || t < s.deadline) return false;
+  if (s.phase !== 'play') return false;
+  const off = offDue(s);
+  const due = off && (!s.deadline || off < s.deadline) ? off : s.deadline;
+  if (!due || t < due) return false;
   if (s.stage === 'react') { resolve(s, t); return true; }
   if (s.stage === 'pay') {
     for (const pid of Object.keys(s.pending.debts)) pay(s, pid, autoPayPick(s, pid, s.pending.debts[pid]), t);

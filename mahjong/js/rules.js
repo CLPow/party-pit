@@ -4,6 +4,8 @@ import { score, settle, BITE } from './scoring.js';
 export { RS };
 export const RANK = { win: 3, kong: 2, pung: 2, chow: 1, pass: 0 };
 const GAP_MS = 700;
+export const AFK = 2;
+const AFK_MS = 4000;
 
 export function effRs(rs, n) {
   if (rs === 'my4' && n === 3) return 'my3';
@@ -19,12 +21,14 @@ export function newTable(id, rs, seats, o) {
     pts: new Array(n).fill(0), dealer: 0, wind: 0, handNo: 0, streak: 0, done: false,
     stage: 'idle', turn: 0, wall: [], hands: [], melds: [], flowers: [], ponds: [],
     drawn: null, src: null, last: null, claim: null, pendingKong: null, result: null, deadline: 0,
-    discards: 0, disc: [], claimed: false, paid: [], auto: new Array(n).fill(null), log: [], ln: 0, endAt: 0,
+    discards: 0, disc: [], claimed: false, paid: [], auto: new Array(n).fill(null), idle: new Array(n).fill(0), log: [], ln: 0, endAt: 0,
   };
 }
 
 const ev = (T, e) => { T.log.push({ n: ++T.ln, ...e }); if (T.log.length > 30) T.log.shift(); };
 const left = (T) => T.wall.length - RS[T.rs].reserve;
+const turnMs = (T, s) => (T.idle && T.idle[s] >= AFK ? Math.min(T.turnMs, AFK_MS) : T.turnMs);
+function startTurn(T, s, now) { T.turn = s; T.stage = 'discard'; T.turnDur = turnMs(T, s); T.deadline = now + T.turnDur; }
 export const seatWind = (T, s) => (s - T.dealer + T.n) % T.n;
 
 function bonusPay(T, s) {
@@ -69,9 +73,8 @@ export function startHand(T, rng, now) {
   }
   T.handNo++;
   T.discards = 0; T.claimed = false; T.claim = null; T.pendingKong = null; T.result = null; T.src = null; T.last = null;
-  T.stage = 'discard'; T.turn = T.dealer;
+  startTurn(T, T.dealer, now);
   T.drawn = T.hands[T.dealer][T.hands[T.dealer].length - 1];
-  T.deadline = now + T.turnMs;
   ev(T, { k: 'hand', no: T.handNo, dealer: T.dealer, wind: T.wind });
 }
 
@@ -91,9 +94,7 @@ function drawFor(T, s, now, src, back = false) {
     T.hands[s].push(c);
     T.drawn = c;
     T.src = src;
-    T.stage = 'discard';
-    T.turn = s;
-    T.deadline = now + T.turnMs;
+    startTurn(T, s, now);
     return true;
   }
   exhaust(T, now);
@@ -319,11 +320,9 @@ function apply(T, best, now) {
     T.melds[s].push({ t: 'chow', tile: r.st, from: C.from, got: c });
     ev(T, { k: 'chow', s, c, st: r.st, from: C.from });
   }
-  T.turn = s;
-  T.stage = 'discard';
+  startTurn(T, s, now);
   T.drawn = null;
   T.src = null;
-  T.deadline = now + T.turnMs;
 }
 
 function finishWin(T, s, from, tile, res, now) {
@@ -363,7 +362,7 @@ export function nextHand(T, rng, now) {
 
 export function tick(T, now, rng, auto) {
   if (T.stage === 'claim' && now >= T.deadline) { resolve(T, now, true); return true; }
-  if (T.stage === 'discard' && now >= T.deadline) { auto(T, T.turn, true); return true; }
+  if (T.stage === 'discard' && now >= T.deadline) { if (T.idle) T.idle[T.turn]++; auto(T, T.turn, true); return true; }
   if (T.stage === 'over' && now >= T.deadline) return nextHand(T, rng, now);
   return false;
 }
@@ -384,12 +383,12 @@ export function publicTable(T, now) {
     id: T.id, rs: T.rs, n: T.n, seats: T.seats, pts: T.pts, dealer: T.dealer, wind: T.wind, handNo: T.handNo, streak: T.streak,
     rounds: T.rounds, minFan: T.minFan, cap: T.cap, done: T.done,
     stage: T.stage === 'claim' ? 'claim' : T.stage, turn: T.turn, left: Math.max(0, left(T)),
-    hc: T.hands.map((h) => h.length), drew: T.stage === 'discard' && T.drawn != null,
+    hc: T.hands.map((h) => h.length), idle: T.idle ? T.idle.map((x) => x >= AFK) : [], drew: T.stage === 'discard' && T.drawn != null,
     melds: T.melds, flowers: T.flowers, ponds: T.ponds, last: T.last,
     claimOn: C ? { from: C.from, c: C.c, kind: C.kind } : null,
     pk: T.pendingKong,
     dl: T.stage === 'discard' || T.stage === 'over' ? Math.max(0, T.deadline - now) : 0,
-    dur: T.stage === 'discard' ? T.turnMs : T.stage === 'over' ? (T.result?.kind === 'win' ? 9500 : 5000) : 0,
+    dur: T.stage === 'discard' ? T.turnDur || T.turnMs : T.stage === 'over' ? (T.result?.kind === 'win' ? 9500 : 5000) : 0,
     result: T.stage === 'over' || T.stage === 'done' ? T.result : null,
     log: T.log.slice(-8),
   };

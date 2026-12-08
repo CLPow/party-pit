@@ -10,6 +10,7 @@ Online party games for big groups, in one site: **https://clpow.github.io/party-
 | Meow-ltdown | 2–40 | `/meowltdown/` |
 | Landlords: Deal Rush | 2–32 | `/deal-rush/` |
 | 嗨翻天 Hi Fan Tian (party box: 谁是卧底, 你画我猜, 数字炸弹, 真心话大冒险, 心有灵犀, 狼人杀) | 2–40 | `/hi-fan-tian/` |
+| 麻将 Mahjong (Malaysian, Hong Kong, Taiwan 16-tile; multi-table rooms; 全场同摸 Room Rush) | 2–40 | `/mahjong/` |
 
 Static site with no build step. Every game runs host-authoritative in the host's browser; traffic goes through one Cloudflare Worker (`relay/`, a Durable Object per room, keyed by game and room code) with public MQTT brokers as a fallback.
 

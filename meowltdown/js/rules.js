@@ -208,7 +208,7 @@ export function startGame(s, rng = Math.random, now = Date.now()) {
   s.log = [];
   s.turn = s.order[0];
   s.turnsLeft = 1;
-  ev(s, 'deal', { n: seats.length, deck: s.deck.length }, now);
+  ev(s, 'deal', { cnt: seats.length, deck: s.deck.length }, now);
   stage(s, 'deal', DEAL_MS, now);
   return null;
 }
@@ -355,7 +355,7 @@ function resolve(s, now) {
       const to = pd.k === 'target' && P(s, pd.target) && !P(s, pd.target).out ? pd.target : nextAlive(s, by);
       const carry = s.attacked || s.turnsLeft > 1 ? s.turnsLeft : s.sudden ? 2 : 0;
       const n = carry + 2;
-      ev(s, 'overload', { by, to, n, carry }, now);
+      ev(s, 'overload', { by, to, cnt: n, carry }, now);
       beginTurn(s, to, n, now, true);
       return;
     }
@@ -418,7 +418,7 @@ function vent(s, now) {
   s.deck.push(...held);
   shuffle(s.deck, Math.random);
   s.deckVer++;
-  ev(s, 'vent', { n: held.length }, now);
+  ev(s, 'vent', { cnt: held.length }, now);
   return true;
 }
 

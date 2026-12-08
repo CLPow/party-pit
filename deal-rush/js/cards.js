@@ -32,7 +32,9 @@ const longName = (s) => String(s).length > (getLang() === 'zh' ? 5 : 10);
 
 export function cardHtml(k, { id = null, cls = '', mini = false } = {}) {
   const i = cardInfo(k);
-  if (i.type !== 'money' && longName(i.type === 'wild' ? t(i.any ? 'wildAny' : 'wildTwo') : cardName(k))) cls += ' ln';
+  const nm0 = i.type === 'money' ? '' : i.type === 'wild' ? t(i.any ? 'wildAny' : 'wildTwo') : cardName(k);
+  if (longName(nm0)) cls += ' ln';
+  if (String(nm0).length > (getLang() === 'zh' ? 8 : 14)) cls += ' ln2';
   const attrs = `${id != null ? `data-cid="${id}"` : ''} data-k="${esc(k)}"`;
   const val = i.v ? `<span class="c-val">${i.v}M</span>` : '';
   const type = (tk) => (mini ? '' : `<span class="c-type">${esc(t(tk))}</span>`);
@@ -42,7 +44,7 @@ export function cardHtml(k, { id = null, cls = '', mini = false } = {}) {
   if (i.type === 'prop') {
     const g = G[i.g];
     const ladder = mini ? '' : `<div class="c-ladder">${g.rent.map((r, n) => `<span class="${n === g.rent.length - 1 ? 'full' : ''}"><em>${n === g.rent.length - 1 ? '★' : '🏠'}${n + 1}</em><b>${r}M</b></span>`).join('')}</div>`;
-    return `<div class="card t-city ${mini ? 'mini' : ''} ${cls}" ${attrs} style="--g:${g.color}"><div class="c-band">${esc(gName(i.g))}</div>${mini ? '' : SKY}<b class="c-nm">${esc(cardName(k))}</b>${ladder}${val}${type('t_city')}</div>`;
+    return `<div class="card t-city ${g.rent.length > 3 ? 'l4' : ''} ${mini ? 'mini' : ''} ${cls}" ${attrs} style="--g:${g.color}"><div class="c-band">${esc(gName(i.g))}</div>${mini ? '' : SKY}<b class="c-nm">${esc(cardName(k))}</b>${ladder}${val}${type('t_city')}</div>`;
   }
   if (i.type === 'wild') {
     if (i.any) return `<div class="card t-wild any ${mini ? 'mini' : ''} ${cls}" ${attrs}><div class="c-band rainbow">${esc(t('t_wild'))}</div><span class="c-ic">🌍</span><b class="c-nm">${esc(t('wildAny'))}</b>${mini ? '' : `<small class="c-rule">${esc(t('wildAnyd'))}</small>`}${type('t_wild')}</div>`;

@@ -27,6 +27,8 @@ for (let g = 0; g < games; g++) {
   let now = 0;
   startGame(s, [], now);
   let steps = 0;
+  let lastTurn = -1;
+  let turnAt = 0;
   while (s.phase === 'playing' && steps < 200000) {
     now += 300;
     const ev = [];
@@ -47,6 +49,8 @@ for (let g = 0; g < games; g++) {
       if (e.k === 'move' && e.fly) bump('teleport');
     }
     steps++;
+    if (s.turnId !== lastTurn) { lastTurn = s.turnId; turnAt = now; }
+    else if (s.phase === 'playing' && now - turnAt > 180000) throw new Error(`stuck turn: stage=${s.stage} game ${g}`);
     const cash = s.players.reduce((a, p) => a + p.cash, 0);
     if (s.players.some((p) => p.cash < 0)) throw new Error('negative cash ' + JSON.stringify(s.players.map((p) => p.cash)));
     if (s.props.some((pr) => pr && pr.o && s.players.find((p) => p.id === pr.o).bankrupt)) throw new Error('bankrupt owner');
@@ -55,6 +59,7 @@ for (let g = 0; g < games; g++) {
     if ((s.market || []).length > 12) throw new Error('market grew unbounded');
     if (s.props.some((pr) => pr && (pr.h < 0 || pr.h > 6))) throw new Error('bad building level');
   }
+  if (s.phase !== 'over') throw new Error(`game ${g} never ended (round ${s.round})`);
   totalTurns += s.turnId;
   const w = s.players.find((p) => p.id === s.winner);
   const on = Object.keys(packs).filter((k) => packs[k]).join('+') || 'none';

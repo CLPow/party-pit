@@ -391,11 +391,14 @@ function ctx() {
     closeModal,
     rerender: () => render(),
     typing: (v) => { if (app.host) app.host.typing(v); else if (app.client) app.client.send({ t: 'typing', v }); },
-    narrate: (line) => narr.say(line, uiLang(), { voice: narrateHere(app.pub) }),
+    narrate: (line) => { if (judgeVoiceGame(app.pub)) narr.say(line, uiLang(), { voice: narrateHere(app.pub) }); },
   };
 }
 
+const judgeVoiceGame = (pub) => !!pub && pub.game === 'wolf' && !pub.penaltyRun;
+
 function narrateHere(pub) {
+  if (!judgeVoiceGame(pub)) return false;
   if (app.display) return true;
   if (pub.mode === 'online') return true;
   if (pub.mode === 'hybrid') return myWhere() === 'away' || pub.roomMic === app.me.key;
@@ -450,7 +453,7 @@ function render() {
     const card = V.card?.(c);
     if (card) titleCard(card);
     const line = V.narration?.(c);
-    if (line) narr.say(typeof line === 'string' ? { text: line } : line, uiLang(), { voice: narrateHere(pub) });
+    if (line && judgeVoiceGame(pub)) narr.say(typeof line === 'string' ? { text: line } : line, uiLang(), { voice: narrateHere(pub) });
     V.onPhase?.(c);
   }
   V.render(c);
@@ -655,8 +658,21 @@ function renderDone() {
   const pts = Object.entries(r.pts || {}).sort((a, b) => b[1] - a[1]);
   const losers = (r.losers || []).filter((id) => P(id));
   const canPen = isHost() && pub.penalty && !r.penalty && losers.length;
-  const top3 = pts.filter(([, v]) => v > 0).slice(0, 3);
-  const podium = !r.penalty && top3.length ? `<div class="podium">${[top3[1], top3[0], top3[2]].map((e, k) => (e ? `<div class="pd p${[2, 1, 3][k]}">${[2, 1, 3][k] === 1 ? '<span>👑</span>' : ''}${avatar(P(e[0]))}<span class="nm">${esc(c.name(e[0]))}</span><div class="bar">${[2, 1, 3][k]}</div></div>` : '')).join('')}</div>` : '';
+  const tiers = [];
+  for (const [id, v] of pts) {
+    if (v <= 0) continue;
+    const tier = tiers.find((x) => x.v === v);
+    if (tier) tier.ids.push(id);
+    else if (tiers.length < 3) tiers.push({ v, ids: [id] });
+  }
+  const podSlot = (tier, rank) => {
+    if (!tier) return '';
+    const shown = tier.ids.slice(0, 3);
+    const more = tier.ids.length - shown.length;
+    const label = tier.ids.length === 1 ? esc(c.name(tier.ids[0])) : esc(t('podTie', { n: tier.ids.length }));
+    return `<div class="pd p${rank}">${rank === 1 ? '<span>👑</span>' : ''}<div class="pd-avs">${shown.map((id) => avatar(P(id))).join('')}${more > 0 ? `<span class="pd-more">+${more}</span>` : ''}</div><span class="nm">${label}</span><div class="bar">${rank}</div></div>`;
+  };
+  const podium = !r.penalty && tiers.length ? `<div class="podium">${podSlot(tiers[1], 2)}${podSlot(tiers[0], 1)}${podSlot(tiers[2], 3)}</div>` : '';
   const html = `
     ${podium}
     <div class="result-hero">${hero}</div>
@@ -695,7 +711,7 @@ function openMenu() {
       <div class="setrow"><span>${t('quality')}</span></div>
       <div class="seg">${['auto', 'low', 'med', 'high'].map((m) => `<button data-q="${m}" class="${q === m ? 'on' : ''}">${t('q_' + m)}</button>`).join('')}</div>
       <div class="setrow"><span>${t('sound')}</span><button class="tog ${getSfxVolume() > 0 ? 'on' : ''}" data-m="sfx"></button></div>
-      <div class="setrow"><span>${t('narrate')}</span><button class="tog ${getNarrate() ? 'on' : ''}" data-m="narr"></button></div>
+      ${pub && (pub.game === 'wolf' || pub.pickedGame === 'wolf') ? `<div class="setrow"><span>${t('narrate')}</span><button class="tog ${getNarrate() ? 'on' : ''}" data-m="narr"></button></div>` : ''}
       <div class="setrow"><span>中文 / English</span><button class="btn small ghost" data-m="lang">${uiLang() === 'zh' ? 'English' : '中文'}</button></div>
     </div>
     <div class="actions">
@@ -859,5 +875,7 @@ initQuality({ key: 'hft-quality' });
 document.documentElement.lang = uiLang() === 'zh' ? 'zh-Hans' : 'en';
 
 const autoCode = (params.get('room') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
+const ownRoom = savedHost();
 if (autoCode && params.get('screen')) beginJoin(autoCode, true);
+else if (autoCode && ownRoom && ownRoom.code === autoCode && ownRoom.me?.key === app.me.key) beginHost(ownRoom);
 else if (autoCode && app.me.name) beginJoin(autoCode);

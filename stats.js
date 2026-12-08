@@ -1,4 +1,4 @@
-import { RELAY_BASE as RELAY_URL } from './shared/net.js';
+import { RELAY_BASE as RELAY_URL } from './shared/relay.js';
 
 const GAMES = [['', 'All games'], ['landlords', 'Landlords'], ['mean-meme-card-club', 'Mean Meme Card Club'], ['tunnel-traitors', 'Tunnel Traitors'], ['meowltdown', 'Meow-ltdown'], ['deal-rush', 'Deal Rush'], ['hi-fan-tian', '嗨翻天 Hi Fan Tian'], ['mahjong', '麻将 Mahjong']];
 const GNAME = { ...Object.fromEntries(GAMES.slice(1)), hub: 'Hub' };
@@ -80,22 +80,32 @@ const sorts = Object.fromEntries(Object.entries(VIEWS).map(([k, v]) => [k, { ...
 const getKey = () => { try { return localStorage.getItem('pp-admin') || ''; } catch { return ''; } };
 const setKey = (k) => { try { if (k) localStorage.setItem('pp-admin', k); else localStorage.removeItem('pp-admin'); } catch { /* storage unavailable */ } };
 
+let loading = false;
 async function load() {
   const key = getKey();
   if (!key) { showLogin(); return; }
+  if (loading) return;
+  loading = true;
+  const fail = (msg) => { if ($('#dash').hidden) { $('#login').hidden = false; $('#loginErr').textContent = msg; } else $('#updated').textContent = msg; };
   $('#updated').textContent = 'Loading…';
-  let res;
+  $('#refresh').disabled = true;
+  $('#openBtn').disabled = true;
   try {
-    res = await fetch(RELAY_URL + '/stats' + (game ? '?game=' + game : ''), { headers: { Authorization: 'Bearer ' + key }, cache: 'no-store' });
-  } catch {
-    $('#updated').textContent = 'Network error';
-    return;
+    let res;
+    try {
+      res = await fetch(RELAY_URL + '/stats' + (game ? '?game=' + game : ''), { headers: { Authorization: 'Bearer ' + key }, cache: 'no-store', signal: AbortSignal.timeout(15000) });
+    } catch { fail('Network error. Check the connection and try again.'); return; }
+    if (res.status === 401) { setKey(''); showLogin('That key is not right.'); return; }
+    if (!res.ok) { fail(`Server error ${res.status}. Try again.`); return; }
+    try { data = await res.json(); } catch { fail('The server sent a bad reply. Try again.'); return; }
+    $('#login').hidden = true;
+    $('#dash').hidden = false;
+    render();
+  } finally {
+    loading = false;
+    $('#refresh').disabled = false;
+    $('#openBtn').disabled = false;
   }
-  if (res.status === 401) { setKey(''); showLogin('That key is not right.'); return; }
-  data = await res.json();
-  $('#login').hidden = true;
-  $('#dash').hidden = false;
-  render();
 }
 
 function showLogin(msg = '') {
@@ -108,16 +118,19 @@ function showLogin(msg = '') {
 function render() {
   $('#games').innerHTML = GAMES.map(([k, l]) => {
     const n = k ? (data.byGame.find((x) => x.game === k) || {}).games || 0 : data.byGame.reduce((a, x) => a + (x.games || 0), 0);
-    return `<button class="tab${k === game ? ' on' : ''}" data-game="${k}">${l} <span class="muted">${n}</span></button>`;
+    return `<button class="tab${k === game ? ' on' : ''}" data-game="${k}">${l} <span class="muted">${Number(n).toLocaleString()}</span></button>`;
   }).join('');
   const t = data.totals;
   const today = new Date().toISOString().slice(0, 10);
-  const td = data.days.find((d) => d.day === today) || { visits: 0, unique_ips: 0, unique_names: 0, games: 0 };
+  const yday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+  const zero = { visits: 0, unique_ips: 0, unique_names: 0, games: 0 };
+  const td = data.days.find((d) => d.day === today) || zero;
+  const yd = data.days.find((d) => d.day === yday) || zero;
   const tiles = [
     ['Named players', t.names, true], ['Games played', t.games, true], ['Rooms hosted', t.hosts], ['Room joins', t.joins],
-    ['Unique IPs', t.unique_ips], ['Total visits', t.visits], ['Players today', td.unique_names], ['Games today', td.games],
+    ['Unique IPs', t.unique_ips], ['Total visits', t.visits], ['Players today', td.unique_names, false, yd.unique_names], ['Games today', td.games, false, yd.games],
   ];
-  $('#tiles').innerHTML = tiles.map(([k, v, hl]) => `<div class="tile${hl ? ' hl' : ''}"><div class="k">${k}</div><div class="v">${Number(v || 0).toLocaleString()}</div></div>`).join('');
+  $('#tiles').innerHTML = tiles.map(([k, v, hl, was]) => `<div class="tile${hl ? ' hl' : ''}"><div class="k">${k}</div><div class="v">${Number(v || 0).toLocaleString()}</div>${was === undefined ? '' : `<div class="was">yesterday ${Number(was || 0).toLocaleString()}</div>`}</div>`).join('');
   $('#updated').textContent = 'Updated ' + new Date(data.generated).toLocaleTimeString();
   $('#fbCount').textContent = (data.feedback || []).length ? `(${data.feedback.length})` : '';
 
@@ -127,8 +140,10 @@ function render() {
     days.push(data.days.find((x) => x.day === d) || { day: d, visits: 0, unique_ips: 0, unique_names: 0, hosts: 0, joins: 0, games: 0 });
   }
   const max = Math.max(1, ...days.map((d) => d.visits));
-  $('#chart').innerHTML = days.map((d) => `<div class="bar" style="height:${(d.visits / max) * 100}%" data-tip="${d.day}: ${d.visits} visits, ${d.unique_names} players, ${d.games} games, ${d.hosts} hosted, ${d.joins} joins"></div>`).join('');
-  $('#axis').innerHTML = `<span>${days[0].day}</span><span>${days[29].day}</span><span>${days[59].day}</span>`;
+  const md = (d) => new Date(d + 'T00:00:00Z').toLocaleDateString(undefined, { day: 'numeric', month: 'short', timeZone: 'UTC' });
+  $('#chart').innerHTML = days.map((d, i) => `<div class="bar${i === 59 ? ' today' : ''}" style="height:${(d.visits / max) * 100}%" data-tip="${md(d.day)}${i === 59 ? ' (so far)' : ''}: ${d.visits} visits, ${d.unique_names} players, ${d.games} games, ${d.hosts} hosted, ${d.joins} joins"></div>`).join('');
+  $('#axis').innerHTML = `<span>${md(days[0].day)}</span><span>${md(days[29].day)}</span><span>Today</span>`;
+  $('#chartMax').textContent = `peak ${max.toLocaleString()} visits/day`;
   renderView();
 }
 
@@ -197,7 +212,7 @@ $('#logout').addEventListener('click', () => { setKey(''); data = null; showLogi
 $('#q').addEventListener('input', () => data && renderView());
 $('#games').addEventListener('click', (e) => {
   const b = e.target.closest('[data-game]');
-  if (!b) return;
+  if (!b || loading) return;
   game = b.dataset.game;
   load();
 });
@@ -216,11 +231,13 @@ $('#head').addEventListener('click', (e) => {
   renderView();
 });
 const tip = $('#tip');
-$('#chart').addEventListener('mousemove', (e) => {
+const showTip = (e) => {
   const t = e.target.dataset.tip;
   tip.style.display = t ? 'block' : 'none';
-  if (t) { tip.textContent = t; tip.style.left = e.clientX + 12 + 'px'; tip.style.top = e.clientY - 30 + 'px'; }
-});
-$('#chart').addEventListener('mouseleave', () => { tip.style.display = 'none'; });
+  if (t) { tip.textContent = t; tip.style.left = Math.min(e.clientX + 12, innerWidth - tip.offsetWidth - 8) + 'px'; tip.style.top = e.clientY - 34 + 'px'; }
+};
+$('#chart').addEventListener('pointermove', showTip);
+$('#chart').addEventListener('pointerdown', showTip);
+$('#chart').addEventListener('pointerleave', () => { tip.style.display = 'none'; });
 load();
 setInterval(() => { if (data && document.visibilityState === 'visible') load(); }, 60000);

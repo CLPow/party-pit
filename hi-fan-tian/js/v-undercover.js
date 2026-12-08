@@ -83,18 +83,6 @@ export function card(c) {
   return null;
 }
 
-export function narration(c) {
-  const g = c.g;
-  if (g.phase === 'deal') return { seq: ['uc_deal'], sub: t('uc_nDeal') };
-  if (g.phase === 'discuss') return { seq: ['uc_discuss'], sub: t('uc_tcDiscussSub', { m: g.set.discussMin }) };
-  if (g.phase === 'speak' && g.turn) return g.turn.i === 0 ? { seq: ['uc_turns', `n${seatNo(g, sp(g))}`, 'speak'], sub: t('uc_nTurn', { name: c.rawName(sp(g)) }) } : { seq: [`n${seatNo(g, sp(g))}`, 'speak'], sub: t('uc_nTurn', { name: c.rawName(sp(g)) }) };
-  if (g.phase === 'pk' && g.turn) return { seq: [`n${seatNo(g, sp(g))}`, 'speak'], sub: t('uc_nTurn', { name: c.rawName(sp(g)) }) };
-  if (g.phase === 'vote') return { seq: ['uc_vote'], sub: t('uc_nVote') };
-  if (g.phase === 'pkintro') return { seq: ['tie'], sub: t('uc_nTie') };
-  if (g.phase === 'guess') return { seq: ['uc_guess'], sub: t('uc_guessHint') };
-  return '';
-}
-
 let revealStage = '';
 export function onPhase(c) {
   const g = c.g;
@@ -108,7 +96,6 @@ export function onPhase(c) {
       revealStage = 'flip';
       const L = c.g.last;
       c.sfx(L && L.out.length ? 'bad' : 'good');
-      if (L) c.narrate(L.out.length ? { seq: [...L.out.map((x) => `n${seatNo(c.g, x)}`), 'uc_out'], sub: t('uc_nOut', { names: L.out.map(c.rawName).join('、') }) } : { seq: ['uc_none'], sub: t('uc_nNone') });
       c.rerender();
     }, 1600);
   }
@@ -403,12 +390,6 @@ addStrings({
     uc_tTie: '平票！',
     uc_tReveal: '投票结果',
     uc_tGuess: '猜词翻盘',
-    uc_nDeal: '请大家查看自己的词，不要让别人看到。',
-    uc_nTurn: '请{name}发言。',
-    uc_nVote: '描述结束，请投票。',
-    uc_nTie: '平票！进入PK。',
-    uc_nOut: '{names}出局。',
-    uc_nNone: '本轮无人出局。',
     uc_tapPeek: '点一下查看你的词（别让人看到）',
     uc_yourWord: '你的词',
     uc_blankWord: '你是白板（没有词）',
@@ -537,12 +518,6 @@ addStrings({
     uc_tTie: 'It’s a tie!',
     uc_tReveal: 'Vote result',
     uc_tGuess: 'Comeback guess',
-    uc_nDeal: 'Everyone, check your word. Keep it secret.',
-    uc_nTurn: '{name}, your turn to speak.',
-    uc_nVote: 'Time to vote.',
-    uc_nTie: 'It is a tie. Tie-break round.',
-    uc_nOut: '{names} is out.',
-    uc_nNone: 'Nobody is out this round.',
     uc_tapPeek: 'Tap to see your word (keep it hidden)',
     uc_yourWord: 'Your word',
     uc_blankWord: 'You are Blank (no word)',

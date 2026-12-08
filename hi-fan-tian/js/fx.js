@@ -103,7 +103,7 @@ export function sfx(k) {
 }
 
 export function buzz(ms = 30) {
-  try { navigator.vibrate?.(ms); } catch { /* unsupported */ }
+  try { if (navigator.userActivation?.hasBeenActive !== false) navigator.vibrate?.(ms); } catch { /* unsupported */ }
 }
 
 let voices = null;

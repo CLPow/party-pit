@@ -39,7 +39,7 @@ h1, h2, h3, .big-msg, .phase-title, .ctr-title { font-family: var(--round); font
 .panel { border-radius: 12px; }
 .pp-paper-tilt { transform: rotate(-.5deg); }
 
-.btn { border: 2px solid var(--ink); background: var(--panel); color: var(--ink); border-radius: 12px; box-shadow: var(--shadow); font-family: var(--round); font-weight: 800; }
+.btn { border: 2px solid var(--ink); background: var(--panel); color: var(--ink); border-radius: 12px; box-shadow: var(--shadow); font-family: var(--round); font-weight: 800; text-decoration: none; }
 .btn:active { transform: translate(2px, 3px); box-shadow: 1px 1px 0 rgba(43, 42, 76, .28); }
 .btn.hot { background: var(--hot); color: #2b2a4c; box-shadow: var(--shadow); }
 .btn.cool { background: var(--cool); color: #fff; }
@@ -64,7 +64,7 @@ input:focus { border-color: var(--ink); box-shadow: 0 0 0 3px rgba(255, 92, 138,
 .timer { background: var(--panel); border: 2px solid var(--ink); }
 .timer i { background: linear-gradient(90deg, #ffd166, #ff8c42); }
 .timer.warn i { background: linear-gradient(90deg, #ff8fab, #ef476f); }
-.timer b { color: var(--ink); }
+.timer b, .timer.warn b { color: var(--ink); }
 
 .home-card { transform: rotate(-.4deg); }
 .hero-logo svg { filter: none; }
@@ -198,4 +198,33 @@ body.night .rolemini { border-color: #f4ead8; }
   .cluelog div { font-size: 15px; }
   .cluelog .r { font-size: 13px; }
   .blog span { font-size: 14px; }
+}
+.keypad .disp { display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.05; }
+.stage:has(.keypad) .ring { width: min(100%, 560px, max(250px, 100dvh - 490px)); margin-top: 14px; }
+@media (max-height: 860px) { .keypad button { height: 46px; } .keypad .disp { height: 52px; } }
+@media (orientation: landscape) and (max-height: 520px) {
+  .stage:has(> .slot .ring) { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-auto-flow: row dense; align-items: start; column-gap: 16px; row-gap: 8px; }
+  .stage > .slot:has(.ring) { grid-column: 1; grid-row: 1 / span 8; }
+  .stage:has(> .slot .ring) > .slot:not(:has(.ring)) { grid-column: 2; }
+  .stage:has(> .slot .ring) > .slot:empty { display: none; }
+  .stage .ring, .stage:has(.keypad) .ring { width: min(46vw, calc(100dvh - 150px)); margin-top: 18px; }
+  .keypad { grid-template-columns: repeat(4, 1fr); max-width: 380px; gap: 6px; }
+  .keypad button { height: 38px; }
+  .keypad .disp { height: 44px; }
+}
+@media (orientation: landscape) and (max-height: 360px) {
+  .stage { gap: 8px; padding-top: 8px; }
+  .stage .ring, .stage:has(.keypad) .ring { width: min(40vw, calc(100dvh - 120px)); margin: 18px 30px 22px; }
+  .now-line { padding: 4px 10px; font-size: 13px; }
+  .wordcard { min-height: 84px; padding: 10px; gap: 2px; }
+  .wordcard .wv { font-size: 26px; }
+  .ring-slot { width: clamp(50px, 21%, 64px); }
+  .ring-slot .seat { padding: 4px 2px 3px; gap: 2px; }
+  .ring-slot .seat .av { width: 28px; height: 28px; font-size: 16px; }
+  .ring-slot .seat .sub { display: none; }
+  .ring-center { inset: 27%; gap: 2px; }
+  .ring-center .ctr-title { font-size: 13px; line-height: 1.1; }
+  .ring-center .ctr-sub { font-size: 10px; }
+  .keypad button { height: 34px; }
+  .keypad .disp { height: 38px; }
 }

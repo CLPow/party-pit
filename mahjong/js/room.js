@@ -138,6 +138,7 @@ export function step(S, now, rng, fast = false) {
   for (const T of S.tables) {
     if (T.stage === 'done') continue;
     const key = 't' + T.id;
+    if (T.stage === 'discard' && T.auto[T.turn]?.win && T.drawn != null && !isAuto(S, T.seats[T.turn]) && !R.selfWin(T, T.turn, now)) { changed = true; continue; }
     if (T.stage === 'discard' && isAuto(S, T.seats[T.turn])) {
       if (fast || now >= (S.botAt[key] || 0)) {
         if (!fast && !S.botAt[key]) S.botAt[key] = now + 500 + Math.floor(rng() * 600);
@@ -192,6 +193,7 @@ export function act(S, pid, m, now) {
   }
   const [T, s] = tableOf(S, pid);
   if (!T) return 'no-table';
+  if (T.idle) T.idle[s] = 0;
   if (m.hn != null && m.hn !== T.handNo) return 'stale';
   switch (m.a) {
     case 'discard': return R.discard(T, s, Number(m.c), now);

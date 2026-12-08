@@ -64,6 +64,8 @@ const DIE_ROT = { 1: [0, 0], 2: [-90, 0], 3: [0, -90], 4: [0, 90], 5: [90, 0], 6
 
 let H = null;
 let latest = null;
+let latestRaw = null;
+let busyAt = 0;
 const queue = [];
 let busy = false;
 let speed = 1;
@@ -104,7 +106,8 @@ export function initUI(handlers) {
   setInterval(ambientTick, 9000);
   setInterval(frame, 250);
   document.addEventListener('keydown', (e) => {
-    if (e.target.matches('input, textarea, select')) return;
+    if (e.target.matches('input, textarea, select, button, a')) return;
+    if (document.querySelector('.pp-sheet-back') || $('#side').classList.contains('open') || !$('#turnSplash').hidden) return;
     if (e.code === 'Space' || e.code === 'Enter') {
       const b = $('#actions .primary:not(:disabled)') || $('#buyBox .primary:not(:disabled)');
       if (b) { e.preventDefault(); b.click(); }
@@ -124,6 +127,7 @@ function relang() {
   renderHow();
   renderResume();
   cells.forEach((c, i) => fillCell(c, i));
+  if (latestRaw) latest = localPlayers(latestRaw);
   if (latest) {
     if (latest.phase === 'lobby') renderLobby(latest);
     else {
@@ -805,17 +809,20 @@ function syncTokens(s) {
 
 export function pushUpdate(s0, ev) {
   const s = localPlayers(s0);
+  latestRaw = s0;
   latest = s;
   if (s.phase === 'lobby') { renderLobby(s); return; }
-  queue.push({ s, ev });
+  queue.push({ s: s0, ev });
   if (!busy) run();
 }
 
 async function run() {
   busy = true;
+  busyAt = Date.now();
   renderActions(latest);
   while (queue.length) {
-    const { s, ev } = queue.shift();
+    const { s: raw, ev } = queue.shift();
+    const s = localPlayers(raw);
     speed = queue.length > 4 ? 4 : queue.length > 1 ? 2 : 1;
     if (!inGame) enterGame(s);
     for (const e of ev) {
@@ -1428,6 +1435,12 @@ async function animSold(e) {
     if (!p) return;
   }
   const i = e.sp;
+  if (e.free) {
+    paper('pop');
+    setOwner(i, { o: e.pid, h: 0, m: false }, true);
+    await sleep(70);
+    return;
+  }
   fx.sfx.buy();
   if (!isLow() && speed < 3) {
     const c = fx.center(cells[i]);
@@ -1910,19 +1923,20 @@ function renderCenter(s) {
   renderAuction(s);
 }
 
-function renderActions(s) {
+function renderActions(s, force = false) {
   const box = $('#actions');
+  const hold = busy && !force;
   if (!s || s.phase === 'lobby') return;
   const c = s.players[s.turn];
   const p = me();
   const mine = s.phase === 'playing' && c && p && c.id === p.id;
-  const key = [getLang(), s.phase, s.turnId, s.stage, mine, busy, p && p.inJail, p && p.jailCards, p && p.cash >= JAIL_FINE, (s.choices || []).join(','), cheatTurn === s.turnId].join('|');
+  const key = [getLang(), s.phase, s.turnId, s.stage, mine, hold, p && p.inJail, p && p.jailCards, p && p.cash >= JAIL_FINE, (s.choices || []).join(','), cheatTurn === s.turnId].join('|');
   if (box.dataset.key === key) return;
   box.dataset.key = key;
   box.innerHTML = '';
   if (s.phase !== 'playing') return;
   if (!mine) return;
-  if (busy) return;
+  if (hold) return;
   if (s.stage === 'roll') {
     box.append(btn(`🎲 ${t('roll')}`, 'primary big', () => H.send({ t: 'roll' })));
     if (p.inJail) {
@@ -2143,6 +2157,10 @@ function frame() {
   setMood(moodFor(s));
   if (!s || s.phase !== 'playing') { $('#timer').hidden = true; return; }
   const now = Date.now() + H.offset();
+  if (busy && Date.now() - busyAt > 3500 && s.players[s.turn].id === H.me()) {
+    if (s.stage === 'buy') renderBuy(s);
+    else if (['roll', 'end', 'bus', 'teleport'].includes(s.stage)) renderActions(s, true);
+  }
   const sub = modeBarText(s, now);
   const ps = $('#phaseSub');
   if (ps.textContent !== sub) ps.textContent = sub;

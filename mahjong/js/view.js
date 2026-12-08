@@ -51,7 +51,7 @@ function seatHtml(T, s) {
   const melds = T.melds[s].map((m) => `<span class="ms">${setTiles(m, 'xs')}</span>`).join('');
   const fl = T.flowers[s].length ? `<span class="fl">${T.flowers[s].map((c) => tile(c, 'xs')).join('')}</span>` : '';
   return `<div class="seat vt s-${side} ${turn ? 'turn' : ''} ${p && !p.on && !p.bot ? 'off' : ''}" data-pid="${esc(pid)}" data-seat="${s}" style="--c:${esc(p?.color || '#2e86de')};--tilt:${tilt(pid, 1.2).toFixed(2)}deg">
-    <div class="st-head">${av(p, 'sm')}<div class="st-nm"><b>${esc(rawName(p))}</b><small><span class="wd ${s === T.dealer ? 'dealer' : ''}">${WINDS[sw]}</span><span class="pt">${T.pts[s] > 0 ? '+' : ''}${T.pts[s]}</span><span class="hc" title="${esc(t('handCount'))}">${tile(-1, 'xs')}${T.hc[s]}</span></small></div></div>
+    <div class="st-head">${av(p, 'sm')}<div class="st-nm"><b>${esc(rawName(p))}</b><small><span class="wd ${s === T.dealer ? 'dealer' : ''}">${WINDS[sw]}</span><span class="pt">${T.pts[s] > 0 ? '+' : ''}${T.pts[s]}</span><span class="hc" title="${esc(t('handCount'))}">${tile(-1, 'xs')}${T.hc[s]}</span>${T.idle?.[s] ? `<span class="afk">💤 ${esc(t('afkTag'))}</span>` : ''}</small></div></div>
     ${melds || fl ? `<div class="st-sets">${melds}${fl}</div>` : ''}
   </div>`;
 }
@@ -105,24 +105,33 @@ function boardHtml(T) {
   </div>`;
 }
 
+const vp = { w: innerWidth, h: innerHeight };
+addEventListener('resize', () => { vp.w = innerWidth; vp.h = innerHeight; });
+const landPhone = () => vp.w > vp.h && vp.h <= 540;
+
 function sizeBoard() {
   const b = $('#board');
   if (!b || !app.tbl) return;
+  const key = `${vp.w}x${vp.h}:${app.display}`;
+  if (b._k === key) return;
+  b._k = key;
   const w = b.clientWidth;
   const center = Math.max(118, Math.min(170, w * 0.3));
   const side = (w - center - 40) / 2;
-  const byH = Math.floor((innerHeight - (app.display ? 420 : 600)) / 9.3);
-  const pw = Math.max(14, Math.min(app.display ? 46 : 36, Math.floor(side / 6.3), Math.max(18, byH)));
+  const byH = Math.floor((vp.h - (app.display ? 420 : 600)) / 9.3);
+  const pw = landPhone() ? Math.max(14, Math.min(20, Math.floor((vp.h - 150) / 14))) : Math.max(14, Math.min(app.display ? 46 : 36, Math.floor(side / 6.3), Math.max(18, byH)));
   b.style.setProperty('--pw', pw + 'px');
 }
 
 function sizeRack(count, gap) {
   const r = $('#rack');
   if (!r) return;
-  const w = r.clientWidth - 6;
-  const max = innerWidth > 900 ? 54 : 44;
+  const key = `${vp.w}x${vp.h}:${$('#myMelds')?.childElementCount}`;
+  if (r._k !== key) { r._k = key; r._w = r.clientWidth - 6; }
+  const w = r._w;
+  const max = landPhone() ? Math.min(44, Math.floor(vp.h / 10)) : vp.w > 900 ? 54 : 44;
   const tw = Math.max(18, Math.min(max, Math.floor((w - (gap ? 12 : 0)) / Math.max(1, count))));
-  r.style.setProperty('--tw', tw + 'px');
+  if (r._tw !== tw) { r._tw = tw; r.style.setProperty('--tw', tw + 'px'); }
 }
 
 export function myHandState() {
@@ -141,8 +150,15 @@ function hintInfo() {
   if (!T || !pv.hand || !app.prefs.hint || app.pub.mode === 'rush' || (T.stage !== 'discard' && T.stage !== 'claim')) return null;
   const melds = T.melds[pv.seat]?.length || 0;
   const h = pv.hand;
+  const key = `${T.rs}|${melds}|${h.join(',')}`;
+  if (hintMemo.key !== key) hintMemo = { key, v: hintFor(h, T.rs, melds) };
+  return hintMemo.v;
+}
+
+let hintMemo = { key: '', v: null };
+function hintFor(h, rs, melds) {
   if (h.length % 3 === 1) {
-    const w = waits(counts(h), T.rs, melds);
+    const w = waits(counts(h), rs, melds);
     return w.length ? { now: w } : null;
   }
   if (h.length % 3 === 2) {
@@ -150,7 +166,7 @@ function hintInfo() {
     for (const c of new Set(h)) {
       const rest = h.slice();
       rest.splice(rest.indexOf(c), 1);
-      const w = waits(counts(rest), T.rs, melds);
+      const w = waits(counts(rest), rs, melds);
       if (w.length) by.set(c, w);
     }
     return by.size ? { by } : null;
@@ -162,19 +178,10 @@ function rushHint() {
   if (!app.prefs.hint) return null;
   const r = app.priv.rush;
   if (!r || app.pub.rush?.stage !== 'beat') return null;
-  if (r.took != null) {
-    const h = [...r.hand, r.took];
-    const by = new Map();
-    for (const c of new Set(h)) {
-      const rest = h.slice();
-      rest.splice(rest.indexOf(c), 1);
-      const w = waits(counts(rest), 'hk', 0);
-      if (w.length) by.set(c, w);
-    }
-    return by.size ? { by } : null;
-  }
-  const w = waits(counts(r.hand), 'hk', 0);
-  return w.length ? { now: w } : null;
+  const h = r.took != null ? [...r.hand, r.took] : r.hand;
+  const key = `rush|${h.join(',')}`;
+  if (hintMemo.key !== key) hintMemo = { key, v: hintFor(h, 'hk', 0) };
+  return hintMemo.v;
 }
 
 function renderRack() {
@@ -327,7 +334,7 @@ function nowText() {
   if (T.stage === 'over') return [T.result?.kind === 'win' ? (T.seats[T.result.s] === app.me.key ? t('youWin') : t('nowWin', { name: nm(T.seats[T.result.s]) })) : t('nowDraw'), false];
   if (s < 0) return [t('watchingTable', { n: T.id + 1 }), false];
   if (app.priv.opts) return [t('nowClaim'), true];
-  if (T.stage === 'discard' && T.turn === s) return [app.priv.self?.win != null ? t('nowSelfWin') : t('nowDiscard'), true];
+  if (T.stage === 'discard' && T.turn === s) return [app.priv.self?.win != null ? t('nowSelfWin') : T.idle?.[s] ? t('nowAfk') : t('nowDiscard'), true];
   if (T.stage === 'claim') return [t('nowClaimWait'), false];
   return [t('nowWait', { name: nm(T.seats[T.turn]) }), false];
 }
@@ -662,7 +669,7 @@ export function bindRack() {
   };
   rack.addEventListener('pointerup', (e) => end(e, false));
   rack.addEventListener('pointercancel', (e) => end(e, true));
-  addEventListener('resize', () => { if (app.pub && app.pub.phase === 'play') { $('#rack')._h = null; $('#board')._h = null; renderGame(); } });
+  addEventListener('resize', () => { if (app.pub && app.pub.phase === 'play') { $('#rack')._k = null; $('#board')._k = null; renderGame(); } });
 }
 
 export function claimClick(b) {

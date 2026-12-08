@@ -175,7 +175,7 @@ function renderHome() {
   if (saved) $('#resumeTxt').textContent = t('resumeTxt', { code: saved.code });
   const steps = [['coolant', 'how1'], ['peek', 'how2'], ['meltdown', 'how3'], ['hiss', 'how4']];
   $('#howto').innerHTML = `<h2>${esc(t('howTitle'))}</h2><ol class="how-steps">${steps.map(([k, s], i) => `<li style="--tilt:${tilt('h' + i)}deg"><span class="hs-art f-${fnOf(k)}">${i === 0 ? catSvg(app.me.avatar, 'happy') : cardArt(k)}</span><span><b>${esc(t(s + 't'))}</b><small>${esc(t(s + 'd'))}</small></span></li>`).join('')}</ol>
-    <div class="how-meta"><span class="pp-chip">👥 ${esc(t('players240'))}</span><span class="pp-chip">⏱ ${esc(t('mins'))}</span><span class="pp-chip">🎙 ${esc(t('voiceChip'))}</span></div>`;
+    <div class="how-meta"><span class="pp-chip">👥 ${esc(t('players240'))}</span><span class="pp-chip">⏱ ${esc(t('mins'))}</span><span class="pp-chip">🎙️ ${esc(t('voiceChip'))}</span></div>`;
 }
 
 function renderBuilder() {
@@ -488,7 +488,7 @@ const coreC = () => rectOf($('#deck'));
 function logText(e) {
   const by = nameOf(e.by);
   switch (e.k) {
-    case 'deal': return t('l_deal', { n: e.n, deck: e.deck });
+    case 'deal': return t('l_deal', { n: e.cnt, deck: e.deck });
     case 'play': {
       const what = e.type === 'single' ? cname(e.kinds[0]) : t('combo_' + e.type);
       let s = t('l_play', { by, what });
@@ -497,9 +497,9 @@ function logText(e) {
       return s;
     }
     case 'hiss': return t(e.cancel ? 'l_hissBlock' : 'l_hissBack', { by });
-    case 'cancelled': return t('l_cancel', { what: e.card ? cname(e.card) : t('combo_' + e.type) });
+    case 'cancelled': return t('l_cancel', { by, what: e.card ? cname(e.card) : t('combo_' + e.type) });
     case 'nap': return t('l_nap', { by });
-    case 'overload': return t(e.carry ? 'l_overCarry' : 'l_over', { by, to: nameOf(e.to), n: e.n, carry: e.carry });
+    case 'overload': return t(e.carry ? 'l_overCarry' : 'l_over', { by, to: nameOf(e.to), n: e.cnt, carry: e.carry });
     case 'reverse': return t('l_reverse', { by });
     case 'peek': return t(e.alter ? 'l_recal' : 'l_peek', { by });
     case 'alter': return t('l_alter', { by });
@@ -519,7 +519,7 @@ function logText(e) {
     case 'hold': return t('l_hold', { by });
     case 'boom': return t('l_boom', { by });
     case 'bury': return t('l_bury', { by });
-    case 'vent': return t('l_vent', { n: e.n });
+    case 'vent': return t('l_vent', { n: e.cnt });
     case 'sudden': return t('l_sudden');
     case 'empty': return t('l_empty');
     case 'left': return t('l_left', { by });
@@ -592,7 +592,7 @@ async function animate(e, fast) {
   switch (e.k) {
     case 'deal': {
       sfx.deal();
-      titleCard('☢', t('tc_deal'), t('tc_dealSub', { n: e.n, deck: e.deck }));
+      titleCard('☢', t('tc_deal'), t('tc_dealSub', { n: e.cnt, deck: e.deck }));
       const ids = app.pub.order.slice(0, 40);
       ids.forEach((pid, i) => flyCard(null, coreC(), rectOf(seatEl(pid)), { dur: 0.4, delay: Math.min(0.5, i * 0.025), scale0: 0.6, scale1: 0.35, arc: -40 }));
       await wait(500 + Math.min(500, ids.length * 25));
@@ -649,7 +649,7 @@ async function animate(e, fast) {
       const b = rectOf(seatEl(e.to));
       F.burst(b.x, b.y, { color: FCOL.zap, n: 10, size: 120 });
       F.shake(document.querySelector(`.seat[data-pid="${e.to}"]`), 6, 0.3);
-      seatBadge(e.to, `×${e.n}`, 'zap');
+      seatBadge(e.to, `×${e.cnt}`, 'zap');
       if (e.to === app.me.key) F.buzz([40, 40, 80]);
       await wait(320 * sp);
       break;
@@ -730,7 +730,7 @@ async function animate(e, fast) {
       break;
     case 'vent':
       sfx.alarm();
-      toast(t('l_vent', { n: e.n }));
+      toast(t('l_vent', { n: e.cnt }));
       await riffle();
       break;
     case 'sudden':
@@ -1034,7 +1034,7 @@ function renderLobby() {
   const host = isHost();
   const plan = p.plan;
   const chips = [
-    ['voice', '🎙', st.voice !== false, t('chipVoice')],
+    ['voice', '🎙️', st.voice !== false, t('chipVoice')],
     ['chaos', '🌀', st.packs.chaos, t('pk_chaos')],
     ['mega', '💥', st.packs.mega, t('pk_mega')],
     ['timer', '⏱', st.house.timer, t('h_timer')],
@@ -1076,7 +1076,7 @@ function customRows() {
   const packs = PACKS.map((x) => ({ k: 'pk:' + x.id, type: 'tog', val: !!st.packs[x.id], label: `${x.icon} ${t('pk_' + x.id)}`, sub: t('pkd_' + x.id) }));
   const house = HOUSE.map((x) => ({ k: 'h:' + x.id, type: 'tog', val: !!st.house[x.id], label: t('h_' + x.id), sub: t('hd_' + x.id) }));
   if (st.house.sudden) house.push({ k: 'suddenMins', type: 'step', list: [3, 5, 8, 10, 15, 20], val: st.suddenMins, fmt: (v) => t('nMin', { n: v }) });
-  return { rows, packs, house, voice: { k: 'voice', type: 'tog', val: st.voice !== false, label: `🎙 ${t('chipVoice')}`, sub: t('voiceSub') } };
+  return { rows, packs, house, voice: { k: 'voice', type: 'tog', val: st.voice !== false, label: `🎙️ ${t('chipVoice')}`, sub: t('voiceSub') } };
 }
 
 function setRow(r) {
@@ -1146,6 +1146,12 @@ function landscape() {
   return matchMedia('(orientation: landscape) and (max-height: 560px)').matches;
 }
 
+function shortLand() {
+  return matchMedia('(orientation: landscape) and (max-height: 430px)').matches;
+}
+
+const total0 = (hw, hh) => 4 * (hw + hh) * 0.9;
+
 function layoutSeats() {
   const p = app.pub;
   const arena = $('#arena');
@@ -1156,14 +1162,18 @@ function layoutSeats() {
   const meIdx = Math.max(0, ids.indexOf(app.me.key));
   const phone = W < 820 || landscape();
   const box = $('#seats');
-  box.classList.toggle('compact', n > (phone ? 6 : 10));
+  box.classList.toggle('compact', n > (phone ? 6 : 10) || landscape());
   box.classList.toggle('tiny', n > (phone ? 12 : 22));
+  const chip = shortLand();
+  box.classList.toggle('chip', chip);
+  box.classList.remove('dots');
+  if (chip) return chipSeats(p, ids, meIdx, W, H, box);
   const tiny = box.classList.contains('tiny');
   const comp = box.classList.contains('compact');
-  const sw = tiny ? (phone ? 54 : 70) : comp ? 70 : phone ? 86 : 96;
-  const sh = tiny ? 56 : comp ? 76 : 92;
-  const top = 14;
-  const bottom = phone ? 26 : 44;
+  const sw = chip ? (tiny ? 80 : 108) : tiny ? (phone ? 54 : 70) : comp ? 70 : phone ? 86 : 96;
+  const sh = chip ? (tiny ? 32 : 40) : tiny ? 56 : comp ? 76 : 92;
+  const top = chip ? 6 : 14;
+  const bottom = chip ? 6 : phone ? 26 : 44;
   const cx = W / 2;
   const cy = top + (H - top - bottom) / 2;
   const hh = Math.max(40, (H - top - bottom) / 2 - sh / 2);
@@ -1171,6 +1181,14 @@ function layoutSeats() {
   const core = $('#core');
   core.style.left = cx + 'px';
   core.style.top = cy + 'px';
+  const crowded = tiny && total0(hw, hh) / n < sw + 6;
+  const stagger = crowded ? sh * 0.9 : 0;
+  box.classList.toggle('crowded', crowded);
+  const s0 = box.querySelector('.seat:not(.turn)');
+  const mw = s0 ? s0.offsetWidth + 3 : sw;
+  const mh = s0 ? s0.offsetHeight + 4 : sh;
+  const key = `${W}x${H}|${ids.join()}|${meIdx}|${mw}x${mh}|${crowded}`;
+  if (app.seatKey === key) return app.seatPos;
   const POW = 2 / 7;
   const STEPS = 720;
   const pts = [];
@@ -1184,15 +1202,103 @@ function layoutSeats() {
     pt.len = total;
     pts.push(pt);
   }
-  return ids.map((id, i) => {
+  const pos = ids.map((id, i) => {
     const want = (((i - meIdx + n) % n) / n) * total;
     let j = 0;
     while (j < STEPS - 1 && pts[j + 1].len <= want) j++;
     const a0 = pts[j];
     const a1 = pts[j + 1];
     const f = a1.len > a0.len ? Math.min(1, Math.max(0, (want - a0.len) / (a1.len - a0.len))) : 0;
-    return { id, x: a0.x + (a1.x - a0.x) * f, y: a0.y + (a1.y - a0.y) * f };
+    let x = a0.x + (a1.x - a0.x) * f;
+    let y = a0.y + (a1.y - a0.y) * f;
+    if (stagger && i % 2) {
+      const dx = cx - x;
+      const dy = cy - y;
+      const d = Math.hypot(dx, dy) || 1;
+      x += (dx / d) * stagger;
+      y += (dy / d) * stagger;
+    }
+    return { id, x, y };
   });
+  relaxSeats(pos, { W, H, sw: mw, sh: mh, top: 4, bottom: chip ? 4 : phone ? 34 : 44, core: { x: cx, y: cy, w: core.offsetWidth + 6, h: core.offsetHeight + 4 }, pin: ids[meIdx] });
+  app.seatKey = key;
+  app.seatPos = pos;
+  return pos;
+}
+
+function chipSeats(p, ids, meIdx, W, H, box) {
+  const n = ids.length;
+  const core = $('#core');
+  const cw = core.offsetWidth;
+  core.style.left = cw / 2 + 10 + 'px';
+  core.style.top = H / 2 + 'px';
+  const x0 = cw + 22;
+  const fits = (sw, sh, g) => Math.max(1, Math.floor((W - x0 - 4) / (sw + g))) * Math.max(1, Math.floor((H - 4) / (sh + g))) >= n;
+  const tiny = !fits(108, 40, 10);
+  const dots = tiny && !fits(80, 32, 10);
+  const ds = [36, 32, 28, 24].find((d) => fits(d, d, 6)) || 24;
+  box.classList.toggle('tiny', tiny);
+  box.classList.toggle('dots', dots);
+  box.classList.remove('compact', 'crowded');
+  box.style.setProperty('--dot', ds + 'px');
+  const sw = dots ? ds : tiny ? 80 : 108;
+  const sh = dots ? ds : tiny ? 32 : 40;
+  const cols = Math.max(1, Math.min(n, Math.floor((W - x0 - 4) / (sw + (dots ? 6 : 10)))));
+  const rows = Math.ceil(n / cols);
+  const gx = (W - x0 - cols * sw) / (cols + 1);
+  const gy = Math.max(6, (H - rows * sh) / (rows + 1));
+  const key = `chip|${W}x${H}|${ids.join()}|${meIdx}|${cw}`;
+  if (app.seatKey === key) return app.seatPos;
+  const pos = ids.map((id, i) => {
+    const k = (i - meIdx + n) % n;
+    const c = k % cols;
+    const r = Math.floor(k / cols);
+    return { id, x: x0 + gx + c * (sw + gx) + sw / 2, y: gy + r * (sh + gy) + sh / 2 };
+  });
+  app.seatKey = key;
+  app.seatPos = pos;
+  return pos;
+}
+
+function relaxSeats(pos, { W, H, sw, sh, top, bottom, core, pin }) {
+  const minX = sw / 2 + 2;
+  const maxX = W - sw / 2 - 2;
+  const minY = top + sh / 2;
+  const maxY = H - bottom - sh / 2;
+  for (let it = 0; it < 400; it++) {
+    let moved = false;
+    for (let i = 0; i < pos.length; i++) {
+      const a = pos[i];
+      for (let j = i + 1; j < pos.length; j++) {
+        const b = pos[j];
+        const ox = sw - Math.abs(a.x - b.x);
+        const oy = sh - Math.abs(a.y - b.y);
+        if (ox <= 0 || oy <= 0) continue;
+        moved = true;
+        const wa = a.id === pin ? 0 : b.id === pin ? 1 : 0.5;
+        if (ox < oy) {
+          const d = (a.x < b.x ? -1 : 1) * ox;
+          a.x += d * wa;
+          b.x -= d * (1 - wa);
+        } else {
+          const d = (a.y < b.y ? -1 : 1) * oy;
+          a.y += d * wa;
+          b.y -= d * (1 - wa);
+        }
+      }
+    }
+    for (const a of pos) {
+      const ox = (core.w + sw) / 2 - Math.abs(a.x - core.x);
+      const oy = (core.h + sh) / 2 - Math.abs(a.y - core.y);
+      if (ox > 0 && oy > 0) {
+        if (ox < oy) a.x += (a.x < core.x ? -1 : 1) * ox;
+        else a.y += (a.y < core.y ? -1 : 1) * oy;
+      }
+      a.x = Math.min(maxX, Math.max(minX, a.x));
+      a.y = Math.min(maxY, Math.max(minY, a.y));
+    }
+    if (!moved) break;
+  }
 }
 
 function renderSeats() {
@@ -1357,8 +1463,9 @@ function renderHand() {
   cards.forEach((c, idx) => {
     const sel = app.sel.includes(c.i);
     const d = n > 1 ? (idx - (n - 1) / 2) / ((n - 1) / 2) : 0;
-    const rot = d * Math.min(8, n * 1.2);
-    const lift = d * d * Math.min(12, n * 1.5);
+    const flat = shortLand();
+    const rot = flat ? 0 : d * Math.min(8, n * 1.2);
+    const lift = flat ? 0 : d * d * Math.min(12, n * 1.5);
     const dim = !giving && !myTurn() && !(c.k === 'hiss' && p.stage === 'react');
     let el = have.get(c.i);
     if (!el || el.dataset.lang !== getLang()) {

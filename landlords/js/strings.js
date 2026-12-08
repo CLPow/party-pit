@@ -61,7 +61,7 @@ const CARDS = {
 export const cardText = (deck, idx) => CARDS[deck][zh() ? 'zh' : 'en'][idx] || '';
 
 const MODE = {
-  classic: { icon: '👑', zh: ['经典', '撑到最后的地主赢'], en: ['Classic', 'Last landlord standing wins'] },
+  classic: { icon: '👑', zh: ['经典', '撑到最后的地主赢；地卖光后 30 轮没人破产，就按身家结算'], en: ['Classic', 'Last landlord standing wins; if nobody goes bust for 30 rounds after the board sells out, the richest wins'] },
   time: { icon: '⏱️', zh: ['限时赛', '时间到，现金最多和地产最值钱的都赢'], en: ['Time attack', 'When time is up, most cash and top property both win'] },
   property: { icon: '🏙️', zh: ['抢地赛', '地产全卖光就结束，地产最值钱的赢'], en: ['Land grab', 'Ends when every property is sold; top property wins'] },
   rounds: { icon: '🔁', zh: ['回合赛', '打完设定轮数，现金和地产各出一位赢家'], en: ['Rounds', 'After the set rounds, most cash and top property win'] },
@@ -228,6 +228,8 @@ const LOG = [
   [/^(.+) declined (.+)'s offer(?: \((.+)\))?$/, (m) => `${m[1]} 拒绝了 ${m[2]} 的交易${m[3] ? `（${trErr(m[3])}）` : ''}`],
   [/^🏁 The host ended the game$/, () => '🏁 房主结束了游戏'],
   [/^⏱️ Time is up!$/, () => '⏱️ 时间到！'],
+  [/^🏦 The bank closes: no one went bankrupt for a long time$/, () => '🏦 银行打烊：太久没人破产，按身家定输赢'],
+  [/^🏦 The bank closes in 5 rounds unless someone goes bankrupt$/, () => '🏦 再 5 轮没人破产，银行就打烊结算'],
   [/^⏰ (.+) ran out of time$/, (m) => `⏰ ${m[1]} 超时了`],
 ];
 
@@ -299,7 +301,7 @@ addStrings({
     tycoonMove: '🎩 大亨跳！', winsWord: '赢了！', soldAssets: '变卖资产 +{m}', triples: '三连！', triplesSub: '可以瞬移到任意一格', doubles: '双骰！', busFace: '🚌 巴士！',
     jackpotWin: '🎰 中奖池 {m}！', passStart: '+{m} 经过起点', rentFor: '租金 · {sp}', deedWord: '地契', soldStamp: '已购', noSale: '流拍',
     toJail: '🚔 进监狱！', bankruptStamp: '破产', bankruptTo: '家当归 {name}', bankruptBank: '家当归银行',
-    end_last: '最后的地主！', end_host: '房主结束了游戏', end_time: '时间到！', end_rounds: '最后一轮打完！', end_property: '地产全卖光！',
+    end_last: '最后的地主！', end_host: '房主结束了游戏', end_time: '时间到！', end_rounds: '最后一轮打完！', end_property: '地产全卖光！', end_stall: '银行打烊！',
     propsLeft: '🏙️ 只剩 {n} 块地！', propsLeftSub: '卖光时地产最值钱的赢',
     cheatTitle: '偷偷出老千', cheatSub: '12 秒内谁都能举报你。被抓要退钱，还要赔举报人。', skimBtn: '从银行捞 {m}', swipeFrom: '或者从这些人身上偷 {m}：',
     skimmed: '🤫 捞到了，装没事…', swiped: '🤫 偷了 {name} 的钱，装没事…', accuseTitle: '谁在出老千？', accuseSub: '抓对了对方赔你 $100；抓错了你赔对方 $50。每回合一次。', nobodyAccuse: '现在没人可以举报',
@@ -372,7 +374,7 @@ addStrings({
     tycoonMove: '🎩 Tycoon move!', winsWord: 'wins!', soldAssets: 'Sold assets +{m}', triples: 'Triples!', triplesSub: 'Warp to any space', doubles: 'Doubles!', busFace: '🚌 Bus!',
     jackpotWin: '🎰 Jackpot {m}!', passStart: '+{m} passed Start', rentFor: 'Rent · {sp}', deedWord: 'Deed', soldStamp: 'Sold', noSale: 'No sale',
     toJail: '🚔 To jail!', bankruptStamp: 'Bankrupt', bankruptTo: 'Everything goes to {name}', bankruptBank: 'Everything goes to the bank',
-    end_last: 'Last landlord standing!', end_host: 'The host ended the game', end_time: 'Time’s up!', end_rounds: 'Final round done!', end_property: 'Board sold out!',
+    end_last: 'Last landlord standing!', end_host: 'The host ended the game', end_time: 'Time’s up!', end_rounds: 'Final round done!', end_property: 'Board sold out!', end_stall: 'The bank closes!',
     propsLeft: '🏙️ {n} left!', propsLeftSub: 'Top property value wins when the board sells out',
     cheatTitle: 'Cheat… quietly', cheatSub: 'Anyone can accuse you in the next 12 seconds. Caught means a refund plus paying the accuser.', skimBtn: 'Skim {m} from the bank', swipeFrom: 'Or swipe {m} from…',
     skimmed: '🤫 Skimmed. Act natural…', swiped: '🤫 Swiped from {name}. Act natural…', accuseTitle: 'Who’s cheating?', accuseSub: 'Right: they pay you $100. Wrong: you pay them $50. Once per turn.', nobodyAccuse: 'Nobody to accuse right now',

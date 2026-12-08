@@ -16,13 +16,6 @@ export function miniTitle(c) {
   return `${MINI_ICON[m.type]} ${miniName(m.type)}${m.round > 1 ? ' · ' + t('mi_round', { n: m.round }) : ''}`;
 }
 
-export function miniNarration(c) {
-  const m = c.g.mini;
-  if (m.phase === 'intro') return `${miniName(m.type)}。${t('mi_how_' + m.type)}`;
-  if (m.phase === 'result') return t('mi_nLoser', { name: c.rawName(m.loser) });
-  return '';
-}
-
 function keyOf(m) { return `${m.type}:${m.round}:${m.goAt}:${m.phase}`; }
 
 function sendOnce(c, a) {
@@ -214,7 +207,6 @@ addStrings({
     mi_cont: '输的 {n} 人继续',
     mi_tieDice: '最小点数平手：{names} 再摇一次',
     mi_tLoser: '{name} 输了！',
-    mi_nLoser: '{name}输了，接受惩罚吧。',
     mi_loserIs: '{name} 输了！',
     mi_punish: '真心话还是大冒险？',
     td_picker: '谁来接受挑战',
@@ -254,7 +246,6 @@ addStrings({
     mi_cont: '{n} losers play on',
     mi_tieDice: 'Tie for lowest: {names} roll again',
     mi_tLoser: '{name} lost!',
-    mi_nLoser: '{name} lost. Time for a penalty.',
     mi_loserIs: '{name} lost!',
     mi_punish: 'Truth or dare?',
     td_picker: 'Who takes the challenge',

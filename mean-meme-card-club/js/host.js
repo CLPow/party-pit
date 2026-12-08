@@ -201,6 +201,7 @@ export function startHost({ code, me, resume, bots = 0, zh = false, onUpdate, on
       case 'next':
         if (s.phase === 'result') R.startRound(s);
         else if (s.phase === 'wait') R.startRound(s);
+        else if (s.phase === 'submit' || s.phase === 'judge') { s.deadline = Date.now(); R.tick(s); }
         break;
       case 'lobby':
         R.backToLobby(s);

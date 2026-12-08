@@ -100,7 +100,10 @@ function addBot() {
   if (s.phase !== 'lobby' || s.players.length >= MAX_PLAYERS) return;
   const used = new Set(s.players.map((p) => p.name));
   const name = (botNames() || BOT_NAMES).find((n) => !used.has(n)) || BOT_NAMES.find((n) => !used.has(n)) || 'Bot';
-  addPlayer(s, { name, emoji: ui.EMOJIS[Math.floor(Math.random() * ui.EMOJIS.length)], bot: true });
+  const taken = new Set(s.players.map((p) => p.emoji));
+  const free = ui.EMOJIS.filter((e) => !taken.has(e));
+  const pool = free.length ? free : ui.EMOJIS;
+  addPlayer(s, { name, emoji: pool[Math.floor(Math.random() * pool.length)], bot: true });
 }
 
 function handleHostMsg(id, msg) {

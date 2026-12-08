@@ -16,9 +16,35 @@ let seenTurn = -1;
 const accusedTurn = {};
 const hash = (str) => [...str].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
 
-function wantsTrade(t) {
-  const v = (side) => side.cash + side.props.reduce((a, i) => a + SPACES[i].price, 0);
-  return v(t.give) >= v(t.get) * 1.15 + 20;
+const groupOf = (i) => GROUP_SPACES.findIndex((g) => g.includes(i));
+function setGain(s, pid, props, other) {
+  return props.reduce((a, i) => {
+    const g = GROUP_SPACES[groupOf(i)];
+    if (!g) return a + SPACES[i].price;
+    const have = g.filter((j) => s.props[j].o === pid && !props.includes(j)).length + g.filter((j) => props.includes(j)).length;
+    const k = have === g.length ? (other ? 1.5 : 2) : have > 1 ? 1.25 : 1;
+    return a + SPACES[i].price * k;
+  }, 0);
+}
+
+function wantsTrade(s, t) {
+  return t.give.cash + setGain(s, t.to, t.give.props, false) >= (t.get.cash + setGain(s, t.from, t.get.props, true)) * 1.15 + 20;
+}
+
+function swapOffer(s, b, i, owner) {
+  const theirs = new Set(s.props.map((pr, j) => (pr && pr.o === owner.id ? groupOf(j) : -2)));
+  const mine = s.props.map((pr, j) => j).filter((j) => s.props[j] && s.props[j].o === b.id && groupOf(j) !== groupOf(i) && theirs.has(groupOf(j)));
+  for (const j of mine.sort((x, y) => SPACES[y].price - SPACES[x].price)) {
+    const g = GROUP_SPACES[groupOf(j)];
+    if (g && g.filter((k) => s.props[k].o === b.id).length > 1) continue;
+    for (const cash of [0, 50, 100, 150, 200, 300]) {
+      if (cash > b.cash - 150) break;
+      const t = { from: b.id, to: owner.id, give: { cash, props: [j] }, get: { cash: 0, props: [i] } };
+      if (tradeError(s, t)) break;
+      if (!owner.bot || wantsTrade(s, t)) return t;
+    }
+  }
+  return null;
 }
 
 function setOffer(s, b) {
@@ -44,9 +70,8 @@ function setOffer(s, b) {
   if (!best) return null;
   const { i, owner } = best;
   const cash = Math.min(b.cash - 150, Math.round((SPACES[i].price * 2.2) / 10) * 10);
-  if (cash < SPACES[i].price * 1.6) return null;
-  const t = { from: b.id, to: owner.id, give: { cash, props: [] }, get: { cash: 0, props: [i] } };
-  if (tradeError(s, t)) return null;
+  const t = cash >= SPACES[i].price * 1.6 ? { from: b.id, to: owner.id, give: { cash, props: [] }, get: { cash: 0, props: [i] } } : swapOffer(s, b, i, owner);
+  if (!t || tradeError(s, t)) return null;
   lastOffer[b.id] = s.turnId;
   return { pid: b.id, a: { t: 'propose', to: owner.id, give: t.give, get: t.get } };
 }
@@ -56,7 +81,7 @@ export function botStep(s, now, animating) {
 
   for (const t of s.trades) {
     const b = P(s, t.to);
-    if (b && b.bot) return { pid: b.id, a: { t: 'tradeReply', id: t.id, accept: wantsTrade(t) } };
+    if (b && b.bot) return { pid: b.id, a: { t: 'tradeReply', id: t.id, accept: wantsTrade(s, t) } };
   }
 
   if (s.stage === 'auction' && s.auction) {

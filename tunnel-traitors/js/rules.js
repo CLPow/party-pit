@@ -167,12 +167,18 @@ function buildRoles(s, n) {
   return { deal: pool.slice(0, n), spare: pool.slice(n) };
 }
 
+const FOUL = [1, 1, 1, 1, 1.5, 1, 1.5, 1.25, 1.25, 1.5, 1.5];
+
 function buildDeck(s, n) {
   const m = Math.ceil(n / 10);
   const counts = { ...BASE };
   for (const pk of PACKS) if (has(s, pk.id)) for (const [k, v] of Object.entries(pk.cards)) counts[k] = (counts[k] || 0) + v;
   const deck = [];
-  for (const [k, v] of Object.entries(counts)) for (let i = 0; i < v * m; i++) deck.push(k);
+  const foul = has(s, 'tricks') || has(s, 'hazards') ? 1 : n > 24 ? 2 : n > 12 ? 1.75 : n > 10 ? 1.25 : FOUL[n];
+  for (const [k, v] of Object.entries(counts)) {
+    const bad = k[0] === 'x' || k === 'cave' || k.startsWith('brk');
+    for (let i = 0; i < Math.round(v * m * (bad ? foul : 1)); i++) deck.push(k);
+  }
   return shuffle(deck).slice(0, 34 + n * 4);
 }
 
@@ -734,8 +740,30 @@ export function backToLobby(s) {
   for (const p of s.players) { p.gold = 0; p.wait = false; p.tools = {}; p.shack = false; p.pick = 0; }
 }
 
+const OFF_GRACE = 8000;
+
+function offlineGrace(s, now) {
+  const id = s.await ? s.await.pid : s.turn;
+  const p = P(s, id);
+  if (!p || p.bot) return false;
+  const k = `${s.roundId}:${s.turnNo}:${id}:${s.await ? 1 : 0}`;
+  if (!p.on && s.graceFor !== k && (!s.deadline || s.deadline - now > OFF_GRACE)) {
+    s.graceFor = k;
+    s.deadline = now + OFF_GRACE;
+    return true;
+  }
+  if (p.on && s.graceFor === k) {
+    s.graceFor = null;
+    const secs = s.await ? CLAIM_SECS : s.settings.turnSecs;
+    s.deadline = secs ? Math.max(s.deadline, now + secs * 1000) : 0;
+    return true;
+  }
+  return false;
+}
+
 export function tick(s, now = Date.now()) {
   if (s.phase === 'end' && s.deadline && now >= s.deadline) { startRound(s); return true; }
+  if (s.phase === 'play' && offlineGrace(s, now)) return true;
   if (s.phase === 'play' && s.await) {
     const p = P(s, s.await.pid);
     if (p && !p.bot && s.deadline && now >= s.deadline) return !claim(s, s.await.pid, { auto: true });

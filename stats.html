@@ -23,7 +23,7 @@
     .btn:hover { border-color: var(--gold); }
     .btn.gold { background: var(--gold); color: #fff; border-color: transparent; }
     input { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; }
-    .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(125px, 1fr)); gap: 12px; margin-bottom: 16px; }
+    .tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 16px; }
     .tile { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px; }
     .tile .k { color: var(--muted); font-size: .76rem; text-transform: uppercase; letter-spacing: .06em; font-weight: 600; }
     .tile .v { font-family: 'Baloo 2', sans-serif; font-size: 2rem; font-weight: 700; }
@@ -34,6 +34,11 @@
     .chart { display: flex; align-items: flex-end; gap: 3px; height: 150px; border-bottom: 1px solid var(--line); }
     .bar { flex: 1; background: var(--blue); border-radius: 4px 4px 0 0; min-height: 2px; opacity: .85; }
     .bar:hover { background: var(--gold); opacity: 1; }
+    .bar.today { background: repeating-linear-gradient(45deg, var(--blue) 0 3px, rgba(46,134,222,.35) 3px 6px); }
+    .tile .was { color: var(--muted); font-size: .78rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+    .tile .v { font-variant-numeric: tabular-nums; }
+    .btn:disabled { opacity: .55; cursor: default; }
+    .btn:focus-visible, .tab:focus-visible, input:focus-visible, th:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
     .axis { display: flex; justify-content: space-between; color: var(--muted); font-size: .75rem; margin-top: 4px; }
     .tools { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
     .tools input { flex: 1 1 240px; }
@@ -80,7 +85,10 @@
       .tile { padding: 12px 14px; }
       .tile .v { font-size: 1.6rem; }
       .chart { height: 110px; gap: 1px; }
-      .tab { flex: 1 1 auto; text-align: center; padding: 8px 10px; }
+      .tab { flex: 1 1 auto; text-align: center; padding: 8px 10px; min-height: 40px; }
+      #games { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -14px 12px; padding: 2px 28px 4px 14px; -webkit-mask: linear-gradient(90deg, transparent, #000 10px, #000 calc(100% - 28px), transparent); mask: linear-gradient(90deg, transparent, #000 10px, #000 calc(100% - 28px), transparent); }
+      #games .tab { flex: 0 0 auto; white-space: nowrap; }
+      #games::-webkit-scrollbar { display: none; }
       table, thead, tbody, tr, td { display: block; width: 100%; }
       thead { display: none; }
       tr { border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; margin-bottom: 10px; background: var(--panel); }
@@ -100,7 +108,7 @@
     <div id="login" class="panel login" hidden>
       <h1>Party Pit <span>stats</span></h1>
       <p class="muted">Enter the admin key to see who has been playing Party Pit games.</p>
-      <form id="loginForm" style="display:flex;gap:8px"><input id="key" type="password" placeholder="Admin key" style="flex:1" autocomplete="current-password"><button class="btn gold">Open</button></form>
+      <form id="loginForm" style="display:flex;gap:8px"><input id="key" type="password" placeholder="Admin key" style="flex:1" autocomplete="current-password"><button class="btn gold" id="openBtn">Open</button></form>
       <p id="loginErr" class="err"></p>
     </div>
     <div id="dash" hidden>
@@ -115,7 +123,7 @@
       </header>
       <div class="tabs" id="games"></div>
       <div class="tiles" id="tiles"></div>
-      <div class="panel"><h2>Activity per day</h2><p class="sub">Last 60 days. Hover a bar for details.</p><div class="chart" id="chart"></div><div class="axis" id="axis"></div></div>
+      <div class="panel"><h2>Activity per day</h2><p class="sub">Visits per day, last 60 days · <span id="chartMax"></span></p><div class="chart" id="chart"></div><div class="axis" id="axis"></div></div>
       <div class="panel">
         <div class="tabs" id="tabs">
           <button class="tab on" data-view="players">👤 Players</button>
@@ -130,7 +138,8 @@
     </div>
   </div>
   <div id="tip"></div>
-  <script type="importmap">{"imports":{"./shared/feedback.js":"./shared/feedback.js?v=mxdh5mzt","./shared/i18n.js":"./shared/i18n.js?v=mxdh5mzt","./shared/logos.js":"./shared/logos.js?v=mxdh5mzt","./shared/net.js":"./shared/net.js?v=mxdh5mzt","./shared/paper.js":"./shared/paper.js?v=mxdh5mzt","./shared/perf.js":"./shared/perf.js?v=mxdh5mzt","./shared/pwa.js":"./shared/pwa.js?v=mxdh5mzt","./shared/voice.js":"./shared/voice.js?v=mxdh5mzt"}}</script>
-  <script type="module" src="stats.js?v=mxdh5mzt"></script>
+  <script type="importmap">{"imports":{"./shared/feedback.js":"./shared/feedback.js?v=mxezov7y","./shared/i18n.js":"./shared/i18n.js?v=mxezov7y","./shared/logos.js":"./shared/logos.js?v=mxezov7y","./shared/net.js":"./shared/net.js?v=mxezov7y","./shared/paper.js":"./shared/paper.js?v=mxezov7y","./shared/perf.js":"./shared/perf.js?v=mxezov7y","./shared/pwa.js":"./shared/pwa.js?v=mxezov7y","./shared/relay.js":"./shared/relay.js?v=mxezov7y","./shared/voice.js":"./shared/voice.js?v=mxezov7y"}}</script>
+  <script type="importmap">{"imports":{"./shared/feedback.js":"./shared/feedback.js?v=mxfbwa1v","./shared/i18n.js":"./shared/i18n.js?v=mxfbwa1v","./shared/logos.js":"./shared/logos.js?v=mxfbwa1v","./shared/net.js":"./shared/net.js?v=mxfbwa1v","./shared/paper.js":"./shared/paper.js?v=mxfbwa1v","./shared/perf.js":"./shared/perf.js?v=mxfbwa1v","./shared/pwa.js":"./shared/pwa.js?v=mxfbwa1v","./shared/relay.js":"./shared/relay.js?v=mxfbwa1v","./shared/voice.js":"./shared/voice.js?v=mxfbwa1v"}}</script>
+  <script type="module" src="stats.js?v=mxfbwa1v"></script>
 </body>
 </html>

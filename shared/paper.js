@@ -55,13 +55,30 @@ export function note(msg, ms = 2800) {
 export function sheet(html, { onClose } = {}) {
   const back = document.createElement('div');
   back.className = 'pp-sheet-back';
-  back.innerHTML = `<div class="pp-sheet">${html}</div>`;
-  const close = () => { back.remove(); onClose && onClose(); };
+  back.innerHTML = `<div class="pp-sheet" role="dialog" aria-modal="true" tabindex="-1">${html}</div>`;
+  const opener = document.activeElement;
+  let open = true;
+  const onKey = (e) => {
+    if (e.key === 'Escape' && back === [...document.querySelectorAll('.pp-sheet-back')].pop()) { e.preventDefault(); close(); }
+  };
+  const close = () => {
+    if (!open) return;
+    open = false;
+    document.removeEventListener('keydown', onKey);
+    back.remove();
+    if (opener && opener.isConnected && opener.focus) opener.focus({ preventScroll: true });
+    onClose && onClose();
+  };
   const at = Date.now();
   back.addEventListener('click', (e) => { if (e.target === back && Date.now() - at > 400) close(); });
   back.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', close));
+  document.addEventListener('keydown', onKey);
   document.body.appendChild(back);
-  return { el: back.firstElementChild, close };
+  const sh = back.firstElementChild;
+  const h = sh.querySelector('h1, h2, h3');
+  if (h) { h.id = h.id || `pp-sheet-h${at}`; sh.setAttribute('aria-labelledby', h.id); }
+  sh.focus({ preventScroll: true });
+  return { el: sh, close };
 }
 
 let actx = null;

@@ -80,13 +80,14 @@ function finish(g) {
   const ranked = [...g.ids].sort((a, b) => (b === g.cow ? -1 : 0) - (a === g.cow ? -1 : 0) || g.total[b] - g.total[a]);
   const bonus = [5, 3, 2];
   const pts = {};
-  ranked.forEach((x, i) => { pts[x] = g.total[x] > 0 ? (i < 3 ? bonus[i] : 1) : 0; });
+  const rank = (x) => (x === g.cow ? ranked.length - 1 : ranked.filter((y) => y !== g.cow && g.total[y] > g.total[x]).length);
+  ranked.forEach((x) => { const r = rank(x); pts[x] = g.total[x] > 0 ? (r < 3 ? bonus[r] : 1) : 0; });
   const low = Math.min(...g.ids.map((x) => g.total[x]));
   g.phase = 'over';
   g.deadline = 0;
   const allTied = g.ids.every((x) => g.total[x] === low);
   const losers = g.cow && g.ids.includes(g.cow) ? [g.cow] : allTied ? [] : g.ids.filter((x) => g.total[x] === low);
-  g.over = { winners: ranked.slice(0, 1), losers, pts, total: g.total, cow: g.cow || null };
+  g.over = { winners: ranked.filter((x) => rank(x) === 0 && g.total[x] > 0), losers, pts, total: g.total, cow: g.cow || null };
 }
 
 export function act(B, g, pid, m, now) {

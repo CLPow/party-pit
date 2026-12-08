@@ -274,7 +274,7 @@ export class Board {
     if (!all.length) return;
     let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
     for (const [x, y] of all) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
-    const pad = window.matchMedia('(max-width: 820px)').matches ? 0.45 : 0.7;
+    const pad = window.matchMedia('(max-width: 820px), (orientation: landscape) and (max-height: 560px)').matches ? 0.45 : 0.7;
     x0 -= pad; x1 += pad; y0 -= pad; y1 += pad;
     const r = this.plane.getBoundingClientRect();
     if (!r.width || !r.height) return;

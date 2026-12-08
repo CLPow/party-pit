@@ -45,11 +45,6 @@ export function turnOf(c) {
   if (g.phase !== 'choose' && g.phase !== 'draw') return null;
   return { id: g.drawer, next: null, what: g.phase === 'choose' ? t('dr_pickWord') : t('dr_tYouDraw'), key: `${g.turn}:${g.phase}` };
 }
-export function narration(c) {
-  const g = c.g;
-  if (g.phase === 'choose') return t('dr_nTurn', { name: c.rawName(g.drawer) });
-  return '';
-}
 export function onPhase(c) {
   const g = c.g;
   if (g.phase === 'choose' && g.drawer === c.me) { c.sfx('turn'); c.buzz(60); }
@@ -431,7 +426,6 @@ addStrings({
     dr_tYouDraw: '轮到你画！',
     dr_tDraws: '{name} 在画',
     dr_tReveal: '答案揭晓',
-    dr_nTurn: '轮到{name}画画。',
     dr_pickWord: '选一个你会画的词',
     dr_picking: '正在选词…',
     dr_draw: '你要画',
@@ -490,7 +484,6 @@ addStrings({
     dr_tYouDraw: 'Your turn to draw!',
     dr_tDraws: '{name} is drawing',
     dr_tReveal: 'The answer',
-    dr_nTurn: '{name} is drawing next.',
     dr_pickWord: 'Pick one you can draw',
     dr_picking: 'Picking a word…',
     dr_draw: 'Draw',

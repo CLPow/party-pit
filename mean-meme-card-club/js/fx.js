@@ -61,7 +61,7 @@ export const sfx = {
 };
 
 export function buzz(ms = 15) {
-  try { if (navigator.vibrate) navigator.vibrate(ms); } catch { /* not supported */ }
+  try { if (navigator.vibrate && navigator.userActivation?.hasBeenActive !== false) navigator.vibrate(ms); } catch { /* not supported */ }
 }
 
 export function burst(el, n = 40) {

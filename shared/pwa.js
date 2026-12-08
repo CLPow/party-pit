@@ -44,7 +44,7 @@ export function initPwa({ toast }) {
       deferred.prompt();
       const { outcome } = await deferred.userChoice;
       deferred = null;
-      if (outcome === 'accepted') box.hidden = true;
+      box.hidden = true;
       return;
     }
     hint.hidden = !hint.hidden;

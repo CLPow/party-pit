@@ -1,6 +1,6 @@
 import { initFeedback } from './shared/feedback.js';
 import { initPwa } from './shared/pwa.js';
-import { RELAY_URL } from './shared/net.js';
+import { RELAY_BASE } from './shared/relay.js';
 import { t, addStrings, getLang, toggleLang, onLang, applyI18n, L } from './shared/i18n.js';
 import { tilt, note, sheet, ui } from './shared/paper.js';
 
@@ -14,7 +14,7 @@ export const GAMES = [
   { id: 'mean-meme-card-club', name: { zh: '毒舌卡牌', en: 'Mean Meme Card Club' }, players: '3–50', mins: '15–45', tags: ['big', 'zh', 'quick'], color: '#8e6cff', mood: { zh: '填空搞笑', en: 'Fill in the blank' }, desc: { zh: '一个裁判一道题，大家出最毒的牌，看谁最好笑。', en: 'One judge, one prompt, everyone plays their worst card.' } },
 ];
 
-const FILTERS = [['all', '🎲'], ['big', '👥'], ['voice', '🎙'], ['quick', '⚡'], ['room', '🏠'], ['zh', '🀄']];
+const FILTERS = [['all', '🎲'], ['big', '👥'], ['voice', '🎙️'], ['quick', '⚡'], ['room', '🏠'], ['zh', '🀄']];
 let filter = 'all';
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const icon = (id) => `${id}/icons/icon-192.png`;
@@ -29,8 +29,10 @@ function remember(id) {
 function render() {
   applyI18n();
   document.getElementById('langBtn').textContent = getLang() === 'zh' ? 'EN' : '中文';
+  document.querySelector('[data-act=settings]').setAttribute('aria-label', t('settings'));
   document.title = getLang() === 'zh' ? 'Party Pit 派对坑' : 'Party Pit';
-  const f = GAMES[0];
+  const picks = GAMES.filter((g) => g.isNew);
+  const f = picks.length ? picks[Math.floor(Date.now() / 864e5) % picks.length] : GAMES[0];
   const feat = document.getElementById('featured');
   feat.style.setProperty('--fc', f.color);
   feat.innerHTML = `<div><span class="kicker">${t('featured')}</span><h1>${esc(L(f.name))}</h1><p>${esc(L(f.desc))}</p><div class="tags"><span>👥 ${f.players}</span><span>⏱ ${f.mins} ${t('min')}</span><span>${esc(L(f.mood))}</span></div><a class="pp-btn big" href="${f.id}/" data-go="${f.id}">🎉 ${t('hostRoom')}</a></div><div class="art"><img src="${icon(f.id)}" alt="" width="192" height="192"></div>`;
@@ -49,14 +51,29 @@ function render() {
   document.getElementById('howSteps').innerHTML = [1, 2, 3].map((i) => `<li><b>${t('how' + i)}</b> ${t('howd' + i)}</li>`).join('');
 }
 
+let joining = false;
 async function joinCode(code) {
+  if (joining) return;
+  joining = true;
+  const btn = document.querySelector('#joinForm [type=submit]');
+  btn.disabled = true;
+  btn.textContent = '…';
   let game = null;
+  let offline = false;
+  const ac = new AbortController();
+  const timer = setTimeout(() => ac.abort(), 6000);
   try {
-    const r = await fetch(`${RELAY_URL}/whichgame?code=${encodeURIComponent(code)}`, { mode: 'cors' });
+    const r = await fetch(`${RELAY_BASE}/whichgame?code=${encodeURIComponent(code)}`, { mode: 'cors', signal: ac.signal });
     if (r.ok) game = (await r.json()).game;
-  } catch { /* offline */ }
-  if (game) { remember(game); location.href = `${game}/?room=${code}`; return; }
-  const s = sheet(`<h2>${t('whichGame')}</h2><p>${t('whichGameSub', { code })}</p><div class="pick-games">${GAMES.map((g) => `<button data-pick="${g.id}"><img src="${icon(g.id)}" alt="" width="34" height="34">${esc(L(g.name))}</button>`).join('')}</div><div style="margin-top:12px;text-align:right"><button class="pp-btn ghost small" data-close>${t('cancel')}</button></div>`);
+    else offline = true;
+  } catch { offline = true; }
+  clearTimeout(timer);
+  joining = false;
+  btn.disabled = false;
+  btn.textContent = t('join');
+  if (game && GAMES.some((g) => g.id === game)) { remember(game); location.href = `${game}/?room=${code}`; return; }
+  ui('pop');
+  const s = sheet(`<h2>${t('whichGame')}</h2><p>${t(offline ? 'whichGameOff' : 'whichGameSub', { code })}</p><div class="pick-games">${GAMES.map((g) => `<button data-pick="${g.id}"><img src="${icon(g.id)}" alt="" width="34" height="34">${esc(L(g.name))}</button>`).join('')}</div><div class="sheet-foot"><button class="pp-btn ghost small" data-close>${t('cancel')}</button></div>`);
   s.el.addEventListener('click', (e) => {
     const b = e.target.closest('[data-pick]');
     if (!b) return;
@@ -65,12 +82,24 @@ async function joinCode(code) {
   });
 }
 
+const strip = document.querySelector('.join-strip');
+let stuck = false;
+const stick = () => { const on = scrollY > 200; if (on !== stuck) { stuck = on; strip.classList.toggle('stuck', on); } };
+addEventListener('scroll', stick, { passive: true });
+requestAnimationFrame(stick);
+
 document.getElementById('joinForm').addEventListener('submit', (e) => {
   e.preventDefault();
   ui('stamp');
-  const code = document.getElementById('code').value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
-  if (code.length !== 5) { note(t('codeBad')); ui('error'); document.getElementById('code').focus(); return; }
+  const code = codeIn.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
+  if (code.length !== 5) { note(t('codeBad')); ui('error'); codeIn.focus(); return; }
+  codeIn.blur();
   joinCode(code);
+});
+const codeIn = document.getElementById('code');
+codeIn.addEventListener('input', () => {
+  const v = codeIn.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
+  if (v !== codeIn.value) codeIn.value = v;
 });
 
 document.addEventListener('click', (e) => {
@@ -85,23 +114,29 @@ document.addEventListener('click', (e) => {
 });
 
 function openSettings() {
-  const big = document.documentElement.classList.contains('pp-big');
-  const s = sheet(`<h2>⚙️ ${t('settings')}</h2>
-    <div style="display:grid;gap:10px;margin-top:14px">
+  const body = () => {
+    const big = document.documentElement.classList.contains('pp-big');
+    return `<h2>⚙️ ${t('settings')}</h2>
+    <div class="set-list">
       <button class="pp-btn ghost wide" data-s="lang">🔤 ${t('language')}: ${getLang() === 'zh' ? '中文' : 'English'}</button>
-      <button class="pp-btn ghost wide" data-s="big">🔍 ${t('bigText')}: ${big ? t('on') : t('off')}</button>
-    </div><div style="margin-top:14px;text-align:right"><button class="pp-btn primary small" data-close>${t('done')}</button></div>`);
+      <button class="pp-btn ghost wide" data-s="big" aria-pressed="${big}">🔍 ${t('bigText')}: ${big ? t('on') : t('off')}</button>
+    </div><div class="sheet-foot"><button class="pp-btn primary small" data-close>${t('done')}</button></div>`;
+  };
+  const s = sheet(body());
   s.el.addEventListener('click', (e) => {
     const b = e.target.closest('[data-s]');
     if (!b) return;
+    ui('tap');
     if (b.dataset.s === 'lang') toggleLang();
     if (b.dataset.s === 'big') {
       const on = !document.documentElement.classList.contains('pp-big');
       document.documentElement.classList.toggle('pp-big', on);
       try { localStorage.setItem('pp-big', on ? '1' : '0'); } catch { /* storage unavailable */ }
     }
-    s.close();
-    openSettings();
+    const k = b.dataset.s;
+    s.el.innerHTML = body();
+    s.el.querySelector('[data-close]').addEventListener('click', s.close);
+    s.el.querySelector(`[data-s="${k}"]`).focus();
   });
 }
 
@@ -135,6 +170,7 @@ addStrings({
     madeFor: '为一大群朋友而做',
     whichGame: '这个房间是哪个游戏？',
     whichGameSub: '找不到房间 {code} 的游戏，请选择朋友在玩的游戏：',
+    whichGameOff: '现在连不上服务器，查不到房间 {code}。请选择朋友在玩的游戏：',
     cancel: '取消',
     codeBad: '房间号是 5 个字母或数字',
     settings: '设置',
@@ -173,6 +209,7 @@ addStrings({
     madeFor: 'Made for big groups of friends',
     whichGame: 'Which game is this room?',
     whichGameSub: 'We couldn’t find room {code}. Pick the game your friends are playing:',
+    whichGameOff: 'We can’t reach the server to look up room {code}. Pick the game your friends are playing:',
     cancel: 'Cancel',
     codeBad: 'Room codes are 5 letters or numbers',
     settings: 'Settings',

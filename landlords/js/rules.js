@@ -190,6 +190,7 @@ export function propertyValue(s, p) {
   return netWorth(s, p) - p.cash;
 }
 
+export const STALL_ROUNDS = 30;
 export const unownedCount = (s) => s.props.filter((pr) => pr && !pr.o).length;
 
 export function netWorth(s, p) {
@@ -386,6 +387,7 @@ function goBankrupt(s, p, to, ev) {
   });
   p.bankrupt = true;
   p.inJail = false;
+  s.lastBust = s.round;
   s.trades = s.trades.filter((t) => t.from !== p.id && t.to !== p.id);
   if (s.auction && s.auction.bidder === p.id) { s.auction.bidder = null; s.auction.bid = 0; }
   ev.push({ k: 'bankrupt', pid: p.id, to: creditor ? creditor.id : null });
@@ -772,6 +774,16 @@ function nextTurn(s, ev, now) {
       log(s, `All ${s.settings.rounds} rounds are done!`);
       endGame(s, ev, null, 'rounds');
       return;
+    }
+    if (s.settings.mode === 'classic' && unownedCount(s) === 0) {
+      if (s.calmFrom == null) s.calmFrom = s.round;
+      const calm = s.round - Math.max(s.calmFrom, s.lastBust || 0);
+      if (calm >= STALL_ROUNDS) {
+        log(s, '🏦 The bank closes: no one went bankrupt for a long time');
+        endGame(s, ev, null, 'stall');
+        return;
+      }
+      if (calm === STALL_ROUNDS - 5) log(s, '🏦 The bank closes in 5 rounds unless someone goes bankrupt');
     }
     ev.push({ k: 'round', r: s.round });
     if (packOn(s, 'market')) {

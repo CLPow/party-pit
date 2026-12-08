@@ -660,7 +660,8 @@ function renderScoreboard() {
   const html = `<div class="sb-title">${t('scores')} <span>${t('nPlaying', { n: list.filter((x) => !x.spectator).length })}</span></div>` + list.map((x, i) => {
     const judge = x.id === p.judge && p.phase !== 'over';
     const st = x.spectator ? t('st_spec') : !x.on ? t('st_away') : judge ? t('st_judge') : p.phase === 'submit' ? (x.sub ? t('st_played') : t('st_think')) : '';
-    const medal = x.score > 0 && i < 3 && !x.spectator ? ['🥇', '🥈', '🥉'][i] : '';
+    const rk = list.filter((y) => !y.spectator && y.score > x.score).length;
+    const medal = x.score > 0 && rk < 3 && !x.spectator ? ['🥇', '🥈', '🥉'][rk] : '';
     return `<div class="sb ${judge ? 'judge' : ''} ${x.sub ? 'done' : ''} ${x.on ? '' : 'off'} ${x.id === app.me.key ? 'me' : ''} ${x.score && x.score === top ? 'lead' : ''}" data-pid="${esc(x.id)}">
       ${judge ? `<span class="tag">${t('judgeTag')}</span>` : ''}${avatar(x)}${medal ? `<span class="medal">${medal}</span>` : ''}<div class="who"><div class="nm">${esc(x.name)}${x.id === app.me.key ? ` · ${esc(t('you'))}` : ''}</div><div class="st">${st}</div></div><div class="sc">${x.score}</div></div>`;
   }).join('');
@@ -709,6 +710,7 @@ function renderStage(prev, won) {
   }
   if (p.phase === 'over') { renderOver(top, area); return; }
   if (!p.black) return;
+  if (newRound && prev && scrollY > 0) scrollTo({ top: 0, behavior: low() ? 'auto' : 'smooth' });
 
   if (p.phase === 'submit') {
     const mine = app.sel.map((c) => app.hand.find((h) => h.c === c)).filter(Boolean);
@@ -991,6 +993,7 @@ function openMenu() {
   const others = p ? p.players.filter((x) => x.id !== app.me.key && !x.rando) : [];
   const hostBlock = isHost() && inGame ? `<div class="mm-sec">${t('m_host')}</div><div class="mm-list">
       ${p.phase === 'result' || p.phase === 'wait' ? `<button class="pp-btn" data-m="next">${t('h_next')}</button>` : ''}
+      ${p.phase === 'submit' || p.phase === 'judge' ? `<button class="pp-btn" data-m="next">${t(p.phase === 'judge' ? 'h_forceJ' : 'h_force')}</button>` : ''}
       <button class="pp-btn ghost" data-m="addbot">${t('addBot')}</button>
       <button class="pp-btn ghost" data-m="rando">${t('chipRando')} · ${p.settings.rando ? '✓' : t('off')}</button>
       <button class="pp-btn ghost" data-m="invite">🔗 ${t('invite')}</button>

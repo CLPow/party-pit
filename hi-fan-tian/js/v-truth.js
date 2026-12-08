@@ -1,6 +1,6 @@
 import { t, addStrings } from './i18n.js';
 import { esc, patch, slots, seat, onAct, pop, avatar } from './ui.js';
-import { MINI_ICON, miniName, miniTitle, miniNarration, renderMini, miniAct, miniSeat } from './v-mini.js';
+import { MINI_ICON, miniName, miniTitle, renderMini, miniAct, miniSeat } from './v-mini.js';
 
 export const icon = '🎡';
 export const color = '#9b6bff';
@@ -54,15 +54,6 @@ export function turnOf(c) {
   if (g.phase === 'spin') return { id: g.spinner, next: null, what: t('td_spin'), key: `${g.round}:spin` };
   if (g.phase === 'choose' || (g.phase === 'perform' && !g.card?.custom)) return { id: g.target, next: null, what: g.phase === 'choose' ? t('td_youChoose') : g.kind === 'truth' ? t('td_youTruth') : t('td_youDare'), key: `${g.round}:${g.phase}` };
   return null;
-}
-
-export function narration(c) {
-  const g = c.g;
-  if (g.phase === 'mini') return miniNarration(c);
-  if (g.phase === 'choose') return t('td_nChoose', { name: c.rawName(g.target) });
-  if (g.phase === 'ask') return g.kind === 'truth' ? t('td_nAskT', { name: c.rawName(g.target) }) : t('td_nAskD', { name: c.rawName(g.target) });
-  if (g.phase === 'perform' && g.card) return c.L(g.card);
-  return '';
 }
 
 export function onPhase(c) {
@@ -223,8 +214,6 @@ addStrings({
     tdpd_spicy: '更大胆的卡牌，适合熟朋友',
     td_tAskT: '大家给 {name} 出真心话',
     td_tAskD: '大家给 {name} 出大冒险',
-    td_nAskT: '大家想一个真心话问{name}。',
-    td_nAskD: '大家想一个大冒险给{name}。',
     td_askYouT: '大家正在商量要问你什么… 😬',
     td_askYouD: '大家正在商量要你做什么… 😬',
     td_askT: '一起想一个真心话问 {name}！',
@@ -253,7 +242,6 @@ addStrings({
     td_tJudge: '大家来评判',
     td_tPass: '过关！',
     td_tFail: '不过关！',
-    td_nChoose: '{name}，真心话还是大冒险？',
     td_spin: '转！',
     td_waitSpin: '等 {name} 转盘…',
     td_youChoose: '你被选中了！真心话还是大冒险？',
@@ -301,8 +289,6 @@ addStrings({
     tdpd_spicy: 'Bolder cards, for close friends',
     td_tAskT: 'Pick a truth for {name}',
     td_tAskD: 'Pick a dare for {name}',
-    td_nAskT: 'Everyone, think of a truth question for {name}.',
-    td_nAskD: 'Everyone, think of a dare for {name}.',
     td_askYouT: 'Everyone is deciding what to ask you… 😬',
     td_askYouD: 'Everyone is deciding what you must do… 😬',
     td_askT: 'Decide together on a truth for {name}!',
@@ -331,7 +317,6 @@ addStrings({
     td_tJudge: 'Judge it',
     td_tPass: 'Passed!',
     td_tFail: 'Failed!',
-    td_nChoose: '{name}, truth or dare?',
     td_spin: 'Spin!',
     td_waitSpin: 'Waiting for {name} to spin…',
     td_youChoose: 'It’s you! Truth or dare?',

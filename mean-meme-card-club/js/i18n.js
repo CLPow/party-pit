@@ -227,6 +227,8 @@ const S = {
   m_leave: ['🚪 离开房间', '🚪 Leave room'],
   m_host: ['房主操作', 'Host controls'],
   h_next: ['⏭ 下一轮', '⏭ Next round'],
+  h_force: ['⏩ 不等了，没出的人随机出牌', '⏩ Stop waiting: random cards for the rest'],
+  h_forceJ: ['⏩ 裁判太久了，随机选一张', '⏩ Judge is too slow: pick one at random'],
   h_end: ['🛑 结束这局', '🛑 End game'],
   h_players: ['移除玩家', 'Remove players'],
   remove: ['移除', 'Remove'],

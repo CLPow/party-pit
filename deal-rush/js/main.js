@@ -3,7 +3,7 @@ import { initQuality, qualityMode, setQualityMode } from '../../shared/perf.js';
 import { initFeedback } from '../../shared/feedback.js';
 import { logo } from '../../shared/logos.js';
 import { t, getLang, toggleLang, onLang, applyI18n } from '../../shared/i18n.js';
-import { note, confetti, tilt, ui } from '../../shared/paper.js';
+import { note, tilt, ui } from '../../shared/paper.js';
 import { joinHost, randomCode, RELAY_URL } from './net.js';
 import { startHost, savedHost, clearSavedHost } from './host.js';
 import { GROUPS, G, cardInfo, HAND_MAX, PLAYS, setsToWin, bestCover, MAX_PLAYERS } from './rules.js';
@@ -233,6 +233,7 @@ function beginJoin(code) {
       if (m.t === 'welcome') {
         if (!app.welcomed) { toast(t('joined')); hit('join', { room: code }); }
         app.welcomed = true;
+        app.seq = -1;
         if (m.spectator) toast(t('spectate'));
       } else if (m.t === 'state') {
         if (m.seq < app.seq && m.seq > 2) return;
@@ -244,7 +245,7 @@ function beginJoin(code) {
       } else if (m.t === 'fx') onFx(m);
       else if (m.t === 'rejoin') join();
       else if (m.t === 'kicked') { toast(t('kicked')); leaveRoom(true); }
-      else if (m.t === 'err') errToast(m.err);
+      else if (m.t === 'err') { errToast(m.err); if (m.a === 'pay' || m.a === 'discard') setTimeout(() => { if (app.pub) stagePrompts(); }, 60); }
     },
     onClose: () => { if (app.welcomed) toast(t('hiccup')); },
     onError: (e) => {
@@ -290,7 +291,7 @@ function act(a, extra = {}) {
   if (!app.pub) return null;
   const m = { t: 'act', a, ctx: app.pub.turnId, ...extra };
   const res = send(m);
-  if (res) errToast(res);
+  if (res) { errToast(res); if (a === 'pay' || a === 'discard') setTimeout(() => { if (app.pub) stagePrompts(); }, 60); }
   if (app.role === 'client') {
     let n = 0;
     const again = () => {
@@ -388,7 +389,7 @@ function onPub(pub) {
     setTimeout(() => {
       if (app.pub?.phase !== 'over') return;
       sfx.win();
-      confetti(innerWidth / 2, innerHeight / 3, 70);
+      stamp(boardEl(pub.winner), 'pulse');
       titleCard({ icon: '🏆', title: pub.winner === app.me.key ? t('tc_winYou') : t('tc_win', { name: rawName(w) }), tone: 'win' });
     }, 500);
     setTimeout(() => { if (app.pub?.phase === 'over') renderResults(); }, 1900);
@@ -491,6 +492,28 @@ function oppHtml(p, pub) {
   </button>`;
 }
 
+function renderOpps(list, pub) {
+  const box = $('#opps');
+  const keep = new Set();
+  let prev = null;
+  for (const p of list) {
+    const html = oppHtml(p, pub);
+    let el = [...box.children].find((c) => c.dataset.pid === p.id);
+    if (!el || el._h !== html) {
+      const tpl = document.createElement('template');
+      tpl.innerHTML = html.trim();
+      const n = tpl.content.firstElementChild;
+      n._h = html;
+      if (el) el.replaceWith(n); else box.appendChild(n);
+      el = n;
+    }
+    if (el.previousElementSibling !== prev) { if (prev) prev.after(el); else box.prepend(el); }
+    prev = el;
+    keep.add(p.id);
+  }
+  for (const c of [...box.children]) if (!keep.has(c.dataset.pid)) c.remove();
+}
+
 function colsHtml(p, { movable = false } = {}) {
   return GROUPS.filter((g) => gCount(p, g.id)).map((g) => {
     const cards = p.table.filter((e) => e.g === g.id);
@@ -548,7 +571,7 @@ function renderTable() {
     strip.className = 'sh-turn-strip' + (myTurn() ? ' mine' : '');
     strip.style.setProperty('--tc', tp.color);
     setHtml(strip, myTurn()
-      ? `<span>🔔 ${esc(t('turnYou'))} · ${esc(t('playsLeft', { n: PLAYS - pub.plays }))}</span>`
+      ? `<span>🔔 ${esc(t('turnYou'))}</span>`
       : `<span class="tw">${av(tp, 'xs')}<b>${esc(t('turnOf', { name: rawName(tp) }))}</b></span><span class="tn">${next === app.me.key ? `⚡ ${esc(t('turnNextYou'))}` : esc(t('turnNext', { name: nm(next) }))}</span>`);
   }
   document.body.classList.toggle('sh-my-turn', canPlay());
@@ -557,7 +580,7 @@ function renderTable() {
   setHtml(nl, esc(nt));
   nl.classList.toggle('idle', !urgent);
   const opps = pub.order.filter((id) => id !== app.me.key).map(P).filter(Boolean);
-  setHtml($('#opps'), opps.map((p) => oppHtml(p, pub)).join(''));
+  renderOpps(opps, pub);
   $('#opps').classList.toggle('many', opps.length > 8);
   $('#deckCount').textContent = pub.deck;
   setHtml($('#discPile'), `${pub.discardTop ? cardHtml(pub.discardTop, { mini: true }) : '<div class="card slot"></div>'}<small>${esc(t('discardPile'))}</small>`);
@@ -727,8 +750,6 @@ function burst(el) {
   if (!el) return;
   stamp(el, 'pulse');
   sticker(t('setDone'), el, 'set');
-  const r = rectOf(el);
-  if (!lowFx()) confetti(r.left + r.width / 2, r.top + r.height / 2, 18);
 }
 
 function tear(el) {
@@ -1002,7 +1023,7 @@ function payModal(owed, to) {
   const items = [
     ...me.bank.map((b) => ({ id: b.id, k: b.k, v: cardInfo(b.k).v, where: t('bank') })),
     ...me.table.filter((e) => cardInfo(e.k).v > 0).map((e) => ({ id: e.id, k: e.k, v: cardInfo(e.k).v, where: gName(e.g) })),
-    ...Object.values(me.ups).flatMap((u) => [u.sky, u.term].filter((x) => x != null)).map((id) => ({ id, k: '?', v: 0, where: t('payUp') })),
+    ...Object.values(me.ups).flatMap((u) => [['sky', u.sky], ['term', u.term]].filter((x) => x[1] != null)).map(([k, id]) => ({ id, k, v: cardInfo(k).v, where: t('payUp') })),
   ];
   const sel = new Set();
   const bankItems = items.filter((x) => x.where === t('bank'));
@@ -1010,7 +1031,7 @@ function payModal(owed, to) {
   if (cover) cover.forEach((i) => sel.add(bankItems[i].id));
   else for (const it of bankItems) sel.add(it.id);
   const total = items.reduce((a, x) => a + x.v, 0);
-  const card = modal(`<div class="alert-head"><span class="alert-ic">✉</span><h2>${esc(t('payTitle', { name: nm(to), m: owed }))}</h2></div><p class="muted">${esc(t('payHint'))}</p><div class="pay-list">${items.map((it) => `<button class="pay-item" data-id="${it.id}">${it.k === '?' ? '<span class="up big">🏢</span>' : cardInfo(it.k).type === 'money' ? bankNote(it.v, 'pay') : cardHtml(it.k, { mini: true })}<small>${esc(it.where)}</small></button>`).join('')}</div><div class="pay-foot"><span id="paySum" class="muted"></span><button class="pp-btn primary" id="payGo">${esc(t('payGo'))}</button></div>`, { tag: 'pay', lock: true, wide: true });
+  const card = modal(`<div class="alert-head"><span class="alert-ic">✉</span><h2>${esc(t('payTitle', { name: nm(to), m: owed }))}</h2></div><p class="muted">${esc(t('payHint'))}</p><div class="pay-list">${items.map((it) => `<button class="pay-item" data-id="${it.id}">${cardInfo(it.k).type === 'money' ? bankNote(it.v, 'pay') : cardHtml(it.k, { mini: true })}<small>${esc(it.where)}</small></button>`).join('')}</div><div class="pay-foot"><span id="paySum" class="muted"></span><button class="pp-btn primary" id="payGo">${esc(t('payGo'))}</button></div>`, { tag: 'pay', lock: true, wide: true });
   const upd = () => {
     let s2 = 0;
     card.querySelectorAll('.pay-item').forEach((b) => { const on = sel.has(Number(b.dataset.id)); b.classList.toggle('on', on); if (on) s2 += items.find((x) => x.id === Number(b.dataset.id)).v; });
