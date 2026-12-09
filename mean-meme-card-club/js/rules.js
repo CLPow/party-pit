@@ -4,8 +4,8 @@ export const DEFAULTS = {
   packs: ['s'],
   goal: 8,
   hand: 10,
-  submitSecs: 90,
-  judgeSecs: 60,
+  submitSecs: 0,
+  judgeSecs: 0,
   rando: false,
   blanks: 0,
   swaps: true,
@@ -188,6 +188,7 @@ export function startRound(s, rnd = Math.random, now = Date.now()) {
   s.note = '';
   s.phase = 'submit';
   s.deadline = s.settings.submitSecs ? now + s.settings.submitSecs * 1000 : 0;
+  s.hurry = false;
   for (const p of s.players) if (!p.spectator) deal(s, p.id, rnd);
   if (s.settings.rando) randoPlay(s, rnd);
 }
@@ -219,8 +220,8 @@ export function submit(s, pid, ids, texts = {}, rnd = Math.random, now = Date.no
 
 function maybeAllIn(s, rnd, now) {
   if (s.phase !== 'submit') return;
-  const need = submitters(s);
-  if (need.length && need.every((p) => s.subs.some((x) => x.pid === p.id))) toJudge(s, rnd, now);
+  const need = submitters(s).filter((p) => s.subs.some((x) => x.pid === p.id) || (s.hands[p.id] || []).length >= s.black.pick);
+  if ((need.length || s.subs.length) && need.every((p) => s.subs.some((x) => x.pid === p.id))) toJudge(s, rnd, now);
 }
 
 function toJudge(s, rnd, now) {
@@ -233,6 +234,7 @@ function toJudge(s, rnd, now) {
   s.phase = 'judge';
   s.reveal = 0;
   s.deadline = s.settings.judgeSecs ? now + (s.settings.judgeSecs + 2 * s.subs.length) * 1000 : 0;
+  s.hurry = false;
 }
 
 function voidRound(s, note) {
@@ -309,6 +311,14 @@ export function backToLobby(s) {
   s.deadline = 0;
   s.note = '';
   for (const p of s.players) p.score = 0;
+}
+
+export const HURRY_MS = 20000;
+export function hurry(s, now = Date.now()) {
+  if ((s.phase !== 'submit' && s.phase !== 'judge') || s.deadline) return 'not-now';
+  s.deadline = now + HURRY_MS;
+  s.hurry = true;
+  return null;
 }
 
 export function tick(s, rnd = Math.random, now = Date.now()) {

@@ -53,6 +53,7 @@ export function unbindVoice() {
   peers.clear();
   refresh();
 }
+export const voiceCtx = () => o;
 export const voiceOn = () => !!(o && sendFn && o.enabled());
 const send = (m) => { if (sendFn) sendFn(m); };
 const me = () => o.me();

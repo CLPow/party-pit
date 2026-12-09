@@ -1,5 +1,6 @@
 import { bindVoice, unbindVoice, handle as handleVoice, validVoice, cleanVoice, voiceOn } from './voice.js';
 import { RELAY_URL, RELAY_BASE } from './relay.js';
+import { bindChat, unbindChat, handleChat, validChat, cleanChat } from './chat.js';
 export { RELAY_URL, RELAY_BASE };
 const RELAY = RELAY_BASE;
 const BROKERS = [
@@ -60,6 +61,7 @@ class RelayLink {
     ws.onopen = () => { this.connected = true; this.tries = 0; this.emit('connect'); };
     ws.onmessage = (e) => this.emit('message', 'relay/up', e.data);
     ws.onclose = () => {
+      if (!this.connected) loadMqtt(true);
       const was = this.connected;
       this.connected = false;
       if (was) this.emit('offline');
@@ -99,13 +101,62 @@ class RelayLink {
   }
 }
 
+const MQTT_SRC = 'https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js';
+let mqttWait = null;
+function loadMqtt(now = false) {
+  if (window.mqtt) return Promise.resolve(window.mqtt);
+  if (!mqttWait) {
+    mqttWait = new Promise((resolve) => {
+      const go = () => {
+        const sc = document.createElement('script');
+        sc.src = MQTT_SRC;
+        sc.async = true;
+        sc.onload = () => resolve(window.mqtt || null);
+        sc.onerror = () => { mqttWait = null; resolve(null); };
+        document.head.appendChild(sc);
+      };
+      if (now || document.readyState === 'complete') setTimeout(go, now ? 0 : 1200);
+      else addEventListener('load', () => setTimeout(go, 1200), { once: true });
+    });
+  }
+  return mqttWait;
+}
+
+class LazyMqtt {
+  constructor(url, opts) {
+    this.handlers = [];
+    this.real = null;
+    this.dead = false;
+    this.options = { hostname: url.split('/')[2] };
+    loadMqtt().then((m) => {
+      if (this.dead || !m) return;
+      this.real = m.connect(url, { connectTimeout: 8000, reconnectPeriod: 3000, keepalive: 30, clean: true, ...opts });
+      this.handlers.forEach(([ev, fn]) => this.real.on(ev, fn));
+    });
+  }
+
+  get connected() { return !!(this.real && this.real.connected); }
+
+  on(ev, fn) {
+    if (this.real) this.real.on(ev, fn);
+    else this.handlers.push([ev, fn]);
+    return this;
+  }
+
+  subscribe(...a) { if (this.real) this.real.subscribe(...a); }
+
+  publish(...a) { if (this.real) this.real.publish(...a); }
+
+  end(...a) {
+    this.dead = true;
+    if (this.real) this.real.end(...a);
+  }
+}
+
 function connect(url, opts) {
   if (url.startsWith('relay:')) return new RelayLink(url.slice(6), opts);
-  if (!window.mqtt) {
-    const dead = { connected: false, on() { return dead; }, subscribe() {}, publish() {}, end() {} };
-    return dead;
-  }
-  return window.mqtt.connect(url, { connectTimeout: 8000, reconnectPeriod: 3000, keepalive: 30, clean: true, ...opts });
+  if (window.mqtt) return window.mqtt.connect(url, { connectTimeout: 8000, reconnectPeriod: 3000, keepalive: 30, clean: true, ...opts });
+  return new LazyMqtt(url, opts);
 }
 
 export function createHost(code, h) {
@@ -114,6 +165,8 @@ export function createHost(code, h) {
   const route = new Map();
   const heard = new Map();
   let ready = false;
+  const chatOwner = new Map();
+  const chatAt = new Map();
 
   const send = (cid, msg, everywhere = false) => {
     const payload = JSON.stringify(msg);
@@ -164,10 +217,29 @@ export function createHost(code, h) {
         handleVoice(out);
         return;
       }
+      if (env.m.t === 'ch') {
+        if (!validChat(env.m)) return;
+        const owner = chatOwner.get(cid);
+        if (owner && owner !== env.m.from) return;
+        chatOwner.set(cid, env.m.from);
+        const now = Date.now();
+        if (now - (chatAt.get(cid) || 0) < 450) return;
+        chatAt.set(cid, now);
+        relayChat(cleanChat(env.m));
+        return;
+      }
       h.onData(cid, env.m, c instanceof RelayLink);
     });
     return c;
   });
+
+  function relayChat(out) {
+    const raw = JSON.stringify(out);
+    const used = new Set(route.values());
+    for (const x of clients) if (x.connected && used.has(x)) x.publish(base + '/down', raw, { qos: 0 });
+    handleChat(out);
+  }
+  bindChat((m) => { if (validChat(m)) relayChat(cleanChat(m)); });
 
   const failTimer = setTimeout(() => { if (!ready) h.onError({ type: 'network' }); }, CONNECT_MS);
   bindVoice((m) => {
@@ -202,6 +274,7 @@ export function createHost(code, h) {
     },
     destroy() {
       unbindVoice();
+      unbindChat();
       clearTimeout(failTimer);
       clearInterval(sweep);
       clients.forEach((c) => c.end(true));
@@ -325,6 +398,7 @@ export function joinHost(code, h) {
         lastHeard = Date.now();
         if (msg.t === 'pong') return;
         if (msg.t === 'vo') { if (validVoice(msg)) handleVoice(msg); return; }
+        if (msg.t === 'ch') { if (validChat(msg)) handleChat(msg); return; }
         h.onData(msg);
       });
       c.on('offline', () => { if (g === gen && c === client) h.onClose(); });
@@ -343,6 +417,7 @@ export function joinHost(code, h) {
     up({ m });
   };
   bindVoice(sendVoice);
+  bindChat((m) => up({ m }));
   const failover = () => {
     if (destroyed || !client) return;
     bad.set(client.idx, Date.now() + 60000);
@@ -360,6 +435,7 @@ export function joinHost(code, h) {
     destroy() {
       destroyed = true;
       unbindVoice();
+      unbindChat();
       clearTimers();
       clearInterval(pinger);
       clearInterval(watchdog);

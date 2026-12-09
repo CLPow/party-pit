@@ -1,4 +1,5 @@
 import { cleanText, clampInt, whereOf, applyFx, MAX_PLAYERS } from './core.js';
+import { HURRY_MS } from '../../shared/hurry.js';
 import * as undercover from './g-undercover.js';
 import * as bomb from './g-bomb.js';
 import * as truth from './g-truth.js';
@@ -196,6 +197,15 @@ export function act(B, pid, m, now = Date.now(), rng = Math.random) {
   return err;
 }
 
+export function hurry(B, now = Date.now()) {
+  if (B.phase !== 'play' || !B.g) return 'not-now';
+  const G = GAMES[B.game];
+  if (!G.hurry) return 'not-now';
+  const err = G.hurry(B, B.g, now, HURRY_MS);
+  if (!err) settle(B, now);
+  return err;
+}
+
 export function tick(B, now = Date.now(), rng = Math.random) {
   if (B.phase !== 'play' || !B.g) return false;
   const G = GAMES[B.game];
@@ -222,7 +232,7 @@ export function publicView(B) {
     }),
     game: B.game,
     penaltyRun: B.penaltyRun,
-    g: G && B.g ? { ids: B.g.ids, ...G.pub(B, B.g) } : null,
+    g: G && B.g ? { ids: B.g.ids, ...G.pub(B, B.g), hurryKey: G.hurryKey ? G.hurryKey(B, B.g) : null } : null,
     result: B.result,
     prevResult: B.penaltyRun ? B.prevResult || null : null,
     played: B.played,

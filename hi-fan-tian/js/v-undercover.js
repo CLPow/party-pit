@@ -242,7 +242,7 @@ export function render(c) {
   else if ((g.phase === 'reveal' || g.phase === 'pkintro') && c.host) ctl = `<div class="actions ctl"><button class="btn small ghost" data-a="next">${t('next')}</button></div>`;
   else if (g.phase === 'guess' && g.guessers.includes(me) && !g.guessed[me]) ctl = `<div class="inputrow ctl"><input id="guessIn" maxlength="30" placeholder="${esc(t('uc_guessPh'))}" autocomplete="off"><button class="btn hot" data-a="guess">${t('uc_send')}</button></div>`;
   const ck = `${g.phase}:${g.round}:${g.turn ? g.turn.i : ''}:${c.priv.ready}:${c.priv.vote}:${pointSel.join()}:${g.guessed && g.guessed[me] ? 1 : 0}:${c.host}`;
-  if (s.ctl._k !== ck) { s.ctl._k = ck; patch(s.ctl, ctl); if (ctl.includes('clueIn')) setTimeout(() => document.getElementById('clueIn')?.focus(), 60); }
+  if (s.ctl._k !== ck) { s.ctl._k = ck; patch(s.ctl, ctl); if (ctl.includes('clueIn')) setTimeout(() => document.getElementById('clueIn')?.focus({ preventScroll: true }), 60); }
   patch(s.log, g.set.style === 'turns' ? clueLog(c) : '');
   if (c.stage._fresh) pop(s.table);
   if ((g.phase === 'discuss' || g.phase === 'pkfree') && !s.table._clk) {

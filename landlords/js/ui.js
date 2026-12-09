@@ -12,7 +12,12 @@ import {
 import { t, getLang, toggleLang, onLang, applyI18n } from '../../shared/i18n.js';
 import { note, sheet, tilt, ui as paper, setUiVolume, uiVolume } from '../../shared/paper.js';
 import { logo } from '../../shared/logos.js';
+import { initHurry } from '../../shared/hurry.js';
 import { qualityMode, setQualityMode, quality } from '../../shared/perf.js';
+import { isPhone as ffPhone, onFormFactor } from '../../shared/ff.js';
+import { initLobby } from '../../shared/lobby.js';
+import { qrSvg } from '../../shared/qr.js';
+import { sendChat, onChat, chatPops } from '../../shared/chat.js';
 import {
   spName, groupName, cardText, trLog, localPlayers, trErr, modeName, modeIcon, modeDesc, modeLine, packName, packDesc, houseName, houseDesc,
   marketText, marketShort, randomName, CITY_ICON, winLabel, whyText,
@@ -113,6 +118,10 @@ export function initUI(handlers) {
       if (b) { e.preventDefault(); b.click(); }
     }
   });
+  onChat((m) => {
+    if (m.x) addChat(m.from, m.x);
+    else if (m.e && inGame) showEmote(m.from, m.e);
+  });
   onLang(relang);
   relang();
 }
@@ -148,7 +157,8 @@ function relang() {
 }
 
 export function showScreen(id) {
-  document.querySelectorAll('.screen').forEach((s) => s.classList.toggle('active', s.id === id));
+  document.querySelectorAll('.screen').forEach((s) => { s.classList.toggle('active', s.id === id); s.hidden = s.id !== id; });
+  if (id !== 'lobby') chatPops(id !== 'game');
   document.body.dataset.screen = id;
 }
 
@@ -185,7 +195,6 @@ function setAv(b, emoji, color = 'var(--accent)') {
 
 function buildHome() {
   $('#heroLogo').innerHTML = logo('landlords');
-  $('#lobbyLogo').innerHTML = logo('landlords');
   chosenEmoji = load('emoji');
   if (!EMOJIS.includes(chosenEmoji)) chosenEmoji = EMOJIS[Math.floor(Math.random() * EMOJIS.length)];
   setAv($('#meAv'), chosenEmoji);
@@ -274,9 +283,9 @@ function openCredits() {
 
 const PRESETS = [
   { id: 'quick', icon: '⚡', patch: { mode: 'rounds', rounds: 5, startCash: 1500, turnSeconds: 30, packs: { turbo: true } } },
-  { id: 'classic', icon: '👑', patch: { mode: 'classic', startCash: 1500, turnSeconds: 45, packs: {} } },
-  { id: 'party', icon: '🎉', patch: { mode: 'time', minutes: 30, startCash: 2000, turnSeconds: 30, packs: { turbo: true, market: true, zoning: true } } },
-  { id: 'chaos', icon: '🌪️', patch: { mode: 'time', minutes: 20, startCash: 1500, turnSeconds: 45, packs: Object.fromEntries(PACKS.map((p) => [p.id, true])), house: { doubleStart: true, starterDeeds: true } } },
+  { id: 'classic', icon: '👑', patch: { mode: 'classic', startCash: 1500, turnSeconds: 0, packs: {} } },
+  { id: 'party', icon: '🎉', patch: { mode: 'time', minutes: 30, startCash: 2000, turnSeconds: 0, packs: { turbo: true, market: true, zoning: true } } },
+  { id: 'chaos', icon: '🌪️', patch: { mode: 'time', minutes: 20, startCash: 1500, turnSeconds: 0, packs: Object.fromEntries(PACKS.map((p) => [p.id, true])), house: { doubleStart: true, starterDeeds: true } } },
 ];
 const normPacks = (o) => PACKS.map((p) => (o && o[p.id] ? 1 : 0)).join('');
 
@@ -328,12 +337,12 @@ function setupLobbyControls() {
 
 function openInvite() {
   paper('rustle');
-  const url = `${location.origin}${location.pathname}?room=${H.roomCode()}`;
+  const url = inviteUrl();
   const msg = `${t('inviteMsg')} ${url}`;
   const sh = sheet(`<h2>🔗 ${esc(t('invite'))}</h2><p class="sh-fine">${esc(t('inviteSub'))}</p><div class="inv-code">${esc(H.roomCode())}</div><div id="invQr" class="inv-qr"></div>
     <div class="sh-actions"><a class="pp-btn ll-wa" href="https://wa.me/?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">WhatsApp</a><button class="pp-btn primary" data-copy>${esc(t('copyLink'))}</button>${navigator.share ? `<button class="pp-btn ghost" data-share>${esc(t('share'))}</button>` : ''}</div>
     <div class="sh-actions"><button class="pp-btn ghost" data-close>${esc(t('close'))}</button></div>`);
-  try { if (window.QRCode) new window.QRCode(sh.el.querySelector('#invQr'), { text: url, width: 180, height: 180, colorDark: '#2b2a4c', colorLight: '#fffdf6', correctLevel: window.QRCode.CorrectLevel.M }); } catch { /* qr missing */ }
+  try { sh.el.querySelector('#invQr').innerHTML = qrSvg(url, { light: '#fffdf6' }); } catch { /* qr failed */ }
   sh.el.querySelector('[data-copy]').onclick = async () => {
     try { await navigator.clipboard.writeText(url); toast(t('copied'), 'good'); } catch { toast(url); }
     paper('success');
@@ -366,7 +375,7 @@ function openCustom() {
 const MINUTES = [5, 10, 15, 20, 30, 45, 60];
 const ROUNDS = [5, 10, 15, 20, 30];
 const CASHES = [1000, 1500, 2000, 3000];
-const TIMERS = [20, 30, 45, 60, 90];
+const TIMERS = [0, 20, 30, 45, 60, 90];
 
 function fillCustom() {
   if (!customSheet || !latest) return;
@@ -380,7 +389,7 @@ function fillCustom() {
   if (st.mode === 'time') h += row(t('setMinutes'), t('setMinutesSub'), stepper('minutes', t('minN', { n: st.minutes })));
   if (st.mode === 'rounds') h += row(t('setRounds'), t('setRoundsSub'), stepper('rounds', t('roundsN', { n: st.rounds })));
   h += row(t('setCash'), t('setCashSub'), stepper('startCash', money(st.startCash)));
-  h += row(t('setTimer'), t('setTimerSub'), stepper('turnSeconds', t('secN', { n: st.turnSeconds })));
+  h += row(t('setTimer'), t('setTimerSub'), stepper('turnSeconds', st.turnSeconds ? t('secN', { n: st.turnSeconds }) : t('timerOff')));
   h += `<div class="ll-sub">${esc(t('packsTitle'))}</div>`;
   PACKS.forEach((p) => { h += row(`${p.icon} ${packName(p.id)}`, packDesc(p.id), tog('pack', p.id, (st.packs || {})[p.id])); });
   if ((st.packs || {}).house) {
@@ -391,9 +400,53 @@ function fillCustom() {
 }
 
 let lobbyShownOnce = false;
+let lobbyRef = null;
+function lobbyUi() {
+  if (!lobbyRef) {
+    lobbyRef = initLobby({
+      root: '#lobby',
+      game: 'landlords',
+      name: () => t('gameName'),
+      tagline: () => t('blurb'),
+      code: () => H.roomCode() || '',
+      link: () => inviteUrl(),
+      shown: () => codeShown,
+      toggleShown: () => { codeShown = !codeShown; if (latest) renderLobby(latest); },
+      count: () => (latest ? latest.players.length : 0),
+      min: () => 2,
+      host: () => H.isHost(),
+      me: () => H.me(),
+      players: () => (latest ? latest.players : []),
+      invite: () => openInvite(),
+      preview: () => lobbyPreview(),
+    });
+  }
+  return lobbyRef;
+}
+
+function lobbyPreview() {
+  if (!latest) return '';
+  const st = latest.settings;
+  const cur = presetOf(st);
+  const pr = PRESETS.find((x) => x.id === cur);
+  const packs = st.packs || {};
+  const on = PACKS.filter((p) => packs[p.id]);
+  const facts = [modeLine(st), `💵 ${money(st.startCash)}`, `⏳ ${st.turnSeconds ? t('secN', { n: st.turnSeconds }) : t('timerOff')}`];
+  const how = $('#howCard .how-steps');
+  return `<div class="ll-pv">
+    <div class="ll-pv-mode"><span class="ic">${pr ? pr.icon : '⚙️'}</span><div><small>${esc(t('thisGame'))}</small><b>${esc(pr ? t('pre_' + pr.id) : t('pre_custom'))}</b><p>${esc(pr ? t('pre_' + pr.id + 'D') : modeDesc(st.mode))}</p></div></div>
+    <div class="ll-pv-facts">${facts.map((x) => `<span>${esc(x)}</span>`).join('')}${on.map((p) => `<span class="pk">${p.icon} ${esc(packName(p.id))}</span>`).join('')}</div>
+  </div>${how ? `<h3>${esc(t('howTitle'))}</h3><div class="how-steps">${how.innerHTML}</div>` : ''}`;
+}
+
+function inviteUrl() {
+  return `${location.origin}${location.pathname}?room=${H.roomCode()}`;
+}
+
 function renderLobby(s) {
   if (inGame || gameOverShown) resetGame();
   showScreen('lobby');
+  chatPops(true);
   document.body.classList.remove('sh-my-turn');
   if (!lobbyShownOnce) {
     lobbyShownOnce = true;
@@ -403,18 +456,12 @@ function renderLobby(s) {
   $('#topCode').innerHTML = `<span class="${codeShown ? '' : 'blur'}">${esc(H.roomCode() || '')}</span> 👁`;
   const n = s.players.length;
   const want = Math.min(MAX_PLAYERS, Math.max(6, n + 2));
-  const seats = s.players.map((p) => `<div class="sh-seat ${p.id === H.me() ? 'me' : ''} ${!p.connected && !p.bot ? 'off' : ''}" style="--tilt:${tilt(p.id, 1.5).toFixed(2)}deg">${avHtml(p)}<span class="nm">${esc(p.name)}</span><span class="tg">${p.id === H.hostPid() ? '👑' : ''}${p.bot ? '🤖' : ''}${p.id === H.me() ? esc(t('you')) : ''}</span>${host && p.bot ? `<button class="x" data-kick="${p.id}" aria-label="${esc(t('remove'))}">✕</button>` : ''}</div>`).join('')
+  const seats = s.players.map((p) => `<div class="sh-seat ${p.id === H.me() ? 'me' : ''} ${!p.connected && !p.bot ? 'off' : ''}" data-pid="${esc(p.id)}" style="--tilt:${tilt(p.id, 1.5).toFixed(2)}deg">${avHtml(p)}<span class="nm">${esc(p.name)}</span><span class="tg">${p.id === H.hostPid() ? '👑' : ''}${p.bot ? '🤖' : ''}${p.id === H.me() ? esc(t('you')) : ''}</span>${host && p.bot ? `<button class="x" data-kick="${p.id}" aria-label="${esc(t('remove'))}">✕</button>` : ''}</div>`).join('')
     + Array.from({ length: Math.max(0, want - n) }, () => `<div class="sh-seat empty"><span class="ll-av ghost">＋</span><span class="nm">${esc(t('emptySeat'))}</span><span class="tg"></span></div>`).join('');
   const box = $('#lobbyPlayers');
   if (box.dataset.sig !== seats) {
-    const before = box.querySelectorAll('.sh-seat:not(.empty)').length;
     box.dataset.sig = seats;
     box.innerHTML = seats;
-    if (n > before && before && !isLow()) {
-      const nw = box.querySelectorAll('.sh-seat:not(.empty)')[n - 1];
-      if (nw) gsap.from(nw, { scale: 0.4, rotation: -12, duration: 0.38, ease: 'back.out(2.5)' });
-      paper('pop');
-    }
   }
   $('#lobbyCount').textContent = `${n}/${MAX_PLAYERS}`;
   $('#addBotBtn').hidden = !host;
@@ -426,12 +473,13 @@ function renderLobby(s) {
   const packs = st.packs || {};
   $('#packChips').innerHTML = PACKS.map((p) => `<button type="button" class="pp-chip ${packs[p.id] ? 'on' : ''} ${host ? '' : 'sh-ro'}" data-pack="${p.id}" title="${esc(packDesc(p.id))}">${p.icon} ${esc(packName(p.id))}</button>`).join('');
   const houseOnList = packs.house ? HOUSE_RULES.filter((r) => (st.house || {})[r.id]).map((r) => houseName(r.id)) : [];
-  $('#setSummary').innerHTML = [modeLine(st), `💵 ${t('setCash')} ${money(st.startCash)}`, `⏳ ${t('secN', { n: st.turnSeconds })}`, ...(houseOnList.length ? [`🏠 ${houseOnList.join(' · ')}`] : [])].map((x) => `<span>${esc(x)}</span>`).join('');
+  $('#setSummary').innerHTML = [modeLine(st), `💵 ${t('setCash')} ${money(st.startCash)}`, `⏳ ${st.turnSeconds ? t('secN', { n: st.turnSeconds }) : t('timerOff')}`, ...(houseOnList.length ? [`🏠 ${houseOnList.join(' · ')}`] : [])].map((x) => `<span>${esc(x)}</span>`).join('');
   const sb = $('#startBtn');
   sb.hidden = !host;
   sb.disabled = n < 2;
   $('#startWhy').textContent = !host ? t('waitHost') : n < 2 ? t('needMore', { n: 2 - n }) : t('readyGo', { n });
   fillCustom();
+  lobbyUi().update();
 }
 
 /* ---------- board ---------- */
@@ -588,11 +636,28 @@ function applyCam() {
   } else {
     st.style.transform = `translate(${cam.x}px, ${cam.y}px) scale(${cam.s})`;
   }
+  const vp = $('#viewport');
+  if (!isPhone() && cam.fit && cam.s <= cam.fit * 1.02) {
+    vp.style.setProperty('--ctop', `${Math.round(cam.y + 92 * cam.s)}px`);
+    vp.style.setProperty('--cbot', `${Math.round(vp.clientHeight - cam.y - 908 * cam.s)}px`);
+    vp.classList.add('whole');
+  } else if (vp.classList.contains('whole')) {
+    vp.classList.remove('whole');
+  }
 }
 
 function hudSpace() {
-  if (isPhone()) return { top: 44, bottom: 0 };
-  return { top: 50, bottom: 74 };
+  if (isLand()) return { top: 40, bottom: 0, left: 66, right: 168 };
+  if (isPhone()) return { top: 44, bottom: 0, left: 0, right: 0 };
+  return { top: 0, bottom: 0, left: 0, right: 56 };
+}
+
+const maxZoom = () => Math.max(cam.fit * 4, 1.2);
+
+function startZoom() {
+  if (isLand()) return Math.max(cam.fit * 2.2, 0.85);
+  if (isPhone()) return cam.fit * 2.4;
+  return cam.fit;
 }
 
 function clampCam() {
@@ -601,7 +666,7 @@ function clampCam() {
   const b = $('#board').getBoundingClientRect();
   if (cam.s <= cam.fit * 1.02) {
     const hs = hudSpace();
-    cam.x += v.left + v.width / 2 - (b.left + b.width / 2);
+    cam.x += v.left + hs.left + (v.width - hs.left - hs.right) / 2 - (b.left + b.width / 2);
     cam.y += v.top + hs.top + (v.height - hs.top - hs.bottom) / 2 - (b.top + b.height / 2);
     return;
   }
@@ -621,18 +686,19 @@ function fitCam(keepZoom = false, whole = false) {
   const ratio = cam.fit ? cam.s / cam.fit : 1;
   const hs = hudSpace();
   const availH = r.height - hs.top - hs.bottom;
-  cam.fit = Math.min(r.width, availH) / 1030;
+  const availW = r.width - hs.left - hs.right;
+  cam.fit = Math.min(availW, availH) / 1030;
   cam.s = cam.fit;
-  cam.x = (r.width - 1000 * cam.s) / 2;
+  cam.x = hs.left + (availW - 1000 * cam.s) / 2;
   cam.y = hs.top + (availH - 1000 * cam.s) / 2;
   applyCam();
-  cam.s = whole ? cam.fit : keepZoom ? cam.fit * Math.max(1, ratio) : cam.fit * (isLand() ? 1.5 : isPhone() ? 1.9 : 1.3);
+  cam.s = whole ? cam.fit : keepZoom ? cam.fit * Math.max(1, ratio) : startZoom();
   clampCam();
   applyCam();
 }
 
 function zoomAt(px, py, factor) {
-  const ns = Math.max(cam.fit, Math.min(cam.fit * 4, cam.s * factor));
+  const ns = Math.max(cam.fit, Math.min(maxZoom(), cam.s * factor));
   const k = ns / cam.s;
   cam.x = px - (px - cam.x) * k;
   cam.y = py - (py - cam.y) * k;
@@ -657,7 +723,7 @@ function panTo(bx, by, dur = 0.45) {
   const r = $('#viewport').getBoundingClientRect();
   const pt = screenOf(bx, by);
   const hs = hudSpace();
-  const target = { x: cam.x + (r.left + r.width / 2 - pt.x), y: cam.y + (r.top + hs.top + (r.height - hs.top - hs.bottom) / 2 - pt.y) };
+  const target = { x: cam.x + (r.left + hs.left + (r.width - hs.left - hs.right) / 2 - pt.x), y: cam.y + (r.top + hs.top + (r.height - hs.top - hs.bottom) / 2 - pt.y) };
   if (isLow()) { cam.x = target.x; cam.y = target.y; clampCam(); applyCam(); return; }
   gsap.to(cam, {
     x: target.x, y: target.y, duration: Math.min(dur, 0.38), ease: 'power2.out', overwrite: true,
@@ -694,7 +760,7 @@ function setupCamera() {
     if (pts.size >= 2 && start.d) {
       const [a, b] = [...pts.values()];
       const d = Math.hypot(a.x - b.x, a.y - b.y);
-      const target = Math.max(cam.fit, Math.min(cam.fit * 4, start.s * (d / start.d)));
+      const target = Math.max(cam.fit, Math.min(maxZoom(), start.s * (d / start.d)));
       zoomAt(start.mx - r.left, start.my - r.top, target / cam.s);
       cam.dragged = true;
       return;
@@ -741,6 +807,18 @@ function setupCamera() {
     toast(cam.follow ? t('camFollow') : t('camStay'));
   };
   window.addEventListener('resize', () => { if (inGame) { fitCam(true); layoutTokens(0); followActive(0); } });
+  if (typeof ResizeObserver !== 'undefined') {
+    let lastH = 0;
+    let lastW = 0;
+    new ResizeObserver(([e]) => {
+      const { width, height } = e.contentRect;
+      if (!inGame || !width || (Math.abs(width - lastW) < 2 && Math.abs(height - lastH) < 2)) return;
+      lastW = width;
+      lastH = height;
+      fitCam(true);
+      followActive(0);
+    }).observe(vp);
+  }
 }
 
 /* ---------- tokens ---------- */
@@ -987,20 +1065,22 @@ function renderNow(s) {
 
 /* ---------- phone layout ---------- */
 
-const phoneMQ = window.matchMedia('(max-width: 820px), (orientation: landscape) and (max-height: 520px)');
-const landMQ = window.matchMedia('(orientation: landscape) and (max-height: 520px)');
-const isPhone = () => phoneMQ.matches;
-const isLand = () => phoneMQ.matches && landMQ.matches;
+const isPhone = () => ffPhone();
+const isLand = () => ffPhone() && innerWidth > innerHeight && innerHeight <= 600;
+let layoutKey = '';
 let sheetTab = null;
 let unread = 0;
 
 function applyLayout() {
   const phone = isPhone();
+  layoutKey = `${phone}|${isLand()}`;
   document.body.classList.toggle('phone', phone);
   document.body.classList.toggle('land', isLand());
   const dice = $('#diceArea');
   if (phone) $('#dockDice').append(dice);
   else $('#logo').after(dice);
+  const talk = ['.side-chat', '#emotes', '#feed', '#chatForm'].map((q) => $(q));
+  (phone ? $('#side') : $('#sideR')).append(...talk);
   if (!phone) closeSheet();
   if (inGame) {
     fitCam();
@@ -1060,8 +1140,8 @@ function setupPhone() {
   $('#chatIn').addEventListener('focus', () => {
     if (isPhone()) setTimeout(() => { $('#feed').scrollTop = $('#feed').scrollHeight; }, 300);
   });
-  phoneMQ.addEventListener('change', applyLayout);
-  landMQ.addEventListener('change', applyLayout);
+  onFormFactor(applyLayout);
+  addEventListener('resize', () => { if (`${isPhone()}|${isLand()}` !== layoutKey) applyLayout(); }, { passive: true });
   applyLayout();
 }
 
@@ -1082,6 +1162,13 @@ async function animate(e, s) {
       await titleCard({ icon: '🎲', title: t('gameOn'), sub: `${modeLine(s.settings)} · ${t('nLandlords', { n: s.players.length })}`, ms: 1300 });
       break;
     case 'turn': return animTurn(e);
+    case 'hurry': {
+      const p = pl(e.pid);
+      if (!p) break;
+      toast(e.pid === H.me() ? t('hurry_you') : t('hurry_sent', { name: p.name }));
+      if (e.pid === H.me() && navigator.vibrate) navigator.vibrate([80, 60, 80]);
+      break;
+    }
     case 'round':
       toast(t('roundN', { n: e.r }));
       break;
@@ -1721,8 +1808,7 @@ function setupSide() {
     e.preventDefault();
     const inp = $('#chatIn');
     const tx = inp.value.trim();
-    if (tx) H.chat(tx);
-    inp.value = '';
+    if (tx && sendChat(tx)) inp.value = '';
   });
   $('#tradeBtn').onclick = () => openTrade();
   $('#accuseBtn').onclick = () => { paper('tap'); if (latest) openAccuse(latest); };
@@ -1853,6 +1939,7 @@ export function addChat(pid, text) {
   line.append(who, document.createTextNode(text));
   feed.append(line);
   feed.scrollTop = feed.scrollHeight;
+  if (!inGame) return;
   fx.sfx.chat();
   if (isPhone() && sheetTab !== 'chat' && pid !== H.me()) {
     unread++;
@@ -2124,7 +2211,7 @@ function moodFor(s) {
   if (s.phase === 'over') return 'victory';
   const now = Date.now() + H.offset();
   const mine = s.players[s.turn] && s.players[s.turn].id === H.me();
-  if (s.stage === 'auction' || (s.endsAt && s.endsAt - now < 60000) || (mine && s.turnEnds - now < 10000)) return 'tension';
+  if (s.stage === 'auction' || (s.endsAt && s.endsAt - now < 60000) || (mine && s.turnEnds && s.turnEnds - now < 10000)) return 'tension';
   return 'play';
 }
 
@@ -2152,6 +2239,8 @@ function flyPlane() {
     .to(plane, { opacity: 0, duration: 0.4 }, 4.6);
 }
 
+let hurryUI = null;
+
 function frame() {
   const s = latest;
   setMood(moodFor(s));
@@ -2165,7 +2254,17 @@ function frame() {
   const ps = $('#phaseSub');
   if (ps.textContent !== sub) ps.textContent = sub;
   const tm = $('#timer');
-  const total = s.settings.turnSeconds * 1000;
+  const cp = s.players[s.turn];
+  if (H.isHost()) {
+    if (!hurryUI) hurryUI = initHurry({ mount: tm.parentNode, before: tm, onHurry: () => H.hurry() });
+    const can = s.stage !== 'auction' && !s.turnEnds && cp && !cp.bot && cp.connected && cp.id !== H.me();
+    hurryUI.update(can ? `${s.turnId}:${s.stage}` : null, cp ? cp.name : '');
+  }
+  const showBar = s.settings.turnSeconds || s.hurried === s.turnId || (cp && !cp.connected && !cp.bot);
+  if ((!s.turnEnds || !showBar) && s.stage !== 'auction') {
+    tm.hidden = true;
+  } else {
+  const total = (s.settings.turnSeconds || (s.hurried === s.turnId ? 20 : 12)) * 1000;
   const rem = s.stage === 'auction' ? total : Math.max(0, s.turnEnds - now);
   const frac = Math.max(0, Math.min(1, rem / total));
   tm.hidden = s.stage === 'auction';
@@ -2177,6 +2276,7 @@ function frame() {
   if (mine && rem < 6000 && rem > 0 && sec !== lastTickSec && !busy && s.stage !== 'auction') {
     lastTickSec = sec;
     fx.sfx.tick();
+  }
   }
   if (aucUI && s.auction) {
     const ar = Math.max(0, s.auction.ends - now);

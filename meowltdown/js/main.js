@@ -1,4 +1,11 @@
 import { initFeedback } from '../../shared/feedback.js';
+import { initHurry } from '../../shared/hurry.js';
+import { openPeek, bindPeek } from '../../shared/peek.js';
+import { initHScroll } from '../../shared/hscroll.js';
+import { initLobby } from '../../shared/lobby.js';
+import { mountChat } from '../../shared/chat.js';
+import { qrSvg } from '../../shared/qr.js';
+import '../../shared/ff.js';
 import { t, getLang, toggleLang, onLang, applyI18n } from '../../shared/i18n.js';
 import { note, confetti, tilt, ui } from '../../shared/paper.js';
 import { logo } from '../../shared/logos.js';
@@ -239,7 +246,7 @@ function beginHost(resume) {
     bots: Math.min(39, parseInt(params.get('bots') || '0', 10) || 0),
     onUpdate: (pub, mine) => { onMine(mine); onPub(pub); },
     onFx,
-    onReady: () => toast(t('roomOpen')),
+    onReady: () => {},
     onError: () => toast(t('netTrouble'), 'bad'),
     onToast: () => {},
   });
@@ -361,6 +368,7 @@ function onPub(pub) {
   const prev = app.pub;
   app.pub = pub;
   app.recvAt = performance.now();
+  if (pub.hurried && (pub.who || pub.turn) === app.me.key && app.hurryNote !== pub.turnId) { app.hurryNote = pub.turnId; toast(t('hurry_you'), 'bad'); }
   if (pub.phase === 'lobby') {
     app.inGame = false;
     app.lastN = -1;
@@ -530,6 +538,7 @@ function logText(e) {
 
 const LOG_TONE = { hiss: 'hiss', cancelled: 'hiss', meltdown: 'bad', boom: 'bad', critical: 'bad', critflip: 'bad', cool: 'good', steal: 'good', overload: 'bad', win: 'good', hold: 'bad' };
 function logEv(e) {
+  if (e.n != null && app.logs.some((x) => x.n === e.n)) { renderTicker(true); return; }
   app.logs.push(e);
   if (app.logs.length > 40) app.logs.shift();
   renderTicker(true);
@@ -539,7 +548,20 @@ function renderTicker(fresh = false) {
   const box = $('#ticker');
   const last = app.logs.slice(-2).filter((e) => logText(e));
   box.innerHTML = last.map((e) => `<div class="tk ${LOG_TONE[e.k] || ''}">${esc(logText(e))}</div>`).join('');
+  renderSideLog();
   if (fresh && box.lastElementChild && !F.calm()) gsap.fromTo(box.lastElementChild, { y: 8, opacity: 0 }, { y: 0, opacity: 1, duration: 0.2 });
+}
+
+function renderSideLog() {
+  const box = document.getElementById('sideLog');
+  if (!box || !box.offsetParent) return;
+  const list = [...app.logs].reverse().filter((e) => logText(e));
+  setHtml(box, list.map((e) => `<div class="tk ${LOG_TONE[e.k] || ''}">${esc(logText(e))}</div>`).join('') || `<p class="sh-fine">${esc(t('logEmpty'))}</p>`);
+}
+
+function sideTitles() {
+  $('#sideLogH').textContent = `📜 ${t('logTitle')}`;
+  $('#sideChatH').textContent = `💬 ${t('ch_title')}`;
 }
 
 function renderPending() {
@@ -1024,7 +1046,7 @@ function renderLobby() {
   $('#lobbyCount').textContent = `${n}/40`;
   const want = Math.max(4, Math.min(40, n + 2));
   const empties = Math.max(0, want - p.players.length);
-  setHtml($('#lobbyPlayers'), p.players.map((x) => `<div class="sh-seat ${x.id === app.me.key ? 'me' : ''} ${!x.on && !x.bot ? 'off' : ''}" style="--tilt:${tilt(x.id)}deg">
+  setHtml($('#lobbyPlayers'), p.players.map((x) => `<div class="sh-seat ${x.id === app.me.key ? 'me' : ''} ${!x.on && !x.bot ? 'off' : ''}" data-pid="${esc(x.id)}" style="--tilt:${tilt(x.id)}deg">
       ${avatarHtml(x, 'normal')}<span class="nm">${esc(dispName(x))}</span>
       <span class="tg">${x.id === p.hostId ? '👑' : ''}${x.bot ? '🤖' : ''}${x.spectator ? '👀' : ''}${x.wins ? ` 🏆${x.wins}` : ''}</span>
       ${isHost() && x.id !== app.me.key ? `<button class="x" data-kick="${esc(x.id)}" aria-label="kick">✕</button>` : ''}</div>`).join('')
@@ -1039,7 +1061,7 @@ function renderLobby() {
     ['mega', '💥', st.packs.mega, t('pk_mega')],
     ['timer', '⏱', st.house.timer, t('h_timer')],
   ];
-  setHtml($('#setPanel'), `<div class="set-head"><div class="set-logo">${cardArt('meltdown')}</div><div class="grow"><h2>${esc(t('gameName'))}</h2><p class="sh-fine left">${esc(t('blurb'))}</p></div><button class="pp-btn small ghost" data-action="rules">❓ ${esc(t('howTo'))}</button></div>
+  setHtml($('#setPanel'), `<div class="sh-head"><h2>${esc(t('pl_tab_setup'))}</h2><button class="pp-btn small ghost" data-action="rules">❓ ${esc(t('howTo'))}</button></div>
     <div class="hazard-rule"></div>
     <div class="sh-presets">${PRESETS.map((pr) => `<button class="sh-pre ${cur === pr.id ? 'on' : ''} ${host ? '' : 'ro'}" data-preset="${pr.id}" style="--tilt:${tilt(pr.id, 1)}deg"><span class="ic">${pr.icon}</span><b>${esc(t('pre_' + pr.id))}</b><small>${esc(t('pre_' + pr.id + 'd'))}</small></button>`).join('')}<button class="sh-pre custom ${cur === 'custom' ? 'on' : ''}" data-action="custom"><span class="ic">⚙️</span><b>${esc(t('pre_custom'))}</b><small>${esc(t(cur === 'custom' ? 'pre_customOn' : 'pre_customd'))}</small></button></div>
     <div class="sh-chips">${chips.map(([k, ic, on, label]) => `<button class="pp-chip ${on ? 'on' : ''} ${host ? '' : 'sh-ro'}" data-chip="${k}">${ic} ${esc(label)}</button>`).join('')}</div>
@@ -1056,6 +1078,31 @@ function renderLobby() {
   sb.disabled = !!why;
   $('#startWhy').textContent = host ? why || t('readyGo', { n }) : t('waitHost');
   if (modalTag() === 'custom') refreshCustom();
+  lobbyUi().update();
+}
+
+let lobbyRef = null;
+function lobbyUi() {
+  if (!lobbyRef) {
+    lobbyRef = initLobby({
+      root: '#lobby',
+      game: 'meowltdown',
+      name: () => t('gameName'),
+      tagline: () => t('blurb'),
+      code: () => app.pub?.code || app.code || '',
+      link: () => inviteUrl(),
+      shown: () => app.codeShown,
+      toggleShown: () => { app.codeShown = !app.codeShown; if (app.pub) renderLobby(); },
+      count: () => (app.pub?.players || []).filter((x) => !x.spectator).length,
+      min: () => 2,
+      host: () => isHost(),
+      me: () => app.me.key,
+      players: () => app.pub?.players || [],
+      invite: () => openInvite(),
+      previewFrom: '#howto',
+    });
+  }
+  return lobbyRef;
 }
 
 function setHtml(el, html) {
@@ -1134,7 +1181,7 @@ function openInvite() {
   const card = modal(`<h2>🔗 ${esc(t('invite'))}</h2><div class="inv-code pp-code">${esc(app.code)}</div><div id="invQr" class="qr"></div>
     <div class="sh-actions"><a class="pp-btn wa" href="https://wa.me/?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">WhatsApp</a><button class="pp-btn primary" data-action="copy">${esc(t('copyLink'))}</button>${navigator.share ? `<button class="pp-btn ghost" data-action="share">${esc(t('share'))}</button>` : ''}</div>
     <div class="sh-actions"><button class="pp-btn ghost" data-close>${esc(t('close'))}</button></div>`);
-  try { if (window.QRCode) new window.QRCode(card.querySelector('#invQr'), { text: url, width: 180, height: 180, colorDark: '#2b2a4c', colorLight: '#fffdf6' }); } catch { /* qr missing */ }
+  try { card.querySelector('#invQr').innerHTML = qrSvg(url); } catch { /* qr failed */ }
 }
 
 function copyInvite() {
@@ -1170,8 +1217,9 @@ function layoutSeats() {
   if (chip) return chipSeats(p, ids, meIdx, W, H, box);
   const tiny = box.classList.contains('tiny');
   const comp = box.classList.contains('compact');
-  const sw = chip ? (tiny ? 80 : 108) : tiny ? (phone ? 54 : 70) : comp ? 70 : phone ? 86 : 96;
-  const sh = chip ? (tiny ? 32 : 40) : tiny ? 56 : comp ? 76 : 92;
+  const s0 = box.querySelector('.seat:not(.turn)');
+  const sw = Math.max(chip ? (tiny ? 80 : 108) : tiny ? (phone ? 54 : 70) : comp ? 70 : phone ? 86 : 96, s0 && !chip ? s0.offsetWidth : 0);
+  const sh = Math.max(chip ? (tiny ? 32 : 40) : tiny ? 56 : comp ? 76 : 92, s0 && !chip ? s0.offsetHeight : 0);
   const top = chip ? 6 : 14;
   const bottom = chip ? 6 : phone ? 26 : 44;
   const cx = W / 2;
@@ -1184,7 +1232,6 @@ function layoutSeats() {
   const crowded = tiny && total0(hw, hh) / n < sw + 6;
   const stagger = crowded ? sh * 0.9 : 0;
   box.classList.toggle('crowded', crowded);
-  const s0 = box.querySelector('.seat:not(.turn)');
   const mw = s0 ? s0.offsetWidth + 3 : sw;
   const mh = s0 ? s0.offsetHeight + 4 : sh;
   const key = `${W}x${H}|${ids.join()}|${meIdx}|${mw}x${mh}|${crowded}`;
@@ -1453,9 +1500,12 @@ function renderHand() {
   const n = cards.length;
   const W = box.clientWidth || innerWidth;
   const cw = cardW();
-  const ov = n > 1 ? Math.min(-0.04, Math.max(-0.45, ((W - 24) / n - cw) / (2 * cw))) : 0;
+  const raw = n > 1 ? ((W - 30 - cw) / (n - 1) - cw) / (2 * cw) : 0;
+  const ov = n > 1 ? Math.min(-0.04, Math.max(-0.245, raw)) : 0;
+  const crowded = raw < -0.245;
+  const hs = initHScroll(box);
   box.style.setProperty('--ov', ov);
-  const sig = cards.map((c) => c.i).join(',') + '|' + app.sel.join(',') + '|' + giving + '|' + myTurn() + '|' + (p.stage === 'react') + '|' + getLang() + '|' + W;
+  const sig = cards.map((c) => c.i).join(',') + '|' + crowded + '|' + app.sel.join(',') + '|' + giving + '|' + myTurn() + '|' + (p.stage === 'react') + '|' + getLang() + '|' + W;
   if (box._sig === sig) return;
   box._sig = sig;
   const have = new Map([...box.querySelectorAll(':scope > .card')].map((el) => [Number(el.dataset.card), el]));
@@ -1463,7 +1513,7 @@ function renderHand() {
   cards.forEach((c, idx) => {
     const sel = app.sel.includes(c.i);
     const d = n > 1 ? (idx - (n - 1) / 2) / ((n - 1) / 2) : 0;
-    const flat = shortLand();
+    const flat = shortLand() || crowded;
     const rot = flat ? 0 : d * Math.min(8, n * 1.2);
     const lift = flat ? 0 : d * d * Math.min(12, n * 1.5);
     const dim = !giving && !myTurn() && !(c.k === 'hiss' && p.stage === 'react');
@@ -1494,7 +1544,8 @@ function renderHand() {
       if (el) gsap.fromTo(el, { y: -60, opacity: 0 }, { y: 0, opacity: 1, duration: 0.3, ease: 'back.out(1.8)', clearProps: 'y,opacity' });
     }
   }
-  box.classList.toggle('scrolls', box.scrollWidth > box.clientWidth + 4);
+  hs.update();
+  if (app.sel.length) hs.reveal(box.querySelector(`.card[data-card="${app.sel[app.sel.length - 1]}"]`));
 }
 
 function phaseHead() {
@@ -1557,6 +1608,7 @@ function titleCard(icon, title, sub = '', tone = '') {
 }
 
 function renderTable() {
+  renderSideLog();
   const p = app.pub;
   if (!p || p.phase === 'lobby') return;
   const over = p.phase === 'over' && app.shownWin === p.round;
@@ -1737,9 +1789,24 @@ function onFx(m) {
   }
 }
 
+let hurryBtn = null;
+const HURRY_STAGES = ['act', 'place', 'bury', 'give', 'alter', 'salvage'];
+function hurryTick(p) {
+  const tm = $('#timer');
+  if (!hurryBtn) hurryBtn = initHurry({ mount: tm.parentNode, before: tm, onHurry: () => { if (app.pub) app.host.act({ a: 'hurry', ctx: app.pub.turnId }); } });
+  let key = null;
+  let name = '';
+  if (p && isHost() && p.phase === 'play' && !$('#table').hidden && !p.left && HURRY_STAGES.includes(p.stage)) {
+    const who = P(p.who || p.turn);
+    if (who && !who.bot && who.on !== false && who.id !== app.me.key) { key = `${p.turnId}`; name = dispName(who); }
+  }
+  hurryBtn.update(key, name);
+}
+
 function timerLoop() {
   const p = app.pub;
   const tm = $('#timer');
+  hurryTick(p);
   if (!p || p.phase !== 'play' || $('#table').hidden) { if (!tm.hidden) tm.hidden = true; return; }
   const rem = Math.max(0, p.left - (performance.now() - app.recvAt));
   const frac = p.dur ? Math.min(1, rem / p.dur) : 0;
@@ -1760,6 +1827,12 @@ function timerLoop() {
   if (!$('#bombStage').hidden && p.dur && ['defuse', 'doom', 'place'].includes(p.stage)) $('#bsBar').style.transform = `scaleX(${frac})`;
 }
 setInterval(timerLoop, 100);
+
+const PEEK = { vars: ['--card-w'], cls: 'mow-peek' };
+bindPeek($('#hand'), '.card', { opts: () => PEEK });
+const topDiscard = () => { const c = $('#discardPile').querySelectorAll('.card'); return c[c.length - 1] || null; };
+bindPeek($('#discardPile'), '.card', { pick: topDiscard, opts: () => PEEK });
+$('#discardPile').addEventListener('click', () => { const c = topDiscard(); if (c) openPeek(c, PEEK); });
 
 function setAvatar(f, a) {
   app.me.avatar = `${f}-${a}`;
@@ -1916,9 +1989,20 @@ window.addEventListener('beforeunload', (e) => {
 });
 const relayout = () => { if (app.pub && app.pub.phase !== 'lobby') { $('#hand')._sig = null; renderTable(); } };
 window.addEventListener('resize', relayout);
+let arenaSize = '';
+new ResizeObserver(() => {
+  const a = $('#arena');
+  const k = `${a.clientWidth}x${a.clientHeight}`;
+  if (k === arenaSize || !a.clientWidth) return;
+  arenaSize = k;
+  requestAnimationFrame(relayout);
+}).observe($('#arena'));
+mountChat($('#sideChat'));
+sideTitles();
 window.addEventListener('orientationchange', () => setTimeout(relayout, 250));
 
 onLang(() => {
+  sideTitles();
   renderHome();
   if (!app.pub) return;
   if (app.pub.phase === 'lobby') renderLobby();

@@ -15,11 +15,54 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@600;800&family=ZCOOL+KuaiLe&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-  <link rel="stylesheet" href="css/style.css?v=mxfbwa1v">
-  <link rel="stylesheet" href="css/paper.css?v=mxfbwa1v">
+  <link rel="stylesheet" href="css/style.css?v=mxgm5qmz">
+  <link rel="stylesheet" href="css/paper.css?v=mxgm5qmz">
   <script async src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
-  <script async src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
-  <script async src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script type="importmap">{"imports":{"./js/box.js":"./js/box.js?v=mxgm5qmz","./js/content-draw.js":"./js/content-draw.js?v=mxgm5qmz","./js/content-meld.js":"./js/content-meld.js?v=mxgm5qmz","./js/content-truthdare.js":"./js/content-truthdare.js?v=mxgm5qmz","./js/content-undercover.js":"./js/content-undercover.js?v=mxgm5qmz","./js/core.js":"./js/core.js?v=mxgm5qmz","./js/fx.js":"./js/fx.js?v=mxgm5qmz","./js/g-bomb.js":"./js/g-bomb.js?v=mxgm5qmz","./js/g-draw.js":"./js/g-draw.js?v=mxgm5qmz","./js/g-meld.js":"./js/g-meld.js?v=mxgm5qmz","./js/g-mini.js":"./js/g-mini.js?v=mxgm5qmz","./js/g-truth.js":"./js/g-truth.js?v=mxgm5qmz","./js/g-undercover.js":"./js/g-undercover.js?v=mxgm5qmz","./js/g-wolf.js":"./js/g-wolf.js?v=mxgm5qmz","./js/host.js":"./js/host.js?v=mxgm5qmz","./js/i18n.js":"./js/i18n.js?v=mxgm5qmz","./js/main.js":"./js/main.js?v=mxgm5qmz","./js/narrator.js":"./js/narrator.js?v=mxgm5qmz","./js/net.js":"./js/net.js?v=mxgm5qmz","./js/pass.js":"./js/pass.js?v=mxgm5qmz","./js/pwa.js":"./js/pwa.js?v=mxgm5qmz","./js/ui.js":"./js/ui.js?v=mxgm5qmz","./js/v-bomb.js":"./js/v-bomb.js?v=mxgm5qmz","./js/v-draw.js":"./js/v-draw.js?v=mxgm5qmz","./js/v-meld.js":"./js/v-meld.js?v=mxgm5qmz","./js/v-mini.js":"./js/v-mini.js?v=mxgm5qmz","./js/v-truth.js":"./js/v-truth.js?v=mxgm5qmz","./js/v-undercover.js":"./js/v-undercover.js?v=mxgm5qmz","./js/v-wolf.js":"./js/v-wolf.js?v=mxgm5qmz","../shared/chat.js":"../shared/chat.js?v=mxgm5qmz","../shared/feedback.js":"../shared/feedback.js?v=mxgm5qmz","../shared/ff.js":"../shared/ff.js?v=mxgm5qmz","../shared/hscroll.js":"../shared/hscroll.js?v=mxgm5qmz","../shared/hurry.js":"../shared/hurry.js?v=mxgm5qmz","../shared/i18n.js":"../shared/i18n.js?v=mxgm5qmz","../shared/lobby.js":"../shared/lobby.js?v=mxgm5qmz","../shared/logos.js":"../shared/logos.js?v=mxgm5qmz","../shared/net.js":"../shared/net.js?v=mxgm5qmz","../shared/paper.js":"../shared/paper.js?v=mxgm5qmz","../shared/peek.js":"../shared/peek.js?v=mxgm5qmz","../shared/perf.js":"../shared/perf.js?v=mxgm5qmz","../shared/pwa.js":"../shared/pwa.js?v=mxgm5qmz","../shared/qr.js":"../shared/qr.js?v=mxgm5qmz","../shared/relay.js":"../shared/relay.js?v=mxgm5qmz","../shared/voice.js":"../shared/voice.js?v=mxgm5qmz"}}</script>
+  <link rel="modulepreload" href="js/main.js?v=mxgm5qmz">
+  <link rel="modulepreload" href="../shared/voice.js?v=mxgm5qmz">
+  <link rel="modulepreload" href="../shared/i18n.js?v=mxgm5qmz">
+  <link rel="modulepreload" href="../shared/perf.js?v=mxgm5qmz">
+  <link rel="modulepreload" href="../shared/feedback.js?v=mxgm5qmz">
+  <link rel="modulepreload" href="../shared/relay.js?v=mxgm5qmz">
+  <link rel="modulepreload" href="../shared/logos.js?v=mxgm5qmz">
+  <link rel="modulepreload" href="../shared/paper.js?v=mxgm5qmz">
+  <link rel="modulepreload" href="js/net.js?v=mxgm5qmz">
+  <link rel="modulepreload" href="../shared/net.js?v=mxgm5qmz">
+  <link rel="modulepreload" href="../shared/chat.js?v=mxgm5qmz">
+  <link rel="modulepreload" href="js/host.js?v=mxgm5qmz">
+  <link rel="modulepreload" href="js/box.js?v=mxgm5qmz">
+  <link rel="modulepreload" href="js/core.js?v=mxgm5qmz">
+  <link rel="modulepreload" href="../shared/hurry.js?v=mxgm5qmz">
+  <link rel="modulepreload" href="js/g-undercover.js?v=mxgm5qmz">
+  <link rel="modulepreload" href="js/content-undercover.js?v=mxgm5qmz">
+  <link rel="modulepreload" href="js/g-bomb.js?v=mxgm5qmz">
+  <link rel="modulepreload" href="js/g-truth.js?v=mxgm5qmz">
+  <link rel="modulepreload" href="js/content-truthdare.js?v=mxgm5qmz">
+  <link rel="modulepreload" href="js/g-mini.js?v=mxgm5qmz">
+  <link rel="modulepreload" href="js/g-draw.js?v=mxgm5qmz">
+  <link rel="modulepreload" href="js/content-draw.js?v=mxgm5qmz">
+  <link rel="modulepreload" href="js/g-meld.js?v=mxgm5qmz">
+  <link rel="modulepreload" href="js/content-meld.js?v=mxgm5qmz">
+  <link rel="modulepreload" href="js/g-wolf.js?v=mxgm5qmz">
+  <link rel="modulepreload" href="js/pwa.js?v=mxgm5qmz">
+  <link rel="modulepreload" href="../shared/pwa.js?v=mxgm5qmz">
+  <link rel="modulepreload" href="js/i18n.js?v=mxgm5qmz">
+  <link rel="modulepreload" href="js/ui.js?v=mxgm5qmz">
+  <link rel="modulepreload" href="js/fx.js?v=mxgm5qmz">
+  <link rel="modulepreload" href="js/v-undercover.js?v=mxgm5qmz">
+  <link rel="modulepreload" href="js/v-draw.js?v=mxgm5qmz">
+  <link rel="modulepreload" href="js/v-bomb.js?v=mxgm5qmz">
+  <link rel="modulepreload" href="js/v-truth.js?v=mxgm5qmz">
+  <link rel="modulepreload" href="js/v-mini.js?v=mxgm5qmz">
+  <link rel="modulepreload" href="js/v-meld.js?v=mxgm5qmz">
+  <link rel="modulepreload" href="js/v-wolf.js?v=mxgm5qmz">
+  <link rel="modulepreload" href="js/pass.js?v=mxgm5qmz">
+  <link rel="modulepreload" href="../shared/lobby.js?v=mxgm5qmz">
+  <link rel="modulepreload" href="../shared/qr.js?v=mxgm5qmz">
+  <link rel="modulepreload" href="../shared/peek.js?v=mxgm5qmz">
+  <link rel="modulepreload" href="../shared/ff.js?v=mxgm5qmz">
+  <link rel="modulepreload" href="js/narrator.js?v=mxgm5qmz">
 </head>
 <body>
   <div class="bg" aria-hidden="true"></div>
@@ -51,7 +94,7 @@
   </section>
 
   <section id="lobby" class="screen" hidden>
-    <header class="topbar">
+    <header class="topbar sh-top">
       <div class="brand"><span class="brand-zh">嗨翻天</span><button class="code-chip" data-action="togglecode" id="topCode"></button></div>
       <div class="tb-right">
         <button class="iconbtn" data-ppv hidden>🎙️</button>
@@ -60,10 +103,10 @@
         <button class="iconbtn" data-action="leave" data-i18n-title="leave">🚪</button>
       </div>
     </header>
-    <div class="lobby2">
-      <div class="panel lob-players">
-        <div class="lobby-head"><h2 data-i18n="players"></h2><span id="lobbyCount" class="pill"></span></div>
-        <div id="lobbyPlayers" class="seatgrid"></div>
+    <div class="lobby2 sh-lobby">
+      <div class="panel pp-card lob-players">
+        <div class="lobby-head sh-head"><h2 data-i18n="players"></h2><span id="lobbyCount" class="pill"></span></div>
+        <div id="lobbyPlayers" class="seatgrid sh-seats"></div>
         <div class="lobby-btns host-only"><button class="btn small ghost" data-action="addbot" data-i18n="addBot"></button></div>
       </div>
       <div class="lob-main">
@@ -73,9 +116,9 @@
         <div id="setPanel" class="panel preset-panel"></div>
       </div>
     </div>
-    <div class="lobby-foot">
+    <div class="lobby-foot sh-foot">
       <button class="btn big ghost foot-btn" data-action="invite"><span>🔗</span><b data-i18n="invite"></b></button>
-      <div class="foot-start">
+      <div class="foot-start sh-start">
         <button class="btn big hot host-only" data-action="start" id="startBtn"></button>
         <div id="startWhy" class="start-why"></div>
         <div id="guestWait" class="guest-only start-why" data-i18n="waitHost"></div>
@@ -92,6 +135,7 @@
       <div class="tb-right">
         <div id="timer" class="timer" hidden><i></i><b></b></div>
         <button class="iconbtn" data-ppv hidden>🎙️</button>
+        <button class="iconbtn tb-chat" data-ppchat>💬</button>
         <button class="iconbtn" data-action="board" data-i18n-title="board">🏆</button>
         <button class="iconbtn" data-action="menu">☰</button>
       </div>
@@ -108,8 +152,6 @@
   <div id="turnGlow" class="turn-glow" aria-hidden="true"></div>
   <div id="turnSplash" class="turn-splash" hidden></div>
 
-  <script type="importmap">{"imports":{"./js/box.js":"./js/box.js?v=mxezov7y","./js/content-draw.js":"./js/content-draw.js?v=mxezov7y","./js/content-meld.js":"./js/content-meld.js?v=mxezov7y","./js/content-truthdare.js":"./js/content-truthdare.js?v=mxezov7y","./js/content-undercover.js":"./js/content-undercover.js?v=mxezov7y","./js/core.js":"./js/core.js?v=mxezov7y","./js/fx.js":"./js/fx.js?v=mxezov7y","./js/g-bomb.js":"./js/g-bomb.js?v=mxezov7y","./js/g-draw.js":"./js/g-draw.js?v=mxezov7y","./js/g-meld.js":"./js/g-meld.js?v=mxezov7y","./js/g-mini.js":"./js/g-mini.js?v=mxezov7y","./js/g-truth.js":"./js/g-truth.js?v=mxezov7y","./js/g-undercover.js":"./js/g-undercover.js?v=mxezov7y","./js/g-wolf.js":"./js/g-wolf.js?v=mxezov7y","./js/host.js":"./js/host.js?v=mxezov7y","./js/i18n.js":"./js/i18n.js?v=mxezov7y","./js/main.js":"./js/main.js?v=mxezov7y","./js/narrator.js":"./js/narrator.js?v=mxezov7y","./js/net.js":"./js/net.js?v=mxezov7y","./js/pass.js":"./js/pass.js?v=mxezov7y","./js/pwa.js":"./js/pwa.js?v=mxezov7y","./js/ui.js":"./js/ui.js?v=mxezov7y","./js/v-bomb.js":"./js/v-bomb.js?v=mxezov7y","./js/v-draw.js":"./js/v-draw.js?v=mxezov7y","./js/v-meld.js":"./js/v-meld.js?v=mxezov7y","./js/v-mini.js":"./js/v-mini.js?v=mxezov7y","./js/v-truth.js":"./js/v-truth.js?v=mxezov7y","./js/v-undercover.js":"./js/v-undercover.js?v=mxezov7y","./js/v-wolf.js":"./js/v-wolf.js?v=mxezov7y","../shared/feedback.js":"../shared/feedback.js?v=mxezov7y","../shared/i18n.js":"../shared/i18n.js?v=mxezov7y","../shared/logos.js":"../shared/logos.js?v=mxezov7y","../shared/net.js":"../shared/net.js?v=mxezov7y","../shared/paper.js":"../shared/paper.js?v=mxezov7y","../shared/perf.js":"../shared/perf.js?v=mxezov7y","../shared/pwa.js":"../shared/pwa.js?v=mxezov7y","../shared/relay.js":"../shared/relay.js?v=mxezov7y","../shared/voice.js":"../shared/voice.js?v=mxezov7y"}}</script>
-  <script type="importmap">{"imports":{"./js/box.js":"./js/box.js?v=mxfbwa1v","./js/content-draw.js":"./js/content-draw.js?v=mxfbwa1v","./js/content-meld.js":"./js/content-meld.js?v=mxfbwa1v","./js/content-truthdare.js":"./js/content-truthdare.js?v=mxfbwa1v","./js/content-undercover.js":"./js/content-undercover.js?v=mxfbwa1v","./js/core.js":"./js/core.js?v=mxfbwa1v","./js/fx.js":"./js/fx.js?v=mxfbwa1v","./js/g-bomb.js":"./js/g-bomb.js?v=mxfbwa1v","./js/g-draw.js":"./js/g-draw.js?v=mxfbwa1v","./js/g-meld.js":"./js/g-meld.js?v=mxfbwa1v","./js/g-mini.js":"./js/g-mini.js?v=mxfbwa1v","./js/g-truth.js":"./js/g-truth.js?v=mxfbwa1v","./js/g-undercover.js":"./js/g-undercover.js?v=mxfbwa1v","./js/g-wolf.js":"./js/g-wolf.js?v=mxfbwa1v","./js/host.js":"./js/host.js?v=mxfbwa1v","./js/i18n.js":"./js/i18n.js?v=mxfbwa1v","./js/main.js":"./js/main.js?v=mxfbwa1v","./js/narrator.js":"./js/narrator.js?v=mxfbwa1v","./js/net.js":"./js/net.js?v=mxfbwa1v","./js/pass.js":"./js/pass.js?v=mxfbwa1v","./js/pwa.js":"./js/pwa.js?v=mxfbwa1v","./js/ui.js":"./js/ui.js?v=mxfbwa1v","./js/v-bomb.js":"./js/v-bomb.js?v=mxfbwa1v","./js/v-draw.js":"./js/v-draw.js?v=mxfbwa1v","./js/v-meld.js":"./js/v-meld.js?v=mxfbwa1v","./js/v-mini.js":"./js/v-mini.js?v=mxfbwa1v","./js/v-truth.js":"./js/v-truth.js?v=mxfbwa1v","./js/v-undercover.js":"./js/v-undercover.js?v=mxfbwa1v","./js/v-wolf.js":"./js/v-wolf.js?v=mxfbwa1v","../shared/feedback.js":"../shared/feedback.js?v=mxfbwa1v","../shared/i18n.js":"../shared/i18n.js?v=mxfbwa1v","../shared/logos.js":"../shared/logos.js?v=mxfbwa1v","../shared/net.js":"../shared/net.js?v=mxfbwa1v","../shared/paper.js":"../shared/paper.js?v=mxfbwa1v","../shared/perf.js":"../shared/perf.js?v=mxfbwa1v","../shared/pwa.js":"../shared/pwa.js?v=mxfbwa1v","../shared/relay.js":"../shared/relay.js?v=mxfbwa1v","../shared/voice.js":"../shared/voice.js?v=mxfbwa1v"}}</script>
-  <script type="module" src="js/main.js?v=mxfbwa1v"></script>
+  <script type="module" src="js/main.js?v=mxgm5qmz"></script>
 </body>
 </html>

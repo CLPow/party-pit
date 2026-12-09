@@ -39,6 +39,7 @@ const LOG_KEEP = 60;
 const BOT_MS = 900;
 const QUIET_MS = 1100;
 const OFF_MS = 15000;
+const HURRY_MS = 20000;
 
 export function cardInfo(k) {
   if (k[0] === 'm') return { type: 'money', v: Number(k.slice(1)), name: k.slice(1) + 'M' };
@@ -87,7 +88,7 @@ export function newGame(hostId) {
     phase: 'lobby', hostId, players: [], order: [], turn: null, plays: 0, turnId: 0, round: 0,
     cards: [], deck: [], discard: [], hands: {}, bank: {}, table: {}, ups: {},
     stage: null, pending: null, deadline: 0, dur: 0, log: [], n: 0, winner: null, botAt: 0,
-    settings: { timer: true, turnSecs: 60, reactSecs: 6, paySecs: 30 },
+    settings: { timer: false, turnSecs: 60, reactSecs: 6, paySecs: 30 },
   };
 }
 
@@ -492,7 +493,7 @@ function resolve(s, t) {
       pd.debts[x] = pd.amount;
     }
     if (!Object.keys(pd.debts).length) { afterAction(s, t); return; }
-    stage(s, 'pay', s.settings.paySecs * 1000, t);
+    stage(s, 'pay', s.settings.timer ? s.settings.paySecs * 1000 : 0, t);
     return;
   }
   if (hit.length) {
@@ -649,9 +650,24 @@ function cardValueForKeep(s, id) {
 }
 
 function offDue(s) {
+  if (s.stage === 'pay') {
+    const offs = offDebtors(s);
+    return offs.length ? Math.min(...offs.map((p) => Math.max(p.offAt || 0, s.at || 0))) + OFF_MS : 0;
+  }
   if (s.stage !== 'act' && s.stage !== 'discard') return 0;
   const p = P(s, s.turn);
   return p && !p.bot && !p.on ? Math.max(p.offAt || 0, s.at || 0) + OFF_MS : 0;
+}
+const offDebtors = (s) => Object.keys(s.pending?.debts || {}).map((id) => P(s, id)).filter((p) => p && !p.bot && !p.on);
+
+export function hurry(s, t = Date.now()) {
+  if (s.phase !== 'play' || !['act', 'pay', 'discard'].includes(s.stage)) return 'not-now';
+  if (s.deadline) return 'not-now';
+  s.dur = HURRY_MS;
+  s.deadline = t + HURRY_MS;
+  s.turnId++;
+  ev(s, 'hurry', { pid: s.stage === 'pay' ? null : s.turn });
+  return null;
 }
 
 export function tick(s, t = Date.now()) {
@@ -661,7 +677,8 @@ export function tick(s, t = Date.now()) {
   if (!due || t < due) return false;
   if (s.stage === 'react') { resolve(s, t); return true; }
   if (s.stage === 'pay') {
-    for (const pid of Object.keys(s.pending.debts)) pay(s, pid, autoPayPick(s, pid, s.pending.debts[pid]), t);
+    const who = s.deadline && t >= s.deadline ? Object.keys(s.pending.debts) : offDebtors(s).map((p) => p.id);
+    for (const pid of who) if (s.stage === 'pay' && s.pending?.debts?.[pid] != null) pay(s, pid, autoPayPick(s, pid, s.pending.debts[pid]), t);
     return true;
   }
   if (s.stage === 'discard') {

@@ -302,7 +302,16 @@ function advance(B, g, now) {
   return null;
 }
 
+export const hurryKey = (B, g) => (g.phase === 'vote' && !g.deadline && g.vote ? `vote:${g.clues.length}:${g.vote.cands.join(',')}` : null);
+export function hurry(B, g, now, ms) {
+  if (!hurryKey(B, g)) return 'not-now';
+  g.vote.hurried = true;
+  g.deadline = now + ms;
+  return null;
+}
+
 export function tick(B, g, now, rng) {
+  if (g.phase === 'vote' && !g.deadline && g.vote && votedAll(B, g)) { resolveVote(B, g, now); return true; }
   if (g.phase === 'speak' || g.phase === 'pk') {
     if (!g.turns || speaker(g.turns) == null) { toVote(B, g, now); return true; }
     if (g.turns.deadline && now >= g.turns.deadline) { advance(B, g, now); return true; }
@@ -313,7 +322,7 @@ export function tick(B, g, now, rng) {
   if (!g.deadline || now < g.deadline) return false;
   if (g.phase === 'deal') { startRound(g, now, rng); return true; }
   if (g.phase === 'discuss' || g.phase === 'pkfree') { toVote(B, g, now); return true; }
-  if (g.phase === 'vote' && g.set.voteSecs) { resolveVote(B, g, now); return true; }
+  if (g.phase === 'vote' && (g.set.voteSecs || g.vote.hurried)) { resolveVote(B, g, now); return true; }
   if (g.phase === 'vote' && votedAll(B, g)) { resolveVote(B, g, now); return true; }
   if (g.phase === 'pkintro') {
     g.pk.ids = g.pk.ids.filter((x) => isAlive(g, x));

@@ -1,17 +1,40 @@
 import { readFileSync, writeFileSync, readdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, dirname, posix } from 'node:path';
 
 export const GAMES = ['landlords', 'mean-meme-card-club', 'tunnel-traitors', 'meowltdown', 'deal-rush', 'hi-fan-tian', 'mahjong'];
 const v = Date.now().toString(36);
 const shared = readdirSync('shared').filter((f) => f.endsWith('.js'));
 
+const IMPORT_RE = /(?:import|export)\s[^'"]*?from\s*['"]([^'"]+)['"]|import\s*['"]([^'"]+)['"]/g;
+
+function graph(pageDir, entry) {
+  const seen = new Set();
+  const walk = (rel) => {
+    if (seen.has(rel)) return;
+    seen.add(rel);
+    let src;
+    try { src = readFileSync(join(pageDir, rel), 'utf8'); } catch { return; }
+    for (const m of src.matchAll(IMPORT_RE)) {
+      const spec = m[1] || m[2];
+      if (!spec.startsWith('.')) continue;
+      walk(posix.normalize(posix.join(posix.dirname(rel), spec)));
+    }
+  };
+  walk(entry);
+  return [...seen];
+}
+
 function stampPage(file, mods, entry) {
   let html = readFileSync(file, 'utf8');
-  html = html.replace(/<script type="importmap">[\s\S]*?<\/script>\n\s*/, '');
+  const nl = html.includes('\r\n') ? '\r\n' : '\n';
+  html = html.replace(/[ \t]*<script type="importmap">[\s\S]*?<\/script>\r?\n/g, '');
+  html = html.replace(/[ \t]*<link rel="modulepreload"[^>]*>\r?\n/g, '');
   html = html.replace(/href="([^"]*\.css)(\?v=\w+)?"/g, (m, href) => (href.startsWith('http') ? m : `href="${href}?v=${v}"`));
   const re = new RegExp(`<script type="module" src="${entry.replace(/[.]/g, '\\.')}(\\?v=\\w+)?"></script>`);
   if (!re.test(html)) throw new Error(`${file}: entry ${entry} not found`);
-  html = html.replace(re, `<script type="importmap">${JSON.stringify({ imports: mods })}</script>\n  <script type="module" src="${entry}?v=${v}"></script>`);
+  html = html.replace(re, `<script type="module" src="${entry}?v=${v}"></script>`);
+  const pre = graph(dirname(file), entry).map((f) => `  <link rel="modulepreload" href="${f}?v=${v}">`).join(nl);
+  html = html.replace(/\r?\n<\/head>/, `${nl}  <script type="importmap">${JSON.stringify({ imports: mods })}</script>${nl}${pre}${nl}</head>`);
   writeFileSync(file, html);
 }
 

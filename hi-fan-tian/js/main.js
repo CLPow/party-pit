@@ -17,6 +17,11 @@ import * as vTruth from './v-truth.js';
 import * as vMeld from './v-meld.js';
 import * as vWolf from './v-wolf.js';
 import { startPass } from './pass.js';
+import { initHurry } from '../../shared/hurry.js';
+import { initLobby } from '../../shared/lobby.js';
+import { qrSvg } from '../../shared/qr.js';
+import { mountChat } from '../../shared/chat.js';
+import { isDesk, onFormFactor } from '../../shared/ff.js';
 import * as narr from './narrator.js';
 
 const VIEWS = { undercover: vUndercover, draw: vDraw, bomb: vBomb, truth: vTruth, meld: vMeld, wolf: vWolf };
@@ -129,8 +134,27 @@ function renderHowto() {
   howtoTimer = setInterval(() => { if ($('#home').hidden) return; howtoIdx++; renderHowto(); }, 5000);
 }
 
+function placeHomeHero() {
+  const grid = $('#home .home-grid');
+  const card = $('#home .home-card');
+  let hero = $('#homeHero');
+  if (!hero) {
+    hero = document.createElement('div');
+    hero.id = 'homeHero';
+    hero.className = 'home-hero';
+    hero.innerHTML = '<p class="hh-tag"></p><div class="hh-games"></div>';
+    grid.prepend(hero);
+  }
+  const lg = $('#heroLogo');
+  const target = isDesk() ? hero : card;
+  if (lg.parentElement !== target) target.insertBefore(lg, target.firstChild);
+  hero.querySelector('.hh-tag').textContent = t('tagline');
+  patch(hero.querySelector('.hh-games'), GAME_ORDER.map((g, i) => `<span class="hh-g" style="--gc:${VIEWS[g].color};--i:${i}"><i>${VIEWS[g].icon}</i><b>${esc(gameName(g))}</b></span>`).join(''));
+}
+
 function renderHome() {
   $('#heroLogo').innerHTML = logo('hi-fan-tian', { text: true });
+  placeHomeHero();
   if (!app.me.name) { app.me.name = randName(); saveMe(true); }
   $('#nameIn').value = app.me.name;
   patch($('#meAv'), `${avatar(app.me, 'big')}<i>🔄</i>`);
@@ -141,6 +165,8 @@ function renderHome() {
   if (saved) $('#resumeCode').textContent = saved.code;
   renderHowto();
 }
+
+onFormFactor(() => { placeHomeHero(); if (app.pub && app.pub.phase !== 'lobby') renderRail(); });
 
 function cycleAvatar() {
   const i = EMOJI.indexOf(app.me.emoji);
@@ -199,7 +225,7 @@ function beginHost(resume) {
     onUpdate: (pub, priv) => { app.priv = priv; onPub(pub); },
     onFx,
     onInk: (seg) => viewInk({ t: 'ink', d: seg }),
-    onReady: () => { toast(t('open'), 'good'); },
+    onReady: () => {},
     onError: () => { toast(t('cantReach'), 'bad'); },
     onToast: (m, k) => toast(errText(m), k),
   });
@@ -438,6 +464,7 @@ function render() {
     setTimer(0);
     document.body.classList.remove('night');
     renderDone();
+    renderRail();
     return;
   }
   const V = VIEWS[pub.game];
@@ -458,6 +485,44 @@ function render() {
   }
   V.render(c);
   turnLayer(V, c);
+  hurryCheck();
+  renderRail();
+}
+
+let railChat = false;
+function renderRail() {
+  const pub = app.pub;
+  let r = $('#rail');
+  const on = isDesk() && pub && pub.phase !== 'lobby' && !app.display;
+  document.body.classList.toggle('has-rail', !!on);
+  if (!on) { if (r) r.hidden = true; return; }
+  if (!r) {
+    r = document.createElement('aside');
+    r.id = 'rail';
+    r.className = 'hft-rail';
+    r.innerHTML = '<section class="rl-card rl-score"><h3 class="rl-h"></h3><div class="rl-rows"></div></section><section class="rl-card rl-chatbox"><h3 class="rl-h"></h3><div class="rl-chat"></div></section>';
+    $('#table').appendChild(r);
+  }
+  r.hidden = false;
+  if (!railChat) { railChat = true; mountChat(r.querySelector('.rl-chat')); }
+  const hs = r.querySelectorAll('.rl-h');
+  hs[0].textContent = `🏆 ${t('nightBoard')}`;
+  hs[1].textContent = `💬 ${uiLang() === 'zh' ? '聊天' : 'Chat'}`;
+  const list = [...pub.players].filter((p) => !p.spectator).sort((a, b) => (b.score || 0) - (a.score || 0));
+  patch(r.querySelector('.rl-rows'), list.map((p, i) => `<div class="rl-row ${p.id === app.me.key ? 'me' : ''} ${!p.on && !p.bot ? 'off' : ''}" data-pid="${esc(p.id)}"><span class="rk">${i + 1}</span>${avatar(p)}<b>${esc(p.name)}</b><span class="pts">${p.score || 0}</span></div>`).join(''));
+}
+
+let hurryUi = null;
+function hurryCheck() {
+  if (!hurryUi) {
+    const box = document.querySelector('#table .tb-right');
+    if (!box) return;
+    hurryUi = initHurry({ mount: box, before: $('#timer'), onHurry: () => { sfx('tap'); hostAct({ a: 'hurry' }); } });
+  }
+  const g = app.pub?.g;
+  const ok = isHost() && !app.display && app.pub.phase === 'play' && g && g.hurryKey;
+  const who = ok && g.target && g.phase === 'choose' ? P(g.target)?.name || '' : '';
+  hurryUi.update(ok ? `${app.pub.game}:${app.pub.played}:${g.hurryKey}` : null, who);
 }
 
 function titleCard({ icon, title, sub, tone }) {
@@ -536,7 +601,7 @@ function renderLobby() {
   const G = GAMES[pub.pickedGame];
   const want = Math.max(G.min, Math.min(40, Math.max(6, n + 2)));
   const empties = Math.max(0, want - pub.players.length);
-  patch($('#lobbyPlayers'), pub.players.map((p) => `<div class="sg ${p.id === app.me.key ? 'me' : ''} ${!p.on && !p.bot ? 'off' : ''}" data-pid="${esc(p.id)}">${avatar(p)}<span class="nm">${esc(p.name)}</span><span class="tags">${p.id === pub.hostId ? '👑' : ''}${p.bot ? '🤖' : ''}${pub.mode === 'hybrid' ? (p.where === 'here' ? '📍' : '🌐') : ''}${pub.roomMic === p.id ? '🎤' : ''}</span>${isHost() && p.id !== app.me.key ? `<button class="x" data-kick="${esc(p.id)}" aria-label="kick">✕</button>` : ''}</div>`).join('') + Array.from({ length: empties }, () => `<div class="sg empty"><span class="av ghost">＋</span><span class="nm">${t('emptySeat')}</span></div>`).join(''));
+  patch($('#lobbyPlayers'), pub.players.map((p) => `<div class="sg sh-seat ${p.id === app.me.key ? 'me' : ''} ${!p.on && !p.bot ? 'off' : ''}" data-pid="${esc(p.id)}">${avatar(p)}<span class="nm">${esc(p.name)}</span><span class="tags">${p.id === pub.hostId ? '👑' : ''}${p.bot ? '🤖' : ''}${pub.mode === 'hybrid' ? (p.where === 'here' ? '📍' : '🌐') : ''}${pub.roomMic === p.id ? '🎤' : ''}</span>${isHost() && p.id !== app.me.key ? `<button class="x" data-kick="${esc(p.id)}" aria-label="kick">✕</button>` : ''}</div>`).join('') + Array.from({ length: empties }, () => `<div class="sg empty"><span class="av ghost">＋</span><span class="nm">${t('emptySeat')}</span></div>`).join(''));
   patch($('#sceneBar'), `<button class="chip-btn ${isHost() ? '' : 'ro'}" data-action="scene">${t('m_' + pub.mode)} <small>▾</small></button><button class="chip-btn ${isHost() ? '' : 'ro'}" data-action="wordlang">🔤 ${t('cl_' + pub.lang)} <small>▾</small></button><button class="chip-btn ${pub.penalty ? 'on' : ''} ${isHost() ? '' : 'ro'}" data-action="penalty">😈 ${pub.penalty ? t('penOn') : t('penOff')}</button>${pub.displays ? `<span class="chip-note">${t('displays', { n: pub.displays })}</span>` : ''}`);
   const wp = $('#wherePanel');
   wp.hidden = pub.mode !== 'hybrid' || app.display;
@@ -564,14 +629,45 @@ function renderLobby() {
   sb.disabled = short > 0;
   $('#startWhy').textContent = short > 0 ? t('needMore', { n: short }) : t('readyGo', { n });
   refreshCustom();
+  lobbyUi().update();
   if (app.display) patch($('#setPanel'), `<div class="tv-join"><div class="lbl">${t('roomCode')}</div><div class="room-code">${esc(app.code)}</div><div id="qr" class="qr big"></div><p>${t('tvJoin')}</p></div>`), drawQr();
+}
+
+let lobbyRef = null;
+function lobbyUi() {
+  if (!lobbyRef) {
+    lobbyRef = initLobby({
+      root: '#lobby',
+      game: 'hi-fan-tian',
+      name: () => (uiLang() === 'zh' ? '嗨翻天' : 'Hi Fan Tian'),
+      tagline: () => t('tagline'),
+      logoHtml: () => logo('hi-fan-tian'),
+      code: () => app.code || '',
+      link: () => `${location.origin}${location.pathname}?room=${app.code}`,
+      shown: () => codeShown,
+      toggleShown: () => { codeShown = !codeShown; if (app.pub) renderLobby(); },
+      count: () => (app.pub?.players || []).filter((p) => !p.spectator).length,
+      min: () => GAMES[app.pub?.pickedGame]?.min || 2,
+      host: () => isHost(),
+      me: () => app.me.key,
+      players: () => app.pub?.players || [],
+      invite: () => openInvite(),
+      preview: () => {
+        const g = app.pub?.pickedGame;
+        const V = g && VIEWS[g];
+        if (!V) return '';
+        return `<div class="hft-pv" style="--gc:${V.color}"><span class="gi">${V.icon}</span><div class="grow"><small>${esc(t('nowPlaying'))}</small><b>${esc(V.name())}</b><p>${esc(V.blurb())}</p></div><button class="btn small ghost" data-rules="${g}">❓ ${esc(t('howTo'))}</button></div>`;
+      },
+    });
+  }
+  return lobbyRef;
 }
 
 function openInvite() {
   const url = `${location.origin}${location.pathname}?room=${app.code}`;
   const msg = `${t('inviteMsg')} ${url}`;
   const card = modal(`<h2>🔗 ${t('invite')}</h2><div class="inv-code">${esc(app.code)}</div><div id="invQr" class="qr big"></div><div class="actions"><a class="btn good" href="https://wa.me/?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">WhatsApp</a><button class="btn hot" data-m="copylink">${t('copyLink')}</button>${navigator.share ? `<button class="btn ghost" data-m="share">${t('share')}</button>` : ''}</div><div class="actions"><button class="btn ghost" data-m="close">${t('close')}</button></div>`);
-  try { if (window.QRCode) new window.QRCode(card.querySelector('#invQr'), { text: url, width: 200, height: 200, correctLevel: window.QRCode.CorrectLevel.M }); } catch { /* qr missing */ }
+  try { card.querySelector('#invQr').innerHTML = qrSvg(url); } catch { /* qr failed */ }
 }
 
 function openScene() {
@@ -837,10 +933,9 @@ $('#nameIn').addEventListener('change', saveMe);
 
 function drawQr() {
   const box = $('#qr');
-  if (!box || !app.code || box.dataset.code === app.code || !window.QRCode) return;
+  if (!box || !app.code || box.dataset.code === app.code) return;
   box.dataset.code = app.code;
-  box.innerHTML = '';
-  try { new window.QRCode(box, { text: `${location.origin}${location.pathname}?room=${app.code}`, width: 244, height: 244, correctLevel: window.QRCode.CorrectLevel.M }); } catch { /* qr lib missing */ }
+  try { box.innerHTML = qrSvg(`${location.origin}${location.pathname}?room=${app.code}`); } catch { box.innerHTML = ''; }
 }
 
 function voiceAllowed() {

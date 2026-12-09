@@ -31,7 +31,7 @@ export const BASE = { hiss: 5, nap: 4, overload: 4, peek: 5, scramble: 4, bribe:
 export const PACKS = [
   { id: 'chaos', name: 'Chaos Pack', icon: '🌀', cards: { reverse: 4, bottom: 4, recal: 4, target: 3 }, desc: 'Reverse Polarity, Bottom Feeder, Recalibrate and Targeted Overload. Turn order gets weird.' },
   { id: 'mega', name: 'Mega Bomb Pack', icon: '💥', cards: { contain: 4 }, desc: 'One Meltdown becomes a Critical Mass that no Coolant can stop, plus Containment to bury the danger.' },
-  { id: 'party', name: 'Party Scaling', icon: '🎉', cards: {}, desc: 'Grows the reactor for big rooms: extra deck copies and more Coolant. Above 15 players it adds a turn timer and caps the Hiss! window at 2.5 seconds. Needed for more than 5 players.' },
+  { id: 'party', name: 'Party Scaling', icon: '🎉', cards: {}, desc: 'Grows the reactor for big rooms: extra deck copies and more Coolant. Above 15 players it caps the Hiss! window at 2.5 seconds. Needed for more than 5 players.' },
 ];
 
 export const HOUSE = [

@@ -36,6 +36,7 @@ export function settingsUI(s) {
     { k: 'sheriff', type: 'tog', label: t('ww_sheriff'), sub: t('ww_sheriffSub'), val: s.sheriff },
     { k: 'win', type: 'seg', label: t('ww_win'), opts: [['side', t('ww_side')], ['all', t('ww_all')]], val: s.win },
     { k: 'speakSecs', type: 'step', label: t('uc_speak'), min: 15, max: 180, step: 15, val: s.speakSecs, fmt: (v) => t('secs', { n: v }) },
+    { k: 'voteSecs', type: 'step', label: t('uc_vote'), sub: t('ww_voteSub'), list: [0, 20, 30, 45, 60, 90], val: s.voteSecs, fmt: (v) => (v ? t('secs', { n: v }) : t('uc_noTimer')) },
     { k: 'phoneVote', type: 'tog', label: t('ww_phoneVote'), sub: t('ww_phoneVoteSub'), val: s.phoneVote },
     { k: 'nightSecs', type: 'step', label: t('ww_night'), min: 10, max: 60, step: 5, val: s.nightSecs, fmt: (v) => t('secs', { n: v }) },
   ];
@@ -656,6 +657,7 @@ addStrings({
     ww_side: '屠边（杀光神或民）',
     ww_all: '屠城（杀光所有好人）',
     ww_night: '夜晚每步时间',
+    ww_voteSub: '默认不限时，全部投完就结束；房主可以催一下（20 秒）。',
     ww_r_wolf: '狼人', ww_r_vill: '村民', ww_r_seer: '预言家', ww_r_witch: '女巫', ww_r_hunter: '猎人', ww_r_guard: '守卫', ww_r_idiot: '白痴',
     ww_d_wolf: '每晚和狼队友一起选一个人袭击。白天装成好人。',
     ww_d_vill: '没有技能，靠推理和投票找出狼人。',
@@ -817,6 +819,7 @@ addStrings({
     ww_side: 'Kill all gods or all villagers',
     ww_all: 'Kill the whole village',
     ww_night: 'Night step time',
+    ww_voteSub: 'No limit by default: ends when everyone has voted. The host can hurry (20 s).',
     ww_r_wolf: 'Werewolf', ww_r_vill: 'Villager', ww_r_seer: 'Seer', ww_r_witch: 'Witch', ww_r_hunter: 'Hunter', ww_r_guard: 'Guard', ww_r_idiot: 'Fool',
     ww_d_wolf: 'Each night, choose someone to attack with your pack. Act innocent by day.',
     ww_d_vill: 'No power. Reason, argue and vote out the wolves.',

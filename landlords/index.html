@@ -16,12 +16,37 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@600;800&family=ZCOOL+KuaiLe&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-  <link rel="stylesheet" href="../shared/pp.css?v=mxfbwa1v">
-  <link rel="stylesheet" href="../shared/shell.css?v=mxfbwa1v">
-  <link rel="stylesheet" href="css/style.css?v=mxfbwa1v">
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
-  <script async src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
-  <script async src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <link rel="stylesheet" href="../shared/pp.css?v=mxgm5qmz">
+  <link rel="stylesheet" href="../shared/shell.css?v=mxgm5qmz">
+  <link rel="stylesheet" href="css/style.css?v=mxgm5qmz">
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+  <script type="importmap">{"imports":{"./js/board.js":"./js/board.js?v=mxgm5qmz","./js/bot.js":"./js/bot.js?v=mxgm5qmz","./js/fx.js":"./js/fx.js?v=mxgm5qmz","./js/main.js":"./js/main.js?v=mxgm5qmz","./js/music.js":"./js/music.js?v=mxgm5qmz","./js/net.js":"./js/net.js?v=mxgm5qmz","./js/packs.js":"./js/packs.js?v=mxgm5qmz","./js/pwa.js":"./js/pwa.js?v=mxgm5qmz","./js/rules.js":"./js/rules.js?v=mxgm5qmz","./js/strings.js":"./js/strings.js?v=mxgm5qmz","./js/ui.js":"./js/ui.js?v=mxgm5qmz","../shared/chat.js":"../shared/chat.js?v=mxgm5qmz","../shared/feedback.js":"../shared/feedback.js?v=mxgm5qmz","../shared/ff.js":"../shared/ff.js?v=mxgm5qmz","../shared/hscroll.js":"../shared/hscroll.js?v=mxgm5qmz","../shared/hurry.js":"../shared/hurry.js?v=mxgm5qmz","../shared/i18n.js":"../shared/i18n.js?v=mxgm5qmz","../shared/lobby.js":"../shared/lobby.js?v=mxgm5qmz","../shared/logos.js":"../shared/logos.js?v=mxgm5qmz","../shared/net.js":"../shared/net.js?v=mxgm5qmz","../shared/paper.js":"../shared/paper.js?v=mxgm5qmz","../shared/peek.js":"../shared/peek.js?v=mxgm5qmz","../shared/perf.js":"../shared/perf.js?v=mxgm5qmz","../shared/pwa.js":"../shared/pwa.js?v=mxgm5qmz","../shared/qr.js":"../shared/qr.js?v=mxgm5qmz","../shared/relay.js":"../shared/relay.js?v=mxgm5qmz","../shared/voice.js":"../shared/voice.js?v=mxgm5qmz"}}</script>
+  <link rel="modulepreload" href="js/main.js?v=mxgm5qmz">
+  <link rel="modulepreload" href="../shared/voice.js?v=mxgm5qmz">
+  <link rel="modulepreload" href="../shared/i18n.js?v=mxgm5qmz">
+  <link rel="modulepreload" href="../shared/perf.js?v=mxgm5qmz">
+  <link rel="modulepreload" href="../shared/feedback.js?v=mxgm5qmz">
+  <link rel="modulepreload" href="../shared/relay.js?v=mxgm5qmz">
+  <link rel="modulepreload" href="../shared/hurry.js?v=mxgm5qmz">
+  <link rel="modulepreload" href="js/rules.js?v=mxgm5qmz">
+  <link rel="modulepreload" href="js/board.js?v=mxgm5qmz">
+  <link rel="modulepreload" href="js/packs.js?v=mxgm5qmz">
+  <link rel="modulepreload" href="js/bot.js?v=mxgm5qmz">
+  <link rel="modulepreload" href="js/net.js?v=mxgm5qmz">
+  <link rel="modulepreload" href="../shared/net.js?v=mxgm5qmz">
+  <link rel="modulepreload" href="../shared/chat.js?v=mxgm5qmz">
+  <link rel="modulepreload" href="js/ui.js?v=mxgm5qmz">
+  <link rel="modulepreload" href="js/fx.js?v=mxgm5qmz">
+  <link rel="modulepreload" href="../shared/paper.js?v=mxgm5qmz">
+  <link rel="modulepreload" href="js/pwa.js?v=mxgm5qmz">
+  <link rel="modulepreload" href="../shared/pwa.js?v=mxgm5qmz">
+  <link rel="modulepreload" href="js/music.js?v=mxgm5qmz">
+  <link rel="modulepreload" href="../shared/logos.js?v=mxgm5qmz">
+  <link rel="modulepreload" href="../shared/ff.js?v=mxgm5qmz">
+  <link rel="modulepreload" href="../shared/lobby.js?v=mxgm5qmz">
+  <link rel="modulepreload" href="../shared/qr.js?v=mxgm5qmz">
+  <link rel="modulepreload" href="../shared/peek.js?v=mxgm5qmz">
+  <link rel="modulepreload" href="js/strings.js?v=mxgm5qmz">
 </head>
 <body class="pp">
   <section id="home" class="screen sh-screen active">
@@ -30,12 +55,17 @@
         <a class="sh-back" href="../" data-t="back"></a>
         <button class="pp-chip" data-act="lang" id="homeLang" type="button"></button>
       </div>
-      <div class="sh-home-grid">
+      <div class="sh-home-grid ll-home">
+        <div class="ll-hero">
+          <div id="heroLogo" class="sh-logo" role="img"></div>
+          <div class="ll-hero-txt">
+            <h1 class="sh-gname" data-t="gameName"></h1>
+            <p class="sh-tagline" data-t="tagline"></p>
+            <div class="ll-facts"><span data-t="factPlayers"></span><span data-t="factTime"></span><span data-t="factVoice"></span></div>
+          </div>
+        </div>
         <form id="homeForm" class="pp-card sh-home-card" autocomplete="off" novalidate>
           <button type="submit" class="sr-only" tabindex="-1" aria-hidden="true"></button>
-          <div id="heroLogo" class="sh-logo" role="img"></div>
-          <h1 class="sh-gname" data-t="gameName"></h1>
-          <p class="sh-tagline" data-t="tagline"></p>
           <div class="sh-me">
             <button type="button" id="meAv" class="ll-av big sh-av" data-t-title="pickToken"></button>
             <div class="grow">
@@ -80,11 +110,7 @@
       </div>
       <div class="sh-col">
         <div class="pp-card sh-panel ll-setpanel">
-          <div class="ll-sethead">
-            <div class="ll-mini-logo" id="lobbyLogo"></div>
-            <div class="grow"><h2 data-t="gameName"></h2><p class="ll-blurb" data-t="blurb"></p></div>
-            <button type="button" class="pp-btn small ghost" data-act="rules" data-t="howToPlay"></button>
-          </div>
+          <div class="sh-head"><h2 data-t="pl_tab_setup"></h2><button type="button" class="pp-btn small ghost" data-act="rules" data-t="howToPlay"></button></div>
           <div id="presets" class="sh-presets"></div>
           <div class="ll-sub" data-t="packsTitle"></div>
           <div id="packChips" class="sh-chips"></div>
@@ -159,6 +185,7 @@
         <div id="myOffers" class="my-offers"></div>
         <div class="side-title"><span data-t="landlords"></span><span id="aliveCount"></span></div>
         <div id="players" class="players"></div>
+        <div class="side-title side-chat"><span data-t="chatLog"></span></div>
         <div id="emotes" class="emotes"></div>
         <div id="feed" class="feed"></div>
         <form id="chatForm" class="chat-form" autocomplete="off">
@@ -166,6 +193,7 @@
           <button class="pp-btn small primary" data-t="send"></button>
         </form>
       </aside>
+      <aside id="sideR" class="side-r"></aside>
     </div>
     <nav class="tabbar">
       <button id="playersTab" class="tab" type="button"><span>👥</span><b data-t="tabPlayers"></b></button>
@@ -192,7 +220,6 @@
   <div class="sh-turn-glow" aria-hidden="true"></div>
   <div id="turnSplash" class="turn-splash" hidden></div>
 
-  <script type="importmap">{"imports":{"./js/board.js":"./js/board.js?v=mxfbwa1v","./js/bot.js":"./js/bot.js?v=mxfbwa1v","./js/fx.js":"./js/fx.js?v=mxfbwa1v","./js/main.js":"./js/main.js?v=mxfbwa1v","./js/music.js":"./js/music.js?v=mxfbwa1v","./js/net.js":"./js/net.js?v=mxfbwa1v","./js/packs.js":"./js/packs.js?v=mxfbwa1v","./js/pwa.js":"./js/pwa.js?v=mxfbwa1v","./js/rules.js":"./js/rules.js?v=mxfbwa1v","./js/strings.js":"./js/strings.js?v=mxfbwa1v","./js/ui.js":"./js/ui.js?v=mxfbwa1v","../shared/feedback.js":"../shared/feedback.js?v=mxfbwa1v","../shared/i18n.js":"../shared/i18n.js?v=mxfbwa1v","../shared/logos.js":"../shared/logos.js?v=mxfbwa1v","../shared/net.js":"../shared/net.js?v=mxfbwa1v","../shared/paper.js":"../shared/paper.js?v=mxfbwa1v","../shared/perf.js":"../shared/perf.js?v=mxfbwa1v","../shared/pwa.js":"../shared/pwa.js?v=mxfbwa1v","../shared/relay.js":"../shared/relay.js?v=mxfbwa1v","../shared/voice.js":"../shared/voice.js?v=mxfbwa1v"}}</script>
-  <script type="module" src="js/main.js?v=mxfbwa1v"></script>
+  <script type="module" src="js/main.js?v=mxgm5qmz"></script>
 </body>
 </html>

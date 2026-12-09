@@ -7,9 +7,9 @@ export const name = () => t('md_name');
 export const blurb = () => t('md_blurb');
 
 export const presets = () => [
-  { id: 'std', icon: '🧠', name: t('mdp_std'), desc: t('mdpd_std'), patch: { rounds: 8, answerSecs: 30 } },
+  { id: 'std', icon: '🧠', name: t('mdp_std'), desc: t('mdpd_std'), patch: { rounds: 8, answerSecs: 0 } },
   { id: 'quick', icon: '⚡', name: t('mdp_quick'), desc: t('mdpd_quick'), patch: { rounds: 5, answerSecs: 20 } },
-  { id: 'long', icon: '🏃', name: t('mdp_long'), desc: t('mdpd_long'), patch: { rounds: 12, answerSecs: 30 } },
+  { id: 'long', icon: '🏃', name: t('mdp_long'), desc: t('mdpd_long'), patch: { rounds: 12, answerSecs: 0 } },
 ];
 
 let sel = null;
@@ -17,7 +17,7 @@ let sel = null;
 export function settingsUI(s) {
   return [
     { k: 'rounds', type: 'step', label: t('md_rounds'), min: 3, max: 20, val: s.rounds, fmt: (v) => t('rounds', { n: v }) },
-    { k: 'answerSecs', type: 'step', label: t('md_ans'), min: 10, max: 90, step: 5, val: s.answerSecs, fmt: (v) => t('secs', { n: v }) },
+    { k: 'answerSecs', type: 'step', label: t('md_ans'), list: [0, 20, 30, 45, 60, 90], val: s.answerSecs, fmt: (v) => (v ? t('secs', { n: v }) : t('uc_noTimer')) },
     { k: 'mergeSecs', type: 'step', label: t('md_merge'), sub: t('md_mergeSub'), min: 5, max: 60, step: 5, val: s.mergeSecs, fmt: (v) => t('secs', { n: v }) },
   ];
 }
@@ -65,7 +65,7 @@ export function render(c) {
     if (s.mid._k !== key) {
       s.mid._k = key;
       patch(s.mid, c.priv.playing ? (mine ? `<div class="big-msg">✓ ${esc(mine)}</div>` : `<div class="inputrow ctl"><input id="meldIn" maxlength="24" placeholder="${esc(t('md_ph'))}" autocomplete="off"><button class="btn hot" data-a="send">${t('md_send')}</button></div>`) : '');
-      if (!mine) setTimeout(() => document.getElementById('meldIn')?.focus(), 60);
+      if (!mine) setTimeout(() => document.getElementById('meldIn')?.focus({ preventScroll: true }), 60);
     }
     patch(s.seats, `<div class="hint">${t('everyoneIn', { n: g.answered.length, m: g.ids.length })}</div><div class="seats ${g.ids.length > 16 ? 'dense' : ''}">${g.ids.map((id) => seat(c, id, { cls: g.answered.includes(id) ? 'voted' : '', sub: String(g.total[id] || 0), tagr: g.cow === id ? '🐄' : '' })).join('')}</div>`);
   } else {

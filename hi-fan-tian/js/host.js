@@ -186,6 +186,11 @@ export function startHost({ code, me, resume, onUpdate, onReady, onError, onToas
       case 'lobby':
         X.backToLobby(B);
         break;
+      case 'hurry': {
+        const err = X.hurry(B, now);
+        if (err) return err;
+        break;
+      }
       case 'abort':
         if (B.phase !== 'play') return 'not-now';
         X.backToLobby(B);

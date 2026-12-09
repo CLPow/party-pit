@@ -3,6 +3,7 @@ import { initPwa } from './shared/pwa.js';
 import { RELAY_BASE } from './shared/relay.js';
 import { t, addStrings, getLang, toggleLang, onLang, applyI18n, L } from './shared/i18n.js';
 import { tilt, note, sheet, ui } from './shared/paper.js';
+import './shared/ff.js';
 
 export const GAMES = [
   { id: 'hi-fan-tian', name: { zh: '嗨翻天', en: 'Hi Fan Tian' }, players: '2–40', mins: '10–60', tags: ['big', 'voice', 'zh', 'room', 'quick'], color: '#ff5c8a', isNew: true, mood: { zh: '派对合集', en: 'Party box' }, desc: { zh: '一个房间玩一整晚：谁是卧底、你画我猜、数字炸弹、真心话大冒险、心有灵犀、狼人杀。', en: 'One room, a whole night: Undercover, Draw & Guess, Number Bomb, Truth or Dare, Mind Meld and Werewolf.' } },
@@ -31,11 +32,8 @@ function render() {
   document.getElementById('langBtn').textContent = getLang() === 'zh' ? 'EN' : '中文';
   document.querySelector('[data-act=settings]').setAttribute('aria-label', t('settings'));
   document.title = getLang() === 'zh' ? 'Party Pit 派对坑' : 'Party Pit';
-  const picks = GAMES.filter((g) => g.isNew);
-  const f = picks.length ? picks[Math.floor(Date.now() / 864e5) % picks.length] : GAMES[0];
-  const feat = document.getElementById('featured');
-  feat.style.setProperty('--fc', f.color);
-  feat.innerHTML = `<div><span class="kicker">${t('featured')}</span><h1>${esc(L(f.name))}</h1><p>${esc(L(f.desc))}</p><div class="tags"><span>👥 ${f.players}</span><span>⏱ ${f.mins} ${t('min')}</span><span>${esc(L(f.mood))}</span></div><a class="pp-btn big" href="${f.id}/" data-go="${f.id}">🎉 ${t('hostRoom')}</a></div><div class="art"><img src="${icon(f.id)}" alt="" width="192" height="192"></div>`;
+  renderFeatured();
+  document.getElementById('stats').innerHTML = [['🎲', t('st_games', { n: GAMES.length })], ['👥', t('st_players')], ['📵', t('st_free')]].map(([i, x]) => `<span><b>${i}</b>${esc(x)}</span>`).join('');
   const rec = recent();
   document.getElementById('recentWrap').hidden = !rec.length;
   document.getElementById('recent').innerHTML = rec.map((id) => { const g = GAMES.find((x) => x.id === id); return `<a href="${id}/" data-go="${id}"><img src="${icon(id)}" alt="" width="34" height="34">${esc(L(g.name))}</a>`; }).join('');
@@ -43,12 +41,33 @@ function render() {
   document.getElementById('board').innerHTML = GAMES.filter((g) => filter === 'all' || g.tags.includes(filter)).map((g) => `
     <a class="gcard pp-card ${g.isNew ? 'new' : ''}" data-new="${t('new')}" href="${g.id}/" data-go="${g.id}" style="--gc:${g.color};--tilt:${tilt(g.id).toFixed(2)}deg">
       <span class="pin"></span>
-      <div class="cover"><img src="${icon(g.id)}" alt="" width="108" height="108" loading="lazy"></div>
+      <div class="cover"><img src="${icon(g.id)}" alt="" width="108" height="108" decoding="async"></div>
       <div class="meta"><b>${esc(L(g.name))}</b><p>${esc(L(g.desc))}</p>
         <div class="facts"><span>👥 ${g.players}</span><span>⏱ ${g.mins}${t('minShort')}</span><span>${esc(L(g.mood))}</span></div>
         <span class="pp-btn small primary play" style="--accent:${g.color}">${t('play')} ▶</span></div>
     </a>`).join('');
   document.getElementById('howSteps').innerHTML = [1, 2, 3].map((i) => `<li><b>${t('how' + i)}</b> ${t('howd' + i)}</li>`).join('');
+}
+
+let featIdx = (() => { const picks = GAMES.map((g, i) => (g.isNew ? i : -1)).filter((i) => i >= 0); return picks.length ? picks[Math.floor(Date.now() / 864e5) % picks.length] : 0; })();
+let featTimer = 0;
+function renderFeatured() {
+  const f = GAMES[featIdx];
+  const feat = document.getElementById('featured');
+  feat.style.setProperty('--fc', f.color);
+  feat.innerHTML = `<div class="f-body"><span class="kicker">${f.isNew ? t('featured') : t('spotlight')}</span><h2>${esc(L(f.name))}</h2><p>${esc(L(f.desc))}</p><div class="tags"><span>👥 ${f.players}</span><span>⏱ ${f.mins} ${t('min')}</span><span>${esc(L(f.mood))}</span></div><a class="pp-btn big" href="${f.id}/" data-go="${f.id}">🎉 ${t('hostRoom')}</a></div><div class="art"><img src="${icon(f.id)}" alt="" width="192" height="192"></div>
+    <div class="f-nav"><button type="button" class="f-arrow" data-feat="-1" aria-label="prev">‹</button><div class="f-dots">${GAMES.map((g, i) => `<button type="button" data-featto="${i}" class="${i === featIdx ? 'on' : ''}" style="--dc:${g.color}" aria-label="${esc(L(g.name))}"></button>`).join('')}</div><button type="button" class="f-arrow" data-feat="1" aria-label="next">›</button></div>`;
+  armFeatured();
+}
+function armFeatured() {
+  clearTimeout(featTimer);
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  featTimer = setTimeout(() => {
+    const feat = document.getElementById('featured');
+    if (feat.matches(':hover, :focus-within') || document.hidden) { armFeatured(); return; }
+    featIdx = (featIdx + 1) % GAMES.length;
+    renderFeatured();
+  }, 7000);
 }
 
 let joining = false;
@@ -82,11 +101,6 @@ async function joinCode(code) {
   });
 }
 
-const strip = document.querySelector('.join-strip');
-let stuck = false;
-const stick = () => { const on = scrollY > 200; if (on !== stuck) { stuck = on; strip.classList.toggle('stuck', on); } };
-addEventListener('scroll', stick, { passive: true });
-requestAnimationFrame(stick);
 
 document.getElementById('joinForm').addEventListener('submit', (e) => {
   e.preventDefault();
@@ -105,6 +119,8 @@ codeIn.addEventListener('input', () => {
 document.addEventListener('click', (e) => {
   const go = e.target.closest('[data-go]');
   if (go) { remember(go.dataset.go); ui('peel'); return; }
+  const fb = e.target.closest('[data-feat], [data-featto]');
+  if (fb) { featIdx = fb.dataset.featto != null ? Number(fb.dataset.featto) : (featIdx + Number(fb.dataset.feat) + GAMES.length) % GAMES.length; ui('peel'); renderFeatured(); return; }
   const f = e.target.closest('[data-filter]');
   if (f) { filter = f.dataset.filter; ui('tap'); render(); return; }
   const a = e.target.closest('[data-act]');
@@ -143,6 +159,12 @@ function openSettings() {
 addStrings({
   zh: {
     joinLabel: '朋友给了你房间号？在这里输入',
+    heroTitle: '一大群人，一起开派对',
+    heroSub: '手机或电脑打开就能玩的派对游戏。开个房间，把房号丢进群里，几秒就开局。',
+    st_games: '{n} 款游戏',
+    st_players: '2–50 人同场',
+    st_free: '免下载免注册',
+    spotlight: '推荐',
     join: '加入',
     featured: '新游戏',
     hostRoom: '开房间',
@@ -182,6 +204,12 @@ addStrings({
   },
   en: {
     joinLabel: 'Got a room code from a friend? Enter it here',
+    heroTitle: 'Party games for the whole crowd',
+    heroSub: 'Play on any phone or computer. Host a room, drop the code in your group chat, and start in seconds.',
+    st_games: '{n} games',
+    st_players: '2–50 players',
+    st_free: 'No download, no sign-up',
+    spotlight: 'Spotlight',
     join: 'Join',
     featured: 'New game',
     hostRoom: 'Host a room',

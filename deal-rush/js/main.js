@@ -11,6 +11,13 @@ import { RULES, gName, actName } from './strings.js';
 import { esc, cardHtml, cardName, cardBack, bankNote, actIcon } from './cards.js';
 import { sfx, buzz, unlockAudio, getSfxVolume, setSfxVolume } from './fx.js';
 import { initPwa, keepAwake } from './pwa.js';
+import { initHurry } from '../../shared/hurry.js';
+import { initHScroll } from '../../shared/hscroll.js';
+import { openPeek, bindPeek } from '../../shared/peek.js';
+import { initLobby } from '../../shared/lobby.js';
+import { isDesk, onFormFactor } from '../../shared/ff.js';
+import { mountChat } from '../../shared/chat.js';
+import { qrSvg } from '../../shared/qr.js';
 
 const EMOJI = ['🦊', '🐼', '🐸', '🦁', '🐙', '🦄', '🐯', '🐧', '🐨', '🐵', '🦉', '🐳'];
 const COLORS = ['#2e86de', '#14b5d6', '#ff5c8a', '#ffd166', '#06d6a0', '#ff8c42', '#8e6cff', '#ef476f'];
@@ -18,9 +25,9 @@ const NAMES_ZH = ['阿明', '小美', '阿强', '靓仔', '肥仔', '小龙', '�
 const NAMES_EN = ['Ah Ming', 'Mei Mei', 'Jason', 'Leng Zai', 'Durian', 'Teh Tarik', 'Kopi', 'Ah Boy', 'Milo', 'Roti', 'Cendol', 'Satay'];
 const PRESETS = [
   { id: 'quick', icon: '⚡', patch: { timer: true, turnSecs: 30, reactSecs: 4 } },
-  { id: 'classic', icon: '🏙️', patch: { timer: true, turnSecs: 60, reactSecs: 6 } },
+  { id: 'classic', icon: '🏙️', patch: { timer: false, reactSecs: 6 } },
   { id: 'big', icon: '👥', patch: { timer: true, turnSecs: 45, reactSecs: 5 } },
-  { id: 'chill', icon: '☕', patch: { timer: false, reactSecs: 8 } },
+  { id: 'chill', icon: '☕', patch: { timer: false, reactSecs: 10 } },
 ];
 const TURN_LIST = [20, 30, 45, 60, 90, 120, 180];
 const REACT_LIST = [3, 4, 5, 6, 8, 10, 12];
@@ -158,6 +165,7 @@ function renderHome() {
   const saved = savedHost();
   $('#resumeBox').hidden = !saved;
   if (saved) $('#resumeCode').textContent = saved.code;
+  setHtml($('#homeFacts'), [['👥', t('factPlayers')], ['⏱', t('factTime')], ['🎙', t('factVoice')]].map(([i, x]) => `<span>${i} ${esc(x)}</span>`).join(''));
   renderHow();
 }
 
@@ -210,7 +218,7 @@ function beginHost(resume) {
     resume,
     onUpdate: (pub, mine) => { app.hand = mine.hand; onPub(pub); },
     onFx,
-    onReady: () => toast(t('opening')),
+    onReady: () => {},
     onError: () => toast(t('cantReach')),
     onToast: () => toast(t('need2')),
   });
@@ -337,6 +345,7 @@ function describe(e) {
     case 'upgrade': return [t('l_upgrade', { a: nm(e.pid), n: actName(e.card), g: gName(e.g) }), 'place'];
     case 'payday': return [t('l_payday', { a: nm(e.pid) }), 'deal'];
     case 'timeout': return [t('l_timeout', { a: nm(e.pid) }), null];
+    case 'hurry': return [e.pid ? t('l_hurry', { a: nm(e.pid) }) : t('l_hurryAll'), null];
     case 'reshuffle': return [t('l_reshuffle'), 'deal'];
     case 'move': return [t('l_move', { a: nm(e.pid), g: gName(e.g) }), 'tap'];
     case 'upsdrop': return [t('l_upsdrop', { a: nm(e.pid), g: gName(e.g) }), null];
@@ -420,17 +429,40 @@ function renderLobby() {
   setHtml($('#presets'), PRESETS.map((pr) => `<button class="sh-pre ${cur === pr.id ? 'on' : ''} ${ro}" data-preset="${pr.id}"><span class="ic">${pr.icon}</span><b>${esc(t('p_' + pr.id))}</b><small>${esc(t('p_' + pr.id + 'd'))}</small></button>`).join('')
     + `<button class="sh-pre custom ${cur === 'custom' ? 'on' : ''}" data-action="custom"><span class="ic">⚙️</span><b>${esc(t('custom'))}</b><small>${esc(t(cur === 'custom' ? 'customOn' : 'customSub'))}</small></button>`);
   setHtml($('#lobbyChips'), `<button class="pp-chip ${st.timer ? 'on' : ''} ${ro}" data-action="custom">${esc(st.timer ? t('chipTimer', { s: st.turnSecs }) : t('chipNoTimer'))}</button><button class="pp-chip ${ro}" data-action="custom">${esc(t('chipVeto', { s: st.reactSecs }))}</button><span class="pp-chip">${esc(t('chipDecks', { n: p.decks }))}</span><span class="pp-chip on">${esc(t('chipGoal', { n: goal() }))}</span>`);
-  setHtml($('#lobbyFan'), ['p:ea:2', 'm5', 'swipe', 'r:me:ce', 'w:oc:ea:4'].map((k, i) => `<div class="lf" style="--i:${i - 2}">${cardHtml(k)}</div>`).join(''));
   const short = Math.max(0, 2 - n);
   $('#startBtn').disabled = short > 0;
   $('#startWhy').textContent = short ? t('needMore', { n: short }) : t('readyGo', { n });
+  lobbyUi().update();
+}
+
+let lobbyRef = null;
+function lobbyUi() {
+  if (!lobbyRef) {
+    lobbyRef = initLobby({
+      root: '#lobby',
+      game: 'deal-rush',
+      name: () => t('gameName'),
+      tagline: () => t('tagline'),
+      code: () => app.code || app.pub?.code || '',
+      link: () => inviteUrl(),
+      shown: () => app.codeShown,
+      toggleShown: () => { app.codeShown = !app.codeShown; if (app.pub) renderLobby(); },
+      count: () => (app.pub ? seatedN() : 0),
+      min: () => 2,
+      host: () => isHost(),
+      me: () => app.me.key,
+      players: () => (app.pub?.players || []).filter((x) => !x.spectator),
+      invite: () => openInvite(),
+      preview: () => `<div class="lobby-fan pv-fan" aria-hidden="true">${['p:ea:2', 'm5', 'swipe', 'r:me:ce', 'w:oc:ea:4'].map((k, i) => `<div class="lf" style="--i:${i - 2}">${cardHtml(k)}</div>`).join('')}</div>${$('#howto').innerHTML}`,
+    });
+  }
+  return lobbyRef;
 }
 
 function openInvite() {
   const url = inviteUrl();
   const msg = `${t('inviteMsg')} ${app.code} ${url}`;
-  const card = modal(`<h2>🔗 ${esc(t('invite'))}</h2><div class="inv-code">${esc(app.code)}</div><div id="invQr" class="qr"></div><div class="sh-actions"><a class="pp-btn wa" href="https://wa.me/?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">WhatsApp</a><button class="pp-btn primary" data-m="copy">${esc(t('copyLink'))}</button>${navigator.share ? `<button class="pp-btn ghost" data-m="share">${esc(t('share'))}</button>` : ''}</div><div class="sh-actions"><button class="pp-btn ghost" data-close>${esc(t('close'))}</button></div>`, { tag: 'invite' });
-  try { if (window.QRCode) new window.QRCode(card.querySelector('#invQr'), { text: url, width: 184, height: 184, colorDark: '#2b2a4c', colorLight: '#fffdf6' }); } catch { /* qr missing */ }
+  const card = modal(`<h2>🔗 ${esc(t('invite'))}</h2><div class="inv-code">${esc(app.code)}</div><div id="invQr" class="qr">${qrSvg(url)}</div><div class="sh-actions"><a class="pp-btn wa" href="https://wa.me/?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">WhatsApp</a><button class="pp-btn primary" data-m="copy">${esc(t('copyLink'))}</button>${navigator.share ? `<button class="pp-btn ghost" data-m="share">${esc(t('share'))}</button>` : ''}</div><div class="sh-actions"><button class="pp-btn ghost" data-close>${esc(t('close'))}</button></div>`, { tag: 'invite' });
 }
 
 function customRows() {
@@ -585,7 +617,7 @@ function renderTable() {
   $('#deckCount').textContent = pub.deck;
   setHtml($('#discPile'), `${pub.discardTop ? cardHtml(pub.discardTop, { mini: true }) : '<div class="card slot"></div>'}<small>${esc(t('discardPile'))}</small>`);
   setHtml($('#mine'), me && !me.spectator ? mineHtml(me) : `<p class="empty-note pp-tape">${esc(t('watching'))}</p>`);
-  const logBox = $('.log-slip') || (() => { const d = document.createElement('div'); d.className = 'log-slip'; $('.piles').appendChild(d); return d; })();
+  const logBox = placeLog();
   setHtml(logBox, app.lines.map((l) => `<p>${esc(l)}</p>`).join(''));
   const showRes = over && app.resultsFor === pub.round;
   $('#game').hidden = showRes;
@@ -604,7 +636,7 @@ function renderHand() {
   const ok = canPlay();
   const hand = $('#hand');
   const ids = app.hand.map((c) => c.id);
-  const html = app.hand.map((c, i) => `<div class="hc" data-id="${c.id}" style="--z:${i}">${cardHtml(c.k, { id: c.id, cls: ok ? 'can' : '' })}</div>`).join('') || `<p class="empty-note">${esc(t('noHand'))}</p>`;
+  const html = app.hand.map((c, i) => `<div class="hc" data-id="${c.id}" style="--hz:${i}">${cardHtml(c.k, { id: c.id, cls: ok ? 'can' : '' })}</div>`).join('') || `<p class="empty-note">${esc(t('noHand'))}</p>`;
   const changed = setHtml(hand, html);
   hand.classList.toggle('idle', !ok);
   $('#endBtn').hidden = !ok;
@@ -629,26 +661,71 @@ function renderHand() {
   }
 }
 
+function placeLog() {
+  let box = $('.log-slip');
+  if (!box) { box = document.createElement('div'); box.className = 'log-slip'; }
+  const home = isDesk() ? $('#logSlot') : $('.piles');
+  if (box.parentElement !== home) home.appendChild(box);
+  return box;
+}
+mountChat($('#tblChat'));
+onFormFactor(() => { placeLog(); if (app.pub && app.pub.phase !== 'lobby') { renderTable(); layoutFan(); } });
+
+function fullCard(el) {
+  const k = el?.dataset.k;
+  if (!k) return null;
+  const d = document.createElement('div');
+  d.innerHTML = cardHtml(k);
+  return d.firstElementChild;
+}
+function peekCard(el) {
+  const c = fullCard(el);
+  if (c) openPeek(c, { natural: true, cls: 'dr-peek', width: Math.min(300, innerWidth * 0.78) });
+}
+bindPeek(document.body, '.card[data-k]', { pick: fullCard, opts: () => ({ natural: true, cls: 'dr-peek', width: Math.min(300, innerWidth * 0.78) }) });
+
 function layoutFan() {
   const hand = $('#hand');
+  const hs = initHScroll(hand);
   const slots = [...hand.querySelectorAll('.hc')];
   const n = slots.length;
   if (!n) return;
   const mid = (n - 1) / 2;
   const w = slots[0].offsetWidth || 96;
-  const spread = Math.min(4, 22 / Math.max(1, n));
-  const avail = hand.clientWidth - 28 - Math.sin(spread * mid * Math.PI / 180) * (slots[0].offsetHeight || 130) * 2.6;
-  const step = n > 1 ? Math.min(w - 6, (avail - w) / (n - 1)) : 0;
+  const h = slots[0].offsetHeight || 130;
+  let spread = Math.min(4, 22 / Math.max(1, n));
+  const room = hand.clientWidth - 28;
+  let step = n > 1 ? Math.min(w - 6, (room - Math.sin(spread * mid * Math.PI / 180) * h * 2.6 - w) / (n - 1)) : 0;
+  const scrolls = n > 1 && step < w * 0.68;
+  if (scrolls) { step = w * 0.68; spread = 0.8; }
+  hand.classList.toggle('scrolls', scrolls);
   slots.forEach((s, i) => {
     const d = i - mid;
     s.style.setProperty('--ml', i ? `${(step - w).toFixed(1)}px` : '0px');
     s.style.setProperty('--r', `${(d * spread).toFixed(2)}deg`);
-    s.style.setProperty('--y', `${(Math.abs(d) * Math.abs(d) * 1.4 * spread / 5).toFixed(1)}px`);
+    s.style.setProperty('--y', `${scrolls ? 0 : (Math.abs(d) * Math.abs(d) * 1.4 * spread / 5).toFixed(1)}px`);
   });
+  hs?.update();
 }
 addEventListener('resize', () => { if (app.pub && app.pub.phase !== 'lobby') layoutFan(); });
 
+let hurryUi = null;
+function hurryTick() {
+  const p = app.pub;
+  if (!hurryUi) {
+    const el = $('#timer');
+    if (!el) return;
+    hurryUi = initHurry({ mount: el.parentNode, before: el, onHurry: () => { if (isHost()) { app.host.act({ a: 'hurry' }); ui('tap'); } } });
+  }
+  const others = p?.stage === 'pay' ? Object.keys(p.pending?.debts || {}).filter((id) => id !== app.me.key) : [p?.turn].filter((id) => id && id !== app.me.key);
+  const can = isHost() && p && p.phase === 'play' && !p.left && ['act', 'pay', 'discard'].includes(p.stage) && others.length > 0;
+  if (!can) { hurryUi.update(null); return; }
+  const who = others.map(nm).join(', ');
+  hurryUi.update(`${p.turnId}:${p.stage}`, who);
+}
+
 function timerTick() {
+  hurryTick();
   const p = app.pub;
   const el = $('#timer');
   if (!el) return;
@@ -1188,7 +1265,7 @@ document.addEventListener('click', (e) => {
   if (opp) { boardSheet(opp.dataset.pid); return; }
   const hc = e.target.closest('#hand .hc');
   if (hc) {
-    if (!canPlay()) { toast(myTurn() ? t('waitMoment') : t('notYourTurn')); return; }
+    if (!canPlay()) { peekCard(hc.querySelector('.card')); return; }
     ui('tap');
     cardMenu(Number(hc.dataset.id), hc.querySelector('.card'));
     return;

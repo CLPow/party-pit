@@ -224,7 +224,7 @@ body.night .rolemini { border-color: #f4ead8; }
   .ring-slot .seat .sub { display: none; }
   .ring-center { inset: 27%; gap: 2px; }
   .ring-center .ctr-title { font-size: 13px; line-height: 1.1; }
-  .ring-center .ctr-sub { font-size: 10px; }
+  .ring-center .ctr-sub { font-size: 12px; }
   .keypad button { height: 34px; }
   .keypad .disp { height: 38px; }
 }

@@ -89,7 +89,7 @@ export function startHost({ code, me, resume, bots = 0, zh = false, onUpdate, on
       focus: s.focus ?? -1,
       winner: s.winner,
       left: s.deadline ? Math.max(0, s.deadline - Date.now()) : 0,
-      dur: s.phase === 'submit' ? s.settings.submitSecs * 1000 : s.phase === 'judge' ? (s.settings.judgeSecs + 2 * s.subs.length) * 1000 : s.settings.nextSecs * 1000,
+      dur: s.hurry && (s.phase === 'submit' || s.phase === 'judge') ? R.HURRY_MS : s.phase === 'submit' ? s.settings.submitSecs * 1000 : s.phase === 'judge' ? (s.settings.judgeSecs + 2 * s.subs.length) * 1000 : s.settings.nextSecs * 1000,
       note: s.note,
       podium: s.podium || [],
       hall: s.winners.slice(-12).reverse().map((w) => ({
@@ -203,6 +203,11 @@ export function startHost({ code, me, resume, bots = 0, zh = false, onUpdate, on
         else if (s.phase === 'wait') R.startRound(s);
         else if (s.phase === 'submit' || s.phase === 'judge') { s.deadline = Date.now(); R.tick(s); }
         break;
+      case 'hurry': {
+        const err = R.hurry(s, Date.now());
+        if (err) return err;
+        break;
+      }
       case 'lobby':
         R.backToLobby(s);
         break;

@@ -1,5 +1,5 @@
 import { PROMPTS } from './content-meld.js';
-import { shuffle, pick, clampInt, norm, cleanText, MAX_PLAYERS } from './core.js';
+import { shuffle, pick, clampInt, secsOrOff, dueAt, norm, cleanText, MAX_PLAYERS } from './core.js';
 
 export const id = 'meld';
 export const min = 3;
@@ -7,13 +7,13 @@ export const max = MAX_PLAYERS;
 const SCORE_MS = 6000;
 
 export function defaults() {
-  return { rounds: 8, answerSecs: 30, mergeSecs: 20 };
+  return { rounds: 8, answerSecs: 0, mergeSecs: 20 };
 }
 
 export function settle(s) {
   return {
     rounds: clampInt(s.rounds, 3, 20, 8),
-    answerSecs: clampInt(s.answerSecs, 10, 90, 30),
+    answerSecs: secsOrOff(s.answerSecs, 10, 90, 0),
     mergeSecs: clampInt(s.mergeSecs, 5, 60, 20),
   };
 }
@@ -39,7 +39,7 @@ function nextRound(g, now) {
   g.answers = {};
   g.groups = null;
   g.gained = null;
-  g.deadline = now + g.set.answerSecs * 1000;
+  g.deadline = dueAt(now, g.set.answerSecs);
   g.botAt = {};
 }
 
@@ -129,7 +129,15 @@ export function act(B, g, pid, m, now) {
   }
 }
 
+export const hurryKey = (B, g) => (g.phase === 'answer' && !g.deadline ? `answer:${g.round}` : null);
+export function hurry(B, g, now, ms) {
+  if (!hurryKey(B, g)) return 'not-now';
+  g.deadline = now + ms;
+  return null;
+}
+
 export function tick(B, g, now) {
+  if (g.phase === 'answer' && !g.deadline && Object.keys(g.answers).length && g.ids.every((x) => g.answers[x] || !B.players.find((p) => p.id === x)?.on)) { group(g, now); return true; }
   if (!g.deadline || now < g.deadline) return false;
   if (g.phase === 'answer') group(g, now);
   else if (g.phase === 'groups') score(g, now);

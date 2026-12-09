@@ -2,9 +2,10 @@ import { RS } from './hand.js';
 import * as R from './rules.js';
 import { botDiscardTurn, botClaim } from './bots.js';
 import { newRush, addRushPlayer, rushTick, rushBot, rushPublic, rushPrivate, rushTake, rushPass, rushDiscard, rushWin } from './rush.js';
+import { HURRY_MS } from '../../shared/hurry.js';
 
 export const MAX_PLAYERS = 40;
-export const DEFAULTS = { mode: 'classic', rs: 'my4', minFan: 3, cap: 10, claimSecs: 4, turnSecs: 15, length: 'rounds', rounds: 1, minutes: 30, fill3: 'three', play: 'online', beatSecs: 6, rushRounds: 5 };
+export const DEFAULTS = { mode: 'classic', rs: 'my4', minFan: 3, cap: 10, claimSecs: 4, turnSecs: 0, length: 'rounds', rounds: 1, minutes: 30, fill3: 'three', play: 'online', beatSecs: 6, rushRounds: 5 };
 export const CAPS = [0, 5, 8, 10, 13];
 
 export function newRoom(hostId) {
@@ -107,6 +108,8 @@ export function backToLobby(S) {
   const people = S.players;
   if (people.length > MAX_PLAYERS) people.slice(MAX_PLAYERS).forEach((p) => { p.spectator = true; });
 }
+
+export const hurry = (T, now) => R.hurry(T, now, HURRY_MS);
 
 export function tableOf(S, pid) {
   for (const T of S.tables) { const s = T.seats.indexOf(pid); if (s >= 0) return [T, s]; }

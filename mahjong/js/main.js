@@ -1,6 +1,9 @@
 import { initVoice, isInCall, leaveCall } from '../../shared/voice.js';
 import { initQuality, qualityMode, setQualityMode } from '../../shared/perf.js';
 import { initFeedback } from '../../shared/feedback.js';
+import { initLobby } from '../../shared/lobby.js';
+import { qrSvg } from '../../shared/qr.js';
+import { isDesk, onFormFactor } from '../../shared/ff.js';
 import { logo } from '../../shared/logos.js';
 import { t, getLang, toggleLang, onLang, applyI18n } from '../../shared/i18n.js';
 import { note, tilt, ui } from '../../shared/paper.js';
@@ -11,6 +14,7 @@ import { RS } from './hand.js';
 import { RULES, rsName, fanName, FAN_TABLE } from './strings.js';
 import { app, $, $$, esc, setHtml, P, isHost, rawName, nm, av, hooks, voiceAllowed } from './state.js';
 import { mountSprite, tile } from './tiles.js';
+import { renderRail } from './rail.js';
 import { renderGame, renderResults, timerTick, bindRack, claimClick, boardSheetHtml, titleCard } from './view.js';
 import { sfx, buzz, unlockAudio, getSfxVolume, setSfxVolume } from './fx.js';
 import { initPwa, keepAwake } from './pwa.js';
@@ -25,7 +29,7 @@ const PRESETS = [
   { id: 'tw', icon: '🀅', patch: { mode: 'classic', rs: 'tw', minFan: 0, cap: 0 } },
   { id: 'rush', icon: '⚡', patch: { mode: 'rush' } },
 ];
-const LISTS = { minFan: [0, 1, 2, 3, 4, 5, 6, 8], cap: CAPS, claimSecs: [3, 4, 5, 6, 8, 10], turnSecs: [10, 15, 20, 30, 45], rounds: [1, 2, 4], minutes: [15, 20, 30, 45, 60, 90], beatSecs: [4, 5, 6, 8, 10], rushRounds: [3, 5, 8, 10] };
+const LISTS = { minFan: [0, 1, 2, 3, 4, 5, 6, 8], cap: CAPS, claimSecs: [3, 4, 5, 6, 8, 10], turnSecs: [0, 10, 15, 20, 30, 45], rounds: [1, 2, 4], minutes: [15, 20, 30, 45, 60, 90], beatSecs: [4, 5, 6, 8, 10], rushRounds: [3, 5, 8, 10] };
 const params = new URLSearchParams(location.search);
 const rid = () => Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 6);
 
@@ -103,8 +107,30 @@ function renderHow() {
   setHtml($('#howto'), `<h2>${esc(t('howTitle'))}</h2><ol class="how-steps">${[1, 2, 3, 4].map((i) => `<li style="--tilt:${tilt('how' + i, 2).toFixed(2)}deg">${art[i - 1]}<div><b>${esc(t('how' + i))}</b><p>${esc(t('how' + i + 'd'))}</p></div></li>`).join('')}</ol>`);
 }
 
+function placeHomeHero() {
+  const grid = $('#home .sh-home-grid');
+  const card = $('#home .home-card');
+  let hero = $('#homeHero');
+  if (!hero) {
+    hero = document.createElement('div');
+    hero.id = 'homeHero';
+    hero.className = 'home-hero';
+    hero.innerHTML = '<div class="hh-fan" aria-hidden="true"></div>';
+    grid.prepend(hero);
+  }
+  const parts = [$('#heroLogo'), $('#home .sh-gname'), $('#home .sh-tagline')];
+  const side = isDesk() || document.documentElement.classList.contains('ff-land');
+  const target = side ? hero : card;
+  if (parts[0].parentElement !== target) {
+    const ref = side ? hero.firstChild : card.firstChild;
+    parts.forEach((el) => target.insertBefore(el, ref));
+  }
+  setHtml(hero.querySelector('.hh-fan'), [5, 13, 22, 31, 41, 27, 33].map((c, i) => `<div class="lf" style="--i:${i - 3}">${tile(c, 'fan')}</div>`).join(''));
+}
+
 function renderHome() {
   if (!$('#heroLogo').firstChild) $('#heroLogo').innerHTML = logo('mahjong');
+  placeHomeHero();
   if (!app.me.name) { app.me.name = randName(); saveMe(true); }
   $('#nameIn').value = app.me.name;
   const ma = $('#meAv');
@@ -118,6 +144,9 @@ function renderHome() {
   if (saved) $('#resumeCode').textContent = saved.code;
   renderHow();
 }
+
+addEventListener('resize', () => { if (!$('#home').hidden) placeHomeHero(); });
+onFormFactor(() => { placeHomeHero(); if (app.pub && app.pub.phase !== 'lobby') { renderGame(); renderRail(); } });
 
 function saveMe(keepInput) {
   if (!keepInput) app.me.name = $('#nameIn').value.trim().slice(0, 20);
@@ -183,7 +212,7 @@ function beginHost(resume) {
       onPub(pub);
     },
     onFx,
-    onReady: () => { toast(t('opening')); syncPrefs(); },
+    onReady: () => { syncPrefs(); },
     onError: () => toast(t('cantReach')),
     onToast: () => toast(t('needMore1')),
   });
@@ -220,7 +249,7 @@ function beginJoin(code, display = false) {
         app.tseq = m.seq;
         app.tbl = m.tbl;
         app.trecvAt = performance.now();
-        if (app.pub && app.pub.phase === 'play') renderGame();
+        if (app.pub && app.pub.phase === 'play') { renderGame(); renderRail(); }
       } else if (m.t === 'hand') {
         const { t: _t, ...rest } = m;
         app.priv = rest;
@@ -343,6 +372,7 @@ function onPub(pub) {
   show('table');
   keepAwake(pub.phase === 'play');
   renderGame();
+  renderRail();
   checkVoice();
 }
 
@@ -400,13 +430,38 @@ function renderLobby() {
   $('#startBtn').disabled = short > 0;
   $('#startWhy').textContent = short ? t('needMore', { n: short }) : st.mode === 'rush' ? t('readyRush', { n }) : t('readyGo', { n, s: planText(n, st) });
   if (app.display) $('#guestWhy').textContent = t('tvLobby');
+  lobbyUi().update();
+}
+
+let lobbyRef = null;
+function lobbyUi() {
+  if (!lobbyRef) {
+    lobbyRef = initLobby({
+      root: '#lobby',
+      game: 'mahjong',
+      name: () => t('gameName'),
+      tagline: () => t('tagline'),
+      code: () => app.code || app.pub?.code || '',
+      link: () => inviteUrl(),
+      shown: () => app.codeShown,
+      toggleShown: () => { app.codeShown = !app.codeShown; if (app.pub) renderLobby(); },
+      count: () => (app.pub?.players || []).filter((x) => !x.spectator && !x.fill).length,
+      min: () => (app.pub?.settings.mode === 'rush' ? 2 : 1),
+      host: () => isHost(),
+      me: () => app.me.key,
+      players: () => (app.pub?.players || []).filter((x) => !x.fill),
+      invite: () => openInvite(),
+      previewFrom: '#howto',
+    });
+  }
+  return lobbyRef;
 }
 
 function openInvite() {
   const url = inviteUrl();
   const msg = `${t('inviteMsg')} ${app.code} ${url}`;
   const card = modal(`<h2>🔗 ${esc(t('invite'))}</h2><div class="inv-code">${esc(app.code)}</div><div id="invQr" class="qr"></div><div class="sh-actions"><a class="pp-btn wa" href="https://wa.me/?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">WhatsApp</a><button class="pp-btn primary" data-m="copy">${esc(t('copyLink'))}</button>${navigator.share ? `<button class="pp-btn ghost" data-m="share">${esc(t('share'))}</button>` : ''}</div><p class="sh-fine">📺 ${esc(t('tvHint'))} <button class="sh-link" data-m="copytv">${esc(t('copyTv'))}</button></p><div class="sh-actions"><button class="pp-btn ghost" data-close>${esc(t('close'))}</button></div>`, { tag: 'invite' });
-  try { if (window.QRCode) new window.QRCode(card.querySelector('#invQr'), { text: url, width: 184, height: 184, colorDark: '#2b2a4c', colorLight: '#fffdf6' }); } catch { /* qr missing */ }
+  try { card.querySelector('#invQr').innerHTML = qrSvg(url, { light: '#fffdf6' }); } catch { /* qr failed */ }
 }
 
 function seg(key, opts, cur, ro) {
@@ -429,7 +484,7 @@ function customRows() {
     html += row(t('s_cap'), t('s_capd'), stepper('cap', st.cap ? t('capN', { n: st.cap }) : t('noCap'), ro));
     html += row(t('s_len'), t('s_lend'), seg('length', [['rounds', t('lenByRounds')], ['timer', t('lenByTimer')]], st.length, ro), 'stack');
     html += st.length === 'rounds' ? row(t('s_rounds'), t('s_roundsd'), stepper('rounds', t('lenRounds' + st.rounds), ro)) : row(t('s_minutes'), t('s_minutesd'), stepper('minutes', t('minsN', { n: st.minutes }), ro));
-    html += row(t('s_turn'), t('s_turnd'), stepper('turnSecs', t('secs', { n: st.turnSecs }), ro));
+    html += row(t('s_turn'), t('s_turnd'), stepper('turnSecs', st.turnSecs ? t('secs', { n: st.turnSecs }) : t('timerOff'), ro));
     html += row(t('s_claim'), t('s_claimd'), stepper('claimSecs', t('secs', { n: st.claimSecs }), ro));
     html += row(t('s_fill'), t('s_filld'), seg('fill3', [['three', t('fill_three')], ['bot', t('fill_bot')]], st.fill3, ro), 'stack');
   } else {
@@ -630,7 +685,7 @@ onLang(() => {
   $$('[id]').forEach((el) => { el._h = null; });
   if (app.pub) {
     if (app.pub.phase === 'lobby') renderLobby();
-    else { app.winShown = app.winShown ? 'x' : ''; renderGame(); if (app.resultsFor) renderResults(); }
+    else { app.winShown = app.winShown ? 'x' : ''; renderGame(); renderRail(); if (app.resultsFor) renderResults(); }
   }
   const reopen = { menu: openMenu, rules, board: openBoard, custom: openCustom, invite: openInvite, credits }[modalTag()];
   if (reopen) reopen();

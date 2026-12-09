@@ -5,6 +5,9 @@ import { tile, setTiles } from './tiles.js';
 import { counts, waits, sortTiles, RS } from './hand.js';
 import { sfx, buzz } from './fx.js';
 import { tileName, fanName, rsName } from './strings.js';
+import { initHurry } from '../../shared/hurry.js';
+import { initHScroll } from '../../shared/hscroll.js';
+import { openPeek } from '../../shared/peek.js';
 
 const WINDS = ['東', '南', '西', '北'];
 const windName = (w) => t('wind' + w);
@@ -109,28 +112,67 @@ const vp = { w: innerWidth, h: innerHeight };
 addEventListener('resize', () => { vp.w = innerWidth; vp.h = innerHeight; });
 const landPhone = () => vp.w > vp.h && vp.h <= 540;
 
+const bigScreen = () => vp.w >= 1500 && vp.h >= 900;
+const hugeScreen = () => vp.w >= 2200 && vp.h >= 1250;
+const portraitPhone = () => vp.w < vp.h && vp.w <= 560;
+
 function sizeBoard() {
   const b = $('#board');
-  if (!b || !app.tbl) return;
-  const key = `${vp.w}x${vp.h}:${app.display}`;
+  const T = app.tbl;
+  if (!b || !T) return;
+  let longest = 0;
+  for (let s = 0; s < T.n; s++) longest = Math.max(longest, T.ponds[s].length);
+  const lp = landPhone();
+  const dock = $('#dock');
+  const bh = lp ? b.clientHeight : vp.h - (b.getBoundingClientRect().top + scrollY) - (dock && !dock.hidden ? dock.offsetHeight : 0) - 22;
+  const key = `${vp.w}x${vp.h}:${app.display}:${lp ? longest : Math.ceil(Math.max(18, longest) / 6)}:${Math.round(bh / 12)}`;
   if (b._k === key) return;
   b._k = key;
   const w = b.clientWidth;
-  const center = Math.max(118, Math.min(170, w * 0.3));
-  const side = (w - center - 40) / 2;
-  const byH = Math.floor((vp.h - (app.display ? 420 : 600)) / 9.3);
-  const pw = landPhone() ? Math.max(14, Math.min(20, Math.floor((vp.h - 150) / 14))) : Math.max(14, Math.min(app.display ? 46 : 36, Math.floor(side / 6.3), Math.max(18, byH)));
+  let pw;
+  let cols;
+  let mcols;
+  if (lp) {
+    const sideW = (w - 36) / 3.7;
+    const avail = bh - 88;
+    for (pw = Math.max(18, Math.min(22, Math.floor((vp.h - 110) / 9))); pw > 13; pw--) {
+      mcols = Math.max(8, Math.min(22, Math.floor((sideW * 1.7 - 8) / (pw + 1))));
+      if (2 * (Math.max(1, Math.ceil(longest / mcols)) * (pw * 1.5 + 2) + 8) <= avail) break;
+    }
+    mcols = Math.max(8, Math.min(22, Math.floor((sideW * 1.7 - 8) / (pw + 1))));
+    cols = Math.max(4, Math.min(10, Math.floor((sideW - 8) / (pw + 1))));
+  } else {
+    const center = Math.max(118, Math.min(hugeScreen() ? 270 : bigScreen() ? 210 : vp.w >= 900 && vp.h <= 900 ? 140 : 170, w * 0.3));
+    const side = (w - center - 40) / 2;
+    const cap = app.display ? 46 : hugeScreen() ? 60 : bigScreen() ? 46 : portraitPhone() ? 30 : 38;
+    const low = portraitPhone() ? 22 : 18;
+    const seatsH = b.querySelector('.srow')?.offsetHeight || 90;
+    const n = Math.max(18, longest);
+    for (pw = cap; pw > low; pw--) {
+      mcols = Math.max(6, Math.min(22, Math.floor(((w - 40) * 0.9) / (pw + 1))));
+      cols = Math.max(3, Math.min(8, Math.floor((side - 8) / (pw + 1))));
+      const row = pw * 1.5 + 3;
+      const midH = Math.max(center, Math.ceil(n / cols) * row + 8);
+      if (seatsH + midH + 2 * (Math.ceil(n / mcols) * row + 8) + 60 <= bh) break;
+    }
+    mcols = Math.max(6, Math.min(22, Math.floor(((w - 40) * 0.9) / (pw + 1))));
+    cols = Math.max(3, Math.min(8, Math.floor((side - 8) / (pw + 1))));
+  }
   b.style.setProperty('--pw', pw + 'px');
+  b.style.setProperty('--pcols', cols);
+  b.style.setProperty('--mcols', mcols);
 }
 
 function sizeRack(count, gap) {
   const r = $('#rack');
   if (!r) return;
   const key = `${vp.w}x${vp.h}:${$('#myMelds')?.childElementCount}`;
+  if (!r._hs) r._hs = initHScroll(r);
   if (r._k !== key) { r._k = key; r._w = r.clientWidth - 6; }
   const w = r._w;
-  const max = landPhone() ? Math.min(44, Math.floor(vp.h / 10)) : vp.w > 900 ? 54 : 44;
-  const tw = Math.max(18, Math.min(max, Math.floor((w - (gap ? 12 : 0)) / Math.max(1, count))));
+  const max = landPhone() ? Math.min(44, Math.floor(vp.h / 10)) : hugeScreen() ? 86 : bigScreen() ? 66 : vp.w > 900 ? 56 : 46;
+  const min = landPhone() ? 30 : portraitPhone() ? 32 : 26;
+  const tw = Math.max(min, Math.min(max, Math.floor((w - (gap ? 12 : 0)) / Math.max(1, count))));
   if (r._tw !== tw) { r._tw = tw; r.style.setProperty('--tw', tw + 'px'); }
 }
 
@@ -211,6 +253,11 @@ function renderRack() {
   const dr = drawn != null ? `<span class="drawn-wrap">${tile(drawn, tcls(drawn, liftedAt === -2) + ' new', `data-i="d" data-c="${drawn}"`)}</span>` : '';
   sizeRack(sorted.length + (drawn != null ? 1 : 0) + 0.6, drawn != null);
   setHtml(rack, `<div class="rk">${groups}</div>${dr}`);
+  if (rack._hs) {
+    rack._hs.update();
+    const up = rack.querySelector('.rt.up');
+    if (up) rack._hs.reveal(up);
+  }
 }
 
 function canDiscard() {
@@ -589,7 +636,24 @@ export function renderGame() {
   renderRack();
   renderHelper();
   turnCue();
+  hurryCheck();
+  if (pub.mode !== 'rush' && app.tbl) sizeBoard();
   timerTick();
+}
+
+let hurryUi = null;
+function hurryCheck() {
+  const T = app.tbl;
+  if (!hurryUi) {
+    const tools = $('#table .sh-tools');
+    if (!tools) return;
+    hurryUi = initHurry({ mount: tools, before: $('#timer'), onHurry: () => { ui('tap'); app.host?.act({ a: 'hurry', tid: app.tbl?.id }); } });
+  }
+  const pub = app.pub;
+  const pid = T && T.stage === 'discard' && T.hurry ? T.seats[T.turn] : null;
+  const p = pid ? P(pid) : null;
+  const ok = isHost() && pub.phase === 'play' && pub.mode !== 'rush' && p && !p.bot && p.on && pid !== app.me.key;
+  hurryUi.update(ok ? `${T.id}:${T.handNo}:${T.hurry}` : null, ok ? rawName(p) : '');
 }
 
 export function rerenderRack() { renderRack(); renderHelper(); }
@@ -637,7 +701,37 @@ function throwTile(el, c) {
   hooks.act(rush ? 'swap' : 'discard', { c });
 }
 
+function peekTiles(nodes, caption) {
+  const first = nodes[0];
+  const t0 = first?.classList.contains('mt') ? first : first?.querySelector('.mt');
+  if (!t0) return;
+  const tw = t0.offsetWidth || 20;
+  const target = Math.min(64, Math.max(44, Math.floor(innerWidth / 9)));
+  ui('tap');
+  openPeek(nodes, { unit: first.offsetWidth * (target / tw), caption, cls: 'mj-peek' });
+}
+
+function bindPeeks() {
+  const owner = (el) => {
+    const T = app.tbl;
+    const s = Number(el.closest('[data-seat]')?.dataset.seat);
+    return T && s >= 0 ? rawName(P(T.seats[s])) : '';
+  };
+  $('#board').addEventListener('click', (e) => {
+    const pond = e.target.closest('.pond');
+    if (pond) { const tiles = [...pond.querySelectorAll('.mt')]; if (tiles.length) peekTiles(tiles, owner(pond)); return; }
+    const sets = e.target.closest('.st-sets');
+    if (sets) peekTiles([...sets.children], owner(sets));
+  });
+  $('#myMelds').addEventListener('click', (e) => {
+    if (!e.target.closest('.ms, .fl')) return;
+    const kids = [...$('#myMelds').querySelectorAll(':scope > .ms, :scope > .fl')];
+    if (kids.length) peekTiles(kids, '');
+  });
+}
+
 export function bindRack() {
+  bindPeeks();
   const rack = $('#rack');
   rack.addEventListener('pointerdown', (e) => {
     const el = rackTarget(e);
@@ -647,6 +741,8 @@ export function bindRack() {
   rack.addEventListener('pointermove', (e) => {
     if (!drag) return;
     const dy = e.clientY - drag.y;
+    const dx = e.clientX - drag.x;
+    if (Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy) * 1.2) { drag.el.style.transform = ''; drag = null; return; }
     if (dy < -10) drag.el.style.transform = `translateY(${Math.max(-60, dy)}px)`;
   });
   const end = (e, cancel) => {

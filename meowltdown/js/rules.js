@@ -2,7 +2,7 @@ import { CARDS, BASE, PACKS, PLAYABLE, TARGETED } from './packs.js';
 
 export const MAX_PLAYERS = 40;
 const LOG_KEEP = 40;
-const DEFUSE_MS = 15000;
+const DEFUSE_MS = 30000;
 const DOOM_MS = 3400;
 const PLACE_MS = 15000;
 const GIVE_MS = 15000;
@@ -85,9 +85,10 @@ export function partyOn(s) {
 }
 
 export function houseOn(s, k) {
-  if (k === 'timer' && partyOn(s) && s.order.length > 15) return true;
   return !!s.settings.house[k];
 }
+
+const timed = (s, ms) => (houseOn(s, 'timer') ? ms : 0);
 
 export function reactMs(s) {
   const base = s.settings.reactSecs * 1000;
@@ -342,7 +343,7 @@ function resolve(s, now) {
     return;
   }
   if (pd.type === 'five') {
-    stage(s, 'salvage', ALTER_MS, now, by);
+    stage(s, 'salvage', timed(s, ALTER_MS), now, by);
     return;
   }
   switch (pd.k) {
@@ -372,7 +373,7 @@ function resolve(s, now) {
     case 'recal':
       priv(s, by, 'alter', s.deck.slice(0, 3).map((c) => c.k));
       ev(s, 'peek', { by, alter: true }, now);
-      stage(s, 'alter', ALTER_MS, now, by);
+      stage(s, 'alter', timed(s, ALTER_MS), now, by);
       return;
     case 'scramble':
       shuffle(s.deck, Math.random);
@@ -387,14 +388,14 @@ function resolve(s, now) {
         return;
       }
       s.giveTo = by;
-      stage(s, 'give', GIVE_MS, now, pd.target);
+      stage(s, 'give', timed(s, GIVE_MS), now, pd.target);
       return;
     case 'bottom':
       draw(s, by, true, now);
       return;
     case 'contain':
       if (!s.deck.length) { endTurn(s, now); return; }
-      stage(s, 'bury', PLACE_MS, now, by);
+      stage(s, 'bury', timed(s, PLACE_MS), now, by);
       return;
     default:
       back();
@@ -445,7 +446,7 @@ export function draw(s, pid, bottom = false, now = Date.now()) {
     } else {
       card.up = true;
       ev(s, 'critflip', { by: pid, bottom }, now);
-      stage(s, 'place', PLACE_MS, now, pid);
+      stage(s, 'place', timed(s, PLACE_MS), now, pid);
     }
     return null;
   }
@@ -463,7 +464,7 @@ export function cool(s, pid, now = Date.now()) {
   if (!c) return 'no-coolant';
   takeCards(s, pid, [c]);
   ev(s, 'cool', { by: pid }, now);
-  stage(s, 'place', PLACE_MS, now, pid);
+  stage(s, 'place', timed(s, PLACE_MS), now, pid);
   return null;
 }
 
@@ -622,6 +623,17 @@ function afterBoom(s, now) {
   }
   s.giveTo = null;
   act(s, now);
+}
+
+export const HURRY_STAGES = ['act', 'place', 'bury', 'give', 'alter', 'salvage'];
+
+export function hurry(s, ctx, now = Date.now(), ms = 20000) {
+  if (s.phase !== 'play' || ctx !== s.turnId) return 'stale';
+  if (s.deadline || !HURRY_STAGES.includes(s.stage)) return 'not-now';
+  s.deadline = now + ms;
+  s.dur = ms;
+  s.hurried = s.turnId;
+  return null;
 }
 
 export function tick(s, now = Date.now(), rng = Math.random) {

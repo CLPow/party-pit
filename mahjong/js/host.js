@@ -154,7 +154,7 @@ export function startHost({ code, me, resume, onUpdate, onReady, onError, onToas
         if ('minFan' in p) st.minFan = num(p.minFan, 0, 8, st.minFan);
         if ('cap' in p) st.cap = Room.CAPS.includes(+p.cap) ? +p.cap : st.cap;
         if ('claimSecs' in p) st.claimSecs = num(p.claimSecs, 2, 10, st.claimSecs);
-        if ('turnSecs' in p) st.turnSecs = num(p.turnSecs, 8, 60, st.turnSecs);
+        if ('turnSecs' in p) { const v = num(p.turnSecs, 0, 60, st.turnSecs); st.turnSecs = v && v < 8 ? 8 : v; }
         if (p.length === 'rounds' || p.length === 'timer') st.length = p.length;
         if ('rounds' in p) st.rounds = [1, 2, 4].includes(+p.rounds) ? +p.rounds : st.rounds;
         if ('minutes' in p) st.minutes = num(p.minutes, 10, 120, st.minutes);
@@ -189,6 +189,12 @@ export function startHost({ code, me, resume, onUpdate, onReady, onError, onToas
       case 'lobby':
         Room.backToLobby(S);
         break;
+      case 'hurry': {
+        const T = S.phase === 'play' ? S.tables[Number(m.tid)] : null;
+        const err = T ? Room.hurry(T, now) : 'not-now';
+        if (err) return err;
+        break;
+      }
       case 'again':
         Room.backToLobby(S);
         Room.startGame(S, Math.random, now);

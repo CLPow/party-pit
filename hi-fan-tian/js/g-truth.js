@@ -2,7 +2,7 @@ import { CARDS } from './content-truthdare.js';
 
 const LEVELS = { mild: ['mild'], spicy: ['mild', 'spicy'] };
 import { MINIS, startMini, miniAct, miniTick, miniLeave, miniBot, miniPub, pickMini } from './g-mini.js';
-import { shuffle, pick, clampInt, cleanText, whereOf, applyFx, MAX_PLAYERS } from './core.js';
+import { shuffle, pick, clampInt, secsOrOff, dueAt, cleanText, whereOf, applyFx, MAX_PLAYERS } from './core.js';
 
 export const id = 'truth';
 export const min = 2;
@@ -16,7 +16,7 @@ const NICKS = [
 ];
 
 export function defaults() {
-  return { rounds: 8, picker: 'mini', minis: [...MINIS], source: 'players', level: 'mild', chooseSecs: 15, judgeSecs: 15, swaps: 1 };
+  return { rounds: 8, picker: 'mini', minis: [...MINIS], source: 'players', level: 'mild', chooseSecs: 0, judgeSecs: 0, swaps: 1 };
 }
 
 export function settle(s) {
@@ -26,8 +26,8 @@ export function settle(s) {
     picker: s.picker === 'wheel' ? 'wheel' : 'mini',
     minis: Array.isArray(s.minis) && s.minis.filter((x) => MINIS.includes(x)).length ? s.minis.filter((x) => MINIS.includes(x)) : [...MINIS],
     level: s.level === 'spicy' || s.spicy ? 'spicy' : 'mild',
-    chooseSecs: clampInt(s.chooseSecs, 5, 40, 15),
-    judgeSecs: clampInt(s.judgeSecs, 8, 40, 15),
+    chooseSecs: secsOrOff(s.chooseSecs, 5, 40, 0),
+    judgeSecs: secsOrOff(s.judgeSecs, 8, 40, 0),
     swaps: clampInt(s.swaps, 0, 3, 1),
     targets: Array.isArray(s.targets) ? s.targets.slice(0, 40) : undefined,
   };
@@ -156,7 +156,7 @@ function applyCardFx(B, g, rng) {
 function toJudge(B, g, now) {
   g.phase = 'judge';
   g.judge = {};
-  g.deadline = now + g.set.judgeSecs * 1000;
+  g.deadline = dueAt(now, g.set.judgeSecs);
   g.botAt = {};
 }
 
@@ -258,6 +258,13 @@ export function act(B, g, pid, m, now, rng) {
   }
 }
 
+export const hurryKey = (B, g) => ((g.phase === 'choose' || g.phase === 'judge') && !g.deadline ? `${g.phase}:${g.hist.length}:${g.target}` : null);
+export function hurry(B, g, now, ms) {
+  if (!hurryKey(B, g)) return 'not-now';
+  g.deadline = now + ms;
+  return null;
+}
+
 export function tick(B, g, now, rng) {
   const tp = B.players.find((p) => p.id === g.target);
   if ((g.phase === 'choose' || g.phase === 'ask' || g.phase === 'perform') && (!tp || (!tp.on && !tp.bot)) && now - (g.phaseAt || 0) > 4000) { next(B, g, now); return true; }
@@ -269,19 +276,20 @@ export function tick(B, g, now, rng) {
       g.target = t;
       g.phase = 'choose';
       g.phaseAt = now;
-      g.deadline = now + g.set.chooseSecs * 1000;
+      g.deadline = dueAt(now, g.set.chooseSecs);
       g.botAt = {};
       return true;
     }
     return ch;
   }
+  if (g.phase === 'judge' && !g.deadline && voters(g).length && voters(g).every((x) => g.judge[x] !== undefined || !B.players.find((p) => p.id === x)?.on)) { verdict(B, g, now, rng); return true; }
   if (!g.deadline || now < g.deadline) return false;
   switch (g.phase) {
     case 'spin': spin(B, g, now, rng); return true;
     case 'spinning':
       g.phase = 'choose';
       g.phaseAt = now;
-      g.deadline = now + g.set.chooseSecs * 1000;
+      g.deadline = dueAt(now, g.set.chooseSecs);
       g.botAt = {};
       return true;
     case 'choose': g.kind = rng() < 0.5 ? 'truth' : 'dare'; toPerform(B, g, now, rng); return true;

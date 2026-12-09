@@ -8,6 +8,8 @@ export const shuffle = (a, rng = Math.random) => {
   return a;
 };
 export const pick = (a, rng = Math.random) => a[Math.floor(rng() * a.length)];
+export const secsOrOff = (v, lo, hi, d) => { const n = clampInt(v, 0, hi, d); return n && n < lo ? lo : n; };
+export const dueAt = (now, secs) => (secs ? now + secs * 1000 : 0);
 export const clampInt = (v, lo, hi, d) => (Number.isFinite(+v) ? Math.max(lo, Math.min(hi, Math.round(+v))) : d);
 export const norm = (t) => String(t || '').toLowerCase().normalize('NFKC').replace(/[^\p{L}\p{N}]+/gu, '');
 export const cleanText = (t, n) => String(t || '').replace(/[\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
@@ -35,7 +37,7 @@ export function dropFromTurns(t, id, now) {
 }
 
 export function makeVote({ voters, cands, secs, now, weight = {}, pk = null }) {
-  return { voters: [...voters], cands: [...cands], votes: {}, weight, pk, deadline: now + secs * 1000, secs };
+  return { voters: [...voters], cands: [...cands], votes: {}, weight, pk, deadline: secs ? now + secs * 1000 : 0, secs };
 }
 export function cast(v, voter, target) {
   if (!v.voters.includes(voter)) return 'cannot-vote';

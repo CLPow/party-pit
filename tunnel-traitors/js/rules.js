@@ -81,7 +81,7 @@ export const ROLES = {
   geologist: { name: 'Geologist', icon: '💎', side: 'neutral', desc: 'You don\'t care about gold. Earn 1 for every 2 crystals on the board at round end (max 4).' },
 };
 
-export const defaultSettings = () => ({ packs: [], rounds: 3, turnSecs: 30, revealRoles: true, traitors: 0, hand: 0 });
+export const defaultSettings = () => ({ packs: [], rounds: 3, turnSecs: 0, revealRoles: true, traitors: 0, hand: 0 });
 
 export function newGame(hostId) {
   return {
@@ -477,7 +477,7 @@ export function play(s, pid, m) {
       draw(s, pid);
       const p = P(s, pid);
       s.await = { pid, goal: entry.goal };
-      s.deadline = Date.now() + (p.bot ? 0 : (p.on ? CLAIM_SECS : 6) * 1000);
+      s.deadline = p.bot ? Date.now() : p.on ? (claimSecs(s) ? Date.now() + claimSecs(s) * 1000 : 0) : Date.now() + 6000;
       s.botAt = Date.now() + (p.bot ? botDelay(s) * 1.5 : 0);
       return null;
     }
@@ -742,6 +742,23 @@ export function backToLobby(s) {
 
 const OFF_GRACE = 8000;
 
+export const claimSecs = (s) => (s.settings.turnSecs ? CLAIM_SECS : 0);
+
+const stageKey = (s) => ((s.await ? s.await.pid : s.turn) ? `${s.roundId}:${s.turnNo}:${s.await ? 1 : 0}` : null);
+
+export function hurryKey(s) {
+  if (s.phase !== 'play' || s.deadline) return null;
+  return stageKey(s);
+}
+
+export function hurry(s, k, now = Date.now(), ms = 20000) {
+  const cur = hurryKey(s);
+  if (!cur || cur !== k) return 'stale';
+  s.deadline = now + ms;
+  s.hurried = k;
+  return null;
+}
+
 function offlineGrace(s, now) {
   const id = s.await ? s.await.pid : s.turn;
   const p = P(s, id);
@@ -754,7 +771,7 @@ function offlineGrace(s, now) {
   }
   if (p.on && s.graceFor === k) {
     s.graceFor = null;
-    const secs = s.await ? CLAIM_SECS : s.settings.turnSecs;
+    const secs = s.await ? claimSecs(s) : s.settings.turnSecs;
     s.deadline = secs ? Math.max(s.deadline, now + secs * 1000) : 0;
     return true;
   }
@@ -983,7 +1000,9 @@ export function publicState(s) {
     podium: s.podium,
     hist: s.hist,
     left: s.deadline ? Math.max(0, s.deadline - Date.now()) : 0,
-    dur: s.phase === 'play' ? (s.await ? CLAIM_SECS * 1000 : turnSecs(s, P(s, s.turn)) * 1000) : s.phase === 'end' ? 20000 : 0,
+    hkey: hurryKey(s),
+    hurried: s.hurried && s.hurried === stageKey(s) ? s.hurried : null,
+    dur: s.phase === 'play' && s.hurried && s.hurried === stageKey(s) ? 20000 : s.phase === 'play' ? (s.await ? CLAIM_SECS * 1000 : turnSecs(s, P(s, s.turn)) * 1000) : s.phase === 'end' ? 20000 : 0,
     rolesInPlay: s.phase === 'lobby' ? null : rolesSummary(s),
   };
 }

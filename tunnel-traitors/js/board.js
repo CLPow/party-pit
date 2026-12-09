@@ -1,6 +1,7 @@
 import { CARDS, placed, key } from './rules.js';
 
 export const CELL = 72;
+const MIN_TILE = 40;
 const svgCache = new Map();
 const SEG = { 1: [50, 0], 2: [100, 50], 4: [50, 100], 8: [0, 50] };
 const INK = '#2b1d12';
@@ -279,10 +280,25 @@ export class Board {
     const r = this.plane.getBoundingClientRect();
     if (!r.width || !r.height) return;
     const w = (x1 - x0 + 1) * CELL, h = (y1 - y0 + 1) * CELL;
-    const s = Math.max(0.25, Math.min(1.5, Math.min(r.width / w, (r.height * 0.94) / h)));
+    const dz = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--z')) || 1;
+    const fitS = Math.min(1.5 * dz, Math.min(r.width / w, (r.height * 0.94) / h));
+    const s = Math.max(MIN_TILE / CELL, fitS);
     this.view.s = s;
     this.view.x = (r.width - w * s) / 2 - this.px(x0) * s;
     this.view.y = (r.height - h * s) / 2 - this.py(y0) * s;
+    if (s > fitS + 1e-3) {
+      let fx = 0, fy = 0;
+      for (const k of this.tiles.keys()) {
+        const [x, y] = k.split(',').map(Number);
+        if (x > fx || (x === fx && Math.abs(y) < Math.abs(fy))) { fx = x; fy = y; }
+      }
+      const m = CELL * s * 0.6;
+      const sx = this.view.x + this.px(fx) * s, sy = this.view.y + this.py(fy) * s, cs = CELL * s;
+      if (sx < m) this.view.x += m - sx;
+      else if (sx + cs > r.width - m) this.view.x -= sx + cs - (r.width - m);
+      if (sy < m) this.view.y += m - sy;
+      else if (sy + cs > r.height - m) this.view.y -= sy + cs - (r.height - m);
+    }
     this.apply(animate);
   }
 

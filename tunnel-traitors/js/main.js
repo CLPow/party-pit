@@ -1,9 +1,16 @@
 import { initVoice } from '../../shared/voice.js';
 import { initQuality, qualityMode, setQualityMode } from '../../shared/perf.js';
 import { initFeedback } from '../../shared/feedback.js';
+import { initHurry } from '../../shared/hurry.js';
+import { openPeek, bindPeek, peekOpen } from '../../shared/peek.js';
+import { initHScroll } from '../../shared/hscroll.js';
+import { initLobby } from '../../shared/lobby.js';
+import { mountChat } from '../../shared/chat.js';
+import { qrSvg } from '../../shared/qr.js';
+import '../../shared/ff.js';
 import { logo } from '../../shared/logos.js';
 import { note, sheet, confetti, tilt, ui } from '../../shared/paper.js';
-import { setLang, onLang, applyI18n } from '../../shared/i18n.js';
+import { setLang, onLang, applyI18n, t as st } from '../../shared/i18n.js';
 import { t, getLang, cardName, cardRule, roleName, roleDesc, packName, packDesc, toolName, quickLines, botLine, botName } from './strings.js';
 import { joinHost, randomCode, RELAY_URL } from './net.js';
 import { startHost, savedHost, clearSavedHost } from './host.js';
@@ -17,9 +24,9 @@ const AVATARS = ['⛏️', '🧔', '👷', '👩‍🔧', '🧑‍🚒', '🤠',
 const COLORS = ['#ff8c42', '#ef476f', '#06d6a0', '#2e86de', '#8e6cff', '#ff5c8a', '#14b8a6', '#ffd166', '#f97316', '#e5e7eb'];
 const PRESETS = [
   { id: 'quick', icon: '⚡', patch: { packs: [], rounds: 1, turnSecs: 20, traitors: 0, hand: 0 } },
-  { id: 'classic', icon: '⛏️', patch: { packs: [], rounds: 3, turnSecs: 30, traitors: 0, hand: 0 } },
-  { id: 'big', icon: '👥', patch: { packs: ['crews', 'tricks'], rounds: 3, turnSecs: 20, traitors: 0, hand: 0 } },
-  { id: 'chaos', icon: '🧨', patch: { packs: R.PACKS.map((p) => p.id), rounds: 3, turnSecs: 30, traitors: 0, hand: 0 } },
+  { id: 'classic', icon: '⛏️', patch: { packs: [], rounds: 3, turnSecs: 0, traitors: 0, hand: 0 } },
+  { id: 'big', icon: '👥', patch: { packs: ['crews', 'tricks'], rounds: 3, turnSecs: 0, traitors: 0, hand: 0 } },
+  { id: 'chaos', icon: '🧨', patch: { packs: R.PACKS.map((p) => p.id), rounds: 3, turnSecs: 0, traitors: 0, hand: 0 } },
 ];
 const TURN_LIST = [0, 15, 20, 30, 45, 60, 90];
 const TR_LIST = Array.from({ length: 13 }, (_, i) => i);
@@ -229,7 +236,7 @@ function beginHost(resume) {
     bots: Math.min(40, parseInt(params.get('bots') || '0', 10) || 0),
     onUpdate: (pub, priv) => { onPriv(priv); onPub(pub); },
     onFx,
-    onReady: () => { toast('open'); },
+    onReady: () => {},
     onError: () => { toast('netTrouble', 'bad'); },
   });
   hit('host', { room: code });
@@ -355,6 +362,7 @@ function onPub(raw) {
   const pub = localize(raw);
   app.pub = pub;
   app.recvAt = performance.now();
+  if (pub.hurried && (pub.await ? pub.await.pid : pub.turn) === app.me.key && app.hurryNote !== pub.hurried) { app.hurryNote = pub.hurried; note(st('hurry_you')); ui('error'); }
   if (pub.phase === 'lobby') {
     app.inGame = false;
     app.resultsView = false;
@@ -373,7 +381,11 @@ function onPub(raw) {
   app.inGame = true;
   const firstView = !prev || prev.phase === 'lobby';
   show('game');
-  if (firstView) app.lastLog = pub.log.length ? pub.log[pub.log.length - 1].i : 0;
+  if (firstView) {
+    app.lastLog = pub.log.length ? pub.log[pub.log.length - 1].i : 0;
+    sideLog(null);
+    pub.log.slice(-40).forEach((e) => { const line = logLine(e); if (line) sideLog(e.a, line); });
+  }
   if (prev && prev.phase === 'over' && pub.phase === 'play') { app.resultsView = false; $('#results').hidden = true; document.body.classList.remove('tt-over'); }
   if (prev && prev.phase !== 'lobby') {
     const known = new Set(prev.players.map((x) => x.id));
@@ -759,8 +771,23 @@ function feed(e) {
   d.innerHTML = line;
   box.append(d);
   while (box.children.length > 4) box.firstElementChild.remove();
+  sideLog(e.a, line);
   setTimeout(() => d.classList.add('out'), 7000);
   setTimeout(() => d.remove(), 7600);
+}
+
+const sideLines = [];
+function sideLog(cls, html) {
+  if (cls === null) sideLines.length = 0;
+  else { sideLines.push({ cls, html }); if (sideLines.length > 80) sideLines.shift(); }
+  const box = $('#sideLog');
+  if (!box) return;
+  box.innerHTML = sideLines.length ? [...sideLines].reverse().map((l) => `<div class="fl ${esc(l.cls || '')}">${l.html}</div>`).join('') : `<p class="sh-fine">${esc(t('logEmpty'))}</p>`;
+}
+
+function sideTitles() {
+  $('#sideLogH').textContent = `📜 ${t('logTitle')}`;
+  $('#sideChatH').textContent = `💬 ${st('ch_title')}`;
 }
 
 const rowOf = (pid) => document.querySelector(`.pl[data-pid="${CSS.escape(pid || '')}"]`);
@@ -902,12 +929,9 @@ function renderLobby() {
   $('#playerCount').textContent = `${n}/${R.MAX_SEATS}`;
   const want = Math.min(R.MAX_SEATS, Math.max(6, n + 2));
   const empties = Math.max(0, want - p.players.length);
-  const prevIds = new Set($$('#lobbyPlayers .sh-seat[data-pid]').map((e) => e.dataset.pid));
   const seats = p.players.map((x) => `<div class="sh-seat ${x.id === app.me.key ? 'me' : ''} ${x.on || x.bot ? '' : 'off'}" data-pid="${esc(x.id)}">${avatar(x, 'tt-seat-av')}<span class="nm">${esc(x.name)}${x.id === app.me.key ? ` (${esc(t('you'))})` : ''}</span><span class="tg">${x.id === p.hostId ? '👑' : ''}${x.bot ? '🤖' : ''}${x.spectator ? '👀' : ''}</span>${host && x.id !== app.me.key ? `<button class="x" data-kick="${esc(x.id)}" aria-label="${esc(t('remove'))}">✕</button>` : ''}</div>`).join('')
     + Array.from({ length: empties }, () => `<div class="sh-seat empty"><span class="pp-avatar tt-seat-av" style="--c:transparent">＋</span><span class="nm">${esc(t('emptySeat'))}</span><span class="tg"></span></div>`).join('');
-  if (setHtml($('#lobbyPlayers'), seats)) {
-    $$('#lobbyPlayers .sh-seat[data-pid]').forEach((el) => { if (prevIds.size && !prevIds.has(el.dataset.pid)) { el.style.animation = 'ttPop .38s var(--ease) both'; sfx.pop(); } });
-  }
+  setHtml($('#lobbyPlayers'), seats);
   const s = p.settings;
   const curP = presetOf(s);
   const ro = host ? '' : 'sh-ro';
@@ -922,6 +946,31 @@ function renderLobby() {
   sb.disabled = n < 3;
   $('#startWhy').textContent = host ? (n < 3 ? t('needMore', { n: 3 - n }) : t('readyGo', { n })) : t('waitHost');
   refreshCustom();
+  lobbyUi().update();
+}
+
+let lobbyRef = null;
+function lobbyUi() {
+  if (!lobbyRef) {
+    lobbyRef = initLobby({
+      root: '#lobby',
+      game: 'tunnel-traitors',
+      name: () => t('gameName'),
+      tagline: () => t('tagline'),
+      code: () => app.pub?.code || app.code || '',
+      link: () => inviteUrl(),
+      shown: () => app.codeShown,
+      toggleShown: () => { app.codeShown = !app.codeShown; if (app.pub) renderLobby(); },
+      count: () => (app.pub ? seatedN(app.pub) : 0),
+      min: () => 3,
+      host: () => isHost(),
+      me: () => app.me.key,
+      players: () => app.pub?.players || [],
+      invite: () => openInvite(),
+      previewFrom: '#howto',
+    });
+  }
+  return lobbyRef;
 }
 
 function customRows() {
@@ -970,7 +1019,7 @@ function openInvite() {
   const s = openSheet(`<div class="tt-inv"><h3>${esc(t('inviteTitle'))}</h3><div class="code">${esc(app.code)}</div><div class="tt-qr" id="invQr"></div>
     <div class="tt-acts"><a class="pp-btn" style="background:#25d366" href="https://wa.me/?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">WhatsApp</a><button class="pp-btn primary" data-action="copy">${esc(t('copyLink'))}</button>${navigator.share ? `<button class="pp-btn ghost" data-action="share">${esc(t('share'))}</button>` : ''}</div>
     <div class="tt-acts"><button class="pp-btn ghost" data-close>${esc(t('close'))}</button></div></div>`);
-  try { if (window.QRCode) new window.QRCode(s.el.querySelector('#invQr'), { text: url, width: 180, height: 180, colorDark: '#2b1d12', colorLight: '#ffffff', correctLevel: window.QRCode.CorrectLevel.M }); } catch { /* qr missing */ }
+  try { s.el.querySelector('#invQr').innerHTML = qrSvg(url, { dark: '#2b1d12' }); } catch { /* qr failed */ }
 }
 
 function copyInvite() {
@@ -1039,6 +1088,7 @@ function updateSelection() {
   const b = app.board;
   const info = $('#selInfo');
   $$('#hand .tcard').forEach((el) => el.classList.toggle('sel', !!sel && Number(el.dataset.id) === sel.id));
+  if (sel) $('#hand')._hs?.reveal($(`#hand .tcard[data-id="${sel.id}"]`));
   $$('.pl').forEach((el) => el.classList.remove('target'));
   $('#rotBtn').hidden = true;
   $('#selfBtn').hidden = true;
@@ -1086,7 +1136,17 @@ function updateSelection() {
 }
 
 let suppressClick = 0;
+function setupPeek() {
+  bindPeek($('#hand'), '.tcard', { opts: () => ({ cls: 'tt-peek' }) });
+  const board = $('#board');
+  let at = null;
+  board.addEventListener('pointerdown', (e) => { at = { x: e.clientX, y: e.clientY }; }, true);
+  const tileAt = () => (at ? document.elementsFromPoint(at.x, at.y).find((x) => x.classList?.contains('tile') && !x.classList.contains('preview') && !x.classList.contains('tear')) : null);
+  bindPeek(board, '*', { delay: 480, pick: tileAt, opts: () => ({ cls: 'tt-peek', width: Math.min(240, innerWidth * 0.6) }) });
+}
+
 function setupHandDrag() {
+  setupPeek();
   const hand = $('#hand');
   let d = null;
   hand.addEventListener('pointerdown', (e) => {
@@ -1096,6 +1156,7 @@ function setupHandDrag() {
   });
   window.addEventListener('pointermove', (e) => {
     if (!d || e.pointerId !== d.pid) return;
+    if (peekOpen()) { d = null; return; }
     const dx = e.clientX - d.x, dy = e.clientY - d.y;
     if (!d.on) {
       if (Math.hypot(dx, dy) < 12 || Math.abs(dy) < Math.abs(dx) * 0.8) return;
@@ -1176,6 +1237,7 @@ async function onPlayerTap(pid) {
 }
 
 function onCell(x, y, type) {
+  if (peekOpen()) return;
   const sel = app.sel;
   if (!sel || !myTurn()) return;
   const c = R.CARDS[sel.k];
@@ -1206,6 +1268,7 @@ function onHover(cell) {
 }
 
 function onGoal(gi) {
+  if (peekOpen()) return;
   const sel = app.sel;
   if (!sel || !myTurn() || sel.k !== 'survey') return;
   playCard({ id: sel.id, goal: gi });
@@ -1274,7 +1337,7 @@ function renderHand() {
     const d = R.CARDS[c.k];
     const o = i - mid;
     const fresh = hadAny && !prevIds.has(c.id) ? ' new' : '';
-    const st = `style="--rot:${(o * 3).toFixed(1)}deg;--dy:${(o * o * 2).toFixed(1)}px"`;
+    const st = `style="--rot:${Math.max(-9, Math.min(9, o * 3)).toFixed(1)}deg;--dy:${Math.min(8, o * o * 2).toFixed(1)}px"`;
     const name = esc(cardName(c.k, R.CARDS));
     const rule = esc(cardRule(c.k, R.CARDS));
     if (d.type === 'path') return `<button class="tcard path ${d.dead ? 'dead' : ''}${fresh}" data-id="${c.id}" ${st} title="${rule}"><span class="art">${tileSvg(c.k, 0)}</span><span class="cn">${name}</span><span class="cr">${rule}</span></button>`;
@@ -1282,8 +1345,24 @@ function renderHand() {
     return `<button class="tcard ${a.tone}${fresh}" data-id="${c.id}" ${st} title="${rule}"><span class="art"><span class="ai">${a.icon}</span></span><span class="cn">${name}</span><span class="cr">${rule}</span></button>`;
   }).join('');
   if (app.sel && app.sel.r) { const a = el.querySelector(`.tcard[data-id="${app.sel.id}"] .art`); if (a) a.style.transform = 'rotate(180deg)'; }
+  fitHand();
   updateSelection();
 }
+
+function fitHand() {
+  const el = $('#hand');
+  const hs = initHScroll(el);
+  const cards = el.querySelectorAll('.tcard');
+  const n = cards.length;
+  if (n > 1) {
+    const w = cards[0].offsetWidth;
+    const avail = el.clientWidth - 30;
+    const step = Math.max(w * 0.6, Math.min(w - 6, (avail - w) / (n - 1)));
+    el.style.setProperty('--ml', `${(step - w).toFixed(1)}px`);
+  }
+  hs.update();
+}
+addEventListener('resize', () => { if (app.pub && app.pub.phase !== 'lobby') fitHand(); });
 
 function renderRoleChip() {
   const role = app.priv?.role;
@@ -1331,7 +1410,7 @@ function renderStatus() {
   } else strip.hidden = true;
   const ttl = mine ? `● ${t('turnYou')} ${t('docTitle')}` : t('docTitle');
   if (document.title !== ttl) document.title = ttl;
-  const hand = $('#hand');
+  const hand = $('#handWrap');
   const wait = pub.phase === 'play' && !mine && who ? t('now_wait', { name: who.name }) : '';
   if (hand.dataset.wait !== wait) hand.dataset.wait = wait;
 }
@@ -1353,9 +1432,23 @@ function renderGame() {
   if (pub.phase === 'over' && app.resultsView) renderFinal();
 }
 
+let hurryBtn = null;
+function hurryTick(p) {
+  const el = $('#timer');
+  if (!hurryBtn) hurryBtn = initHurry({ mount: el.parentNode, before: el, onHurry: () => { if (app.pub?.hkey) app.host.act({ a: 'hurry', k: app.pub.hkey }); } });
+  let key = null;
+  let name = '';
+  if (p && isHost() && p.phase === 'play' && p.hkey && !$('#game').hidden) {
+    const who = P(p.await ? p.await.pid : p.turn);
+    if (who && !who.bot && who.on !== false && who.id !== app.me.key) { key = p.hkey; name = who.name; }
+  }
+  hurryBtn.update(key, name);
+}
+
 function timerLoop() {
   const p = app.pub;
   const el = $('#timer');
+  hurryTick(p);
   if ($('#game').hidden) document.body.classList.remove('sh-my-turn');
   if (!p || !p.left || p.phase !== 'play' || $('#game').hidden) { el.hidden = true; updateResultTimer(); return; }
   if (p.await && p.await.pid !== app.me.key && !p.settings.turnSecs) { el.hidden = true; return; }
@@ -1575,6 +1668,7 @@ window.addEventListener('resize', () => { if (app.board && app.pub && app.pub.ph
 
 onLang(() => {
   applyStatic();
+  sideTitles();
   renderHome();
   if (app.raw) {
     app.pub = localize(app.raw);
@@ -1591,6 +1685,9 @@ initPwa({ toast });
 applyStatic();
 setupHandDrag();
 renderHome();
+mountChat($('#sideChat'));
+sideTitles();
+sideLog(null);
 hit('visit');
 
 const seat = store('s', 'tt-seat');

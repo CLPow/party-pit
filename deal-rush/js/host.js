@@ -143,6 +143,11 @@ export function startHost({ code, me, resume, onUpdate, onReady, onError, onToas
         cidOf.delete(m.pid);
         break;
       }
+      case 'hurry': {
+        const err = R.hurry(s, Date.now());
+        if (err) return err;
+        break;
+      }
       case 'bot':
         if (s.phase === 'lobby' && R.seated(s).length < R.MAX_PLAYERS) addBot();
         break;

@@ -1,4 +1,4 @@
-const VERSION = 'mxfbwa1v';
+const VERSION = 'mxgm5qmz';
 const CACHE = 'pp-mmcc-' + VERSION;
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/favicon-64.png', './icons/logo.png'];
 const CDN = /^https:\/\/(cdnjs\.cloudflare\.com|unpkg\.com|cdn\.jsdelivr\.net|fonts\.googleapis\.com|fonts\.gstatic\.com)\//;
@@ -17,13 +17,20 @@ self.addEventListener('activate', (event) => {
 
 async function networkFirst(request) {
   const cache = await caches.open(CACHE);
-  try {
-    const res = await fetch(request);
-    if (res.ok) cache.put(request, res.clone());
+  const nav = request.mode === 'navigate';
+  const net = fetch(request).then((res) => {
+    if (res.ok) cache.put(nav ? './index.html' : request, res.clone());
     return res;
-  } catch {
-    return (await cache.match(request)) || (await cache.match('./index.html')) || Response.error();
+  });
+  const fallback = async () => (await cache.match(request, { ignoreSearch: nav })) || (await cache.match('./index.html')) || Response.error();
+  if (nav) {
+    const hit = await cache.match('./index.html');
+    if (hit) {
+      const slow = new Promise((resolve) => setTimeout(() => resolve(hit), 3000));
+      return Promise.race([net.catch(fallback), slow]);
+    }
   }
+  try { return await net; } catch { return fallback(); }
 }
 
 async function cacheFirst(request) {

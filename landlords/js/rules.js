@@ -29,7 +29,7 @@ const alive = (s) => s.players.filter((p) => !p.bankrupt);
 export function newState(settings = {}) {
   return {
     phase: 'lobby',
-    settings: { startCash: 1500, turnSeconds: 45, mode: 'classic', minutes: 20, rounds: 10, packs: {}, house: {}, ...settings },
+    settings: { startCash: 1500, turnSeconds: 0, mode: 'classic', minutes: 20, rounds: 10, packs: {}, house: {}, ...settings },
     players: [],
     nextId: 1,
     props: SPACES.map((_, i) => (ownable(i) ? { o: null, h: 0, m: false, z: null, t: false } : null)),
@@ -104,7 +104,17 @@ export function removePlayer(s, pid) {
   s.players = s.players.filter((p) => p.id !== pid);
 }
 
-const turnMs = (s, p) => (p.connected || p.bot ? s.settings.turnSeconds * 1000 : 12000);
+const turnMs = (s, p) => {
+  if (!p.connected && !p.bot) return 12000;
+  const sec = s.settings.turnSeconds;
+  if (p.bot) return (sec || 45) * 1000;
+  if (sec) return sec * 1000;
+  return s.hurried === s.turnId ? 10000 : 0;
+};
+const turnDeadline = (s, p, now) => {
+  const ms = turnMs(s, p);
+  return ms ? now + ms : 0;
+};
 
 export function startGame(s, ev, now = Date.now()) {
   if (s.players.length < 2) throw new Error('You need at least 2 players');
@@ -119,7 +129,7 @@ export function startGame(s, ev, now = Date.now()) {
   s.turnId = 1;
   s.stage = 'roll';
   s.round = 1;
-  s.turnEnds = now + turnMs(s, s.players[0]);
+  s.turnEnds = turnDeadline(s, s.players[0], now);
   s.endsAt = s.settings.mode === 'time' ? now + s.settings.minutes * 60000 : 0;
   s.warned = 0;
   s.market = [];
@@ -713,7 +723,7 @@ function resolveAuction(s, ev, now) {
   const c = cur(s);
   s.stage = 'moving';
   finishLanding(s, c, ev);
-  s.turnEnds = now + turnMs(s, c);
+  s.turnEnds = turnDeadline(s, c, now);
 }
 
 const MARKET_TEXT = {
@@ -797,7 +807,7 @@ function nextTurn(s, ev, now) {
   s.turn = j;
   s.stage = 'roll';
   s.turnId++;
-  s.turnEnds = now + turnMs(s, s.players[j]);
+  s.turnEnds = turnDeadline(s, s.players[j], now);
   ev.push({ k: 'turn', pid: s.players[j].id });
 }
 
@@ -1093,7 +1103,7 @@ export function act(s, pid, a, ev, now = Date.now()) {
       throw new Error('Unknown action');
   }
   if (mine && s.phase === 'playing' && cur(s).id === pid && ['roll', 'payJail', 'useCard', 'buy', 'busPick', 'teleport'].includes(a.t)) {
-    s.turnEnds = now + turnMs(s, p);
+    s.turnEnds = turnDeadline(s, p, now);
   }
   post(s, ev, now);
 }
@@ -1130,7 +1140,7 @@ export function tick(s, now, ev) {
     }
     return false;
   }
-  if (now < s.turnEnds) return false;
+  if (!s.turnEnds || now < s.turnEnds) return false;
   const p = cur(s);
   let a;
   if (s.stage === 'roll') a = { t: 'roll' };

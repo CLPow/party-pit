@@ -1,5 +1,6 @@
 import { createHost } from './net.js';
 import * as R from './rules.js';
+import { HURRY_MS } from '../../shared/hurry.js';
 
 const SAVE_KEY = 'tt-host';
 
@@ -162,6 +163,11 @@ export function startHost({ code, me, resume, bots = 0, onUpdate, onFx, onReady,
       case 'skip':
         if (s.phase === 'play') R.autoMove(s, s.turn);
         break;
+      case 'hurry': {
+        const err = R.hurry(s, String(m.k || ''), Date.now(), HURRY_MS);
+        if (err) return err;
+        break;
+      }
       case 'lobby':
         R.backToLobby(s);
         break;

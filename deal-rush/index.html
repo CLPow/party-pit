@@ -15,20 +15,47 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@600;800&family=ZCOOL+KuaiLe&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-  <link rel="stylesheet" href="../shared/pp.css?v=mxfbwa1v">
-  <link rel="stylesheet" href="../shared/shell.css?v=mxfbwa1v">
-  <link rel="stylesheet" href="css/style.css?v=mxfbwa1v">
-  <script async src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
-  <script async src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <link rel="stylesheet" href="../shared/pp.css?v=mxgm5qmz">
+  <link rel="stylesheet" href="../shared/shell.css?v=mxgm5qmz">
+  <link rel="stylesheet" href="css/style.css?v=mxgm5qmz">
+  <script type="importmap">{"imports":{"./js/cards.js":"./js/cards.js?v=mxgm5qmz","./js/fx.js":"./js/fx.js?v=mxgm5qmz","./js/host.js":"./js/host.js?v=mxgm5qmz","./js/main.js":"./js/main.js?v=mxgm5qmz","./js/net.js":"./js/net.js?v=mxgm5qmz","./js/pwa.js":"./js/pwa.js?v=mxgm5qmz","./js/rules.js":"./js/rules.js?v=mxgm5qmz","./js/strings.js":"./js/strings.js?v=mxgm5qmz","../shared/chat.js":"../shared/chat.js?v=mxgm5qmz","../shared/feedback.js":"../shared/feedback.js?v=mxgm5qmz","../shared/ff.js":"../shared/ff.js?v=mxgm5qmz","../shared/hscroll.js":"../shared/hscroll.js?v=mxgm5qmz","../shared/hurry.js":"../shared/hurry.js?v=mxgm5qmz","../shared/i18n.js":"../shared/i18n.js?v=mxgm5qmz","../shared/lobby.js":"../shared/lobby.js?v=mxgm5qmz","../shared/logos.js":"../shared/logos.js?v=mxgm5qmz","../shared/net.js":"../shared/net.js?v=mxgm5qmz","../shared/paper.js":"../shared/paper.js?v=mxgm5qmz","../shared/peek.js":"../shared/peek.js?v=mxgm5qmz","../shared/perf.js":"../shared/perf.js?v=mxgm5qmz","../shared/pwa.js":"../shared/pwa.js?v=mxgm5qmz","../shared/qr.js":"../shared/qr.js?v=mxgm5qmz","../shared/relay.js":"../shared/relay.js?v=mxgm5qmz","../shared/voice.js":"../shared/voice.js?v=mxgm5qmz"}}</script>
+  <link rel="modulepreload" href="js/main.js?v=mxgm5qmz">
+  <link rel="modulepreload" href="../shared/voice.js?v=mxgm5qmz">
+  <link rel="modulepreload" href="../shared/i18n.js?v=mxgm5qmz">
+  <link rel="modulepreload" href="../shared/perf.js?v=mxgm5qmz">
+  <link rel="modulepreload" href="../shared/feedback.js?v=mxgm5qmz">
+  <link rel="modulepreload" href="../shared/relay.js?v=mxgm5qmz">
+  <link rel="modulepreload" href="../shared/logos.js?v=mxgm5qmz">
+  <link rel="modulepreload" href="../shared/paper.js?v=mxgm5qmz">
+  <link rel="modulepreload" href="js/net.js?v=mxgm5qmz">
+  <link rel="modulepreload" href="../shared/net.js?v=mxgm5qmz">
+  <link rel="modulepreload" href="../shared/chat.js?v=mxgm5qmz">
+  <link rel="modulepreload" href="js/host.js?v=mxgm5qmz">
+  <link rel="modulepreload" href="js/rules.js?v=mxgm5qmz">
+  <link rel="modulepreload" href="js/strings.js?v=mxgm5qmz">
+  <link rel="modulepreload" href="js/cards.js?v=mxgm5qmz">
+  <link rel="modulepreload" href="js/fx.js?v=mxgm5qmz">
+  <link rel="modulepreload" href="js/pwa.js?v=mxgm5qmz">
+  <link rel="modulepreload" href="../shared/pwa.js?v=mxgm5qmz">
+  <link rel="modulepreload" href="../shared/hurry.js?v=mxgm5qmz">
+  <link rel="modulepreload" href="../shared/hscroll.js?v=mxgm5qmz">
+  <link rel="modulepreload" href="../shared/peek.js?v=mxgm5qmz">
+  <link rel="modulepreload" href="../shared/lobby.js?v=mxgm5qmz">
+  <link rel="modulepreload" href="../shared/qr.js?v=mxgm5qmz">
+  <link rel="modulepreload" href="../shared/ff.js?v=mxgm5qmz">
 </head>
 <body class="pp">
   <section id="home" class="sh-screen sh-home">
     <div class="sh-home-top"><a class="sh-back" href="../" data-t="back"></a><button class="pp-chip" data-action="lang" data-langbtn></button></div>
     <div class="sh-home-grid">
       <div class="pp-card sh-home-card home-card">
-        <div id="heroLogo" class="sh-logo" role="img"></div>
-        <h1 class="sh-gname" data-t="gameName"></h1>
-        <p class="sh-tagline" data-t="tagline"></p>
+        <div class="home-hero">
+          <div id="heroLogo" class="sh-logo" role="img"></div>
+          <h1 class="sh-gname" data-t="gameName"></h1>
+          <p class="sh-tagline" data-t="tagline"></p>
+          <div id="homeFacts" class="home-facts"></div>
+        </div>
+        <div class="home-form">
         <div class="sh-me">
           <button class="sh-av pp-avatar me-av" id="meAv" data-action="avatar" data-t-title="avatar"></button>
           <div class="grow">
@@ -42,6 +69,7 @@
         <div id="resumeBox" class="pp-note resume" hidden><span data-t="resumeTxt"></span> <b id="resumeCode"></b> <button class="pp-btn small primary" data-action="resume" data-t="resume"></button> <button class="pp-btn small ghost" data-action="forget" data-t="forget"></button></div>
         <div id="installBox" class="install" hidden><button id="installBtn" class="pp-btn ghost wide" data-t="install"></button><p id="installHint" class="sh-fine" hidden></p></div>
         <p class="sh-fine"><button class="sh-link" data-action="rules" data-t="rules"></button> · <button class="sh-link" data-action="credits" data-t="credits"></button></p>
+        </div>
       </div>
       <div class="pp-tape both sh-how" id="howto"></div>
     </div>
@@ -72,7 +100,6 @@
           <div id="presets" class="sh-presets"></div>
         </div>
         <div id="lobbyChips" class="sh-chips"></div>
-        <div id="lobbyFan" class="lobby-fan" aria-hidden="true"></div>
       </div>
     </div>
     <div class="sh-foot">
@@ -91,6 +118,7 @@
       <div class="sh-tools">
         <div id="timer" class="sh-timer" hidden><i></i><b></b></div>
         <button class="sh-icon" data-ppv hidden>🎙️</button>
+        <button class="sh-icon tbl-chatbtn" data-ppchat>💬</button>
         <button class="sh-icon" data-action="board" data-t-title="board">🏆</button>
         <button class="sh-icon" data-action="menu" data-t-title="menu">☰</button>
       </div>
@@ -110,6 +138,10 @@
       </div>
       <div id="results" class="sh-results" hidden></div>
     </main>
+    <aside id="tblSide" class="tbl-side">
+      <div class="pp-card tbl-log"><div class="tbl-h" data-t="logTitle"></div><div id="logSlot" class="tbl-logslot"></div></div>
+      <div class="pp-card tbl-chat"><div class="tbl-h">💬 <span data-t="chatTitle"></span></div><div id="tblChat" class="tbl-chatslot"></div></div>
+    </aside>
     <div id="dock" class="dock">
       <div class="dock-bar">
         <div id="dockInfo" class="dock-info"></div>
@@ -124,7 +156,6 @@
   <div class="sh-turn-glow" aria-hidden="true"></div>
   <div id="titleCard" class="pp-title"></div>
 
-  <script type="importmap">{"imports":{"./js/cards.js":"./js/cards.js?v=mxfbwa1v","./js/fx.js":"./js/fx.js?v=mxfbwa1v","./js/host.js":"./js/host.js?v=mxfbwa1v","./js/main.js":"./js/main.js?v=mxfbwa1v","./js/net.js":"./js/net.js?v=mxfbwa1v","./js/pwa.js":"./js/pwa.js?v=mxfbwa1v","./js/rules.js":"./js/rules.js?v=mxfbwa1v","./js/strings.js":"./js/strings.js?v=mxfbwa1v","../shared/feedback.js":"../shared/feedback.js?v=mxfbwa1v","../shared/i18n.js":"../shared/i18n.js?v=mxfbwa1v","../shared/logos.js":"../shared/logos.js?v=mxfbwa1v","../shared/net.js":"../shared/net.js?v=mxfbwa1v","../shared/paper.js":"../shared/paper.js?v=mxfbwa1v","../shared/perf.js":"../shared/perf.js?v=mxfbwa1v","../shared/pwa.js":"../shared/pwa.js?v=mxfbwa1v","../shared/relay.js":"../shared/relay.js?v=mxfbwa1v","../shared/voice.js":"../shared/voice.js?v=mxfbwa1v"}}</script>
-  <script type="module" src="js/main.js?v=mxfbwa1v"></script>
+  <script type="module" src="js/main.js?v=mxgm5qmz"></script>
 </body>
 </html>

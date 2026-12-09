@@ -8,6 +8,13 @@ import { startHost, savedHost, clearSavedHost } from './host.js';
 import { catalogue, loadDataset, presetPacks } from './cards.js';
 import { sfx, buzz, burst, floatSticker, isMuted, setMuted } from './fx.js';
 import { initPwa, keepAwake } from './pwa.js';
+import { initHurry } from '../../shared/hurry.js';
+import { initHScroll } from '../../shared/hscroll.js';
+import { openPeek, bindPeek } from '../../shared/peek.js';
+import { initLobby } from '../../shared/lobby.js';
+import '../../shared/ff.js';
+import { mountChat, openChatSheet } from '../../shared/chat.js';
+import { qrSvg } from '../../shared/qr.js';
 import { t, tx, getLang, toggleLang, onLang } from './i18n.js';
 import { renderPacksSheet } from './packsui.js';
 
@@ -17,7 +24,7 @@ const NAMES_ZH = ['毒舌王', '阿明', '小美', '靓仔', '肥仔', '咸鱼',
 const NAMES_EN = ['Ah Ming', 'Mei Mei', 'Leng Zai', 'Durian', 'Teh Tarik', 'Kopi', 'Milo', 'Roti', 'Cendol', 'Satay', 'Chaos', 'Gremlin'];
 const PRESETS = [
   { id: 'quick', icon: '⚡', patch: { goal: 5, hand: 7, submitSecs: 45, judgeSecs: 30 } },
-  { id: 'classic', icon: '🃏', patch: { goal: 8, hand: 10, submitSecs: 90, judgeSecs: 60 } },
+  { id: 'classic', icon: '🃏', patch: { goal: 8, hand: 10, submitSecs: 0, judgeSecs: 0 } },
   { id: 'big', icon: '🏟️', patch: { goal: 4, hand: 8, submitSecs: 60, judgeSecs: 45 } },
 ];
 const SEC_LIST = [0, 30, 45, 60, 90, 120, 180];
@@ -188,6 +195,7 @@ function renderHome() {
   const saved = savedHost();
   $('#resumeBox').hidden = !saved;
   if (saved) $('#resumeCode').textContent = saved.code;
+  setHtml($('#homeFacts'), [['👥', t('factPlayers')], ['⏱', t('factTime')], ['🎙', t('factVoice')]].map(([i, x]) => `<span>${i} ${esc(x)}</span>`).join(''));
   renderHowto();
 }
 
@@ -243,7 +251,7 @@ function beginHost(resume) {
     bots: Math.min(60, parseInt(params.get('bots') || '0', 10) || 0),
     onUpdate: (pub, hand) => { onHand(hand); onPub(pub); },
     onFx,
-    onReady: () => toast(t('roomOpen')),
+    onReady: () => {},
     onError: () => toast(t('netTrouble'), 'bad'),
     onToast: (m, k, v) => toast(tx(m, v), k),
   });
@@ -472,18 +480,10 @@ function renderLobby() {
   $('#lobbyCount').textContent = `${n}/50`;
   const want = Math.min(50, Math.max(6, n + 2));
   const empties = Math.max(0, want - p.players.length);
-  const prevIds = new Set($$('#lobbyPlayers .sh-seat[data-pid]').map((e) => e.dataset.pid));
   setHtml($('#lobbyPlayers'), p.players.map((x) => `<div class="sh-seat lp ${x.id === app.me.key ? 'me' : ''} ${x.on || x.bot ? '' : 'off'}" data-pid="${esc(x.id)}">
       ${avatar(x)}<span class="nm">${esc(x.name)}</span><span class="tg">${x.id === p.hostId ? '👑' : ''}${x.bot ? '🤖' : ''}${x.spectator ? '👀' : ''}${x.id === app.me.key ? ` ${esc(t('you'))}` : ''}</span>
       ${isHost() && x.id !== app.me.key && !x.rando ? `<button class="x" data-kick="${esc(x.id)}" aria-label="${esc(t('remove'))}">✕</button>` : ''}</div>`).join('')
     + Array.from({ length: empties }, () => `<div class="sh-seat empty"><span class="av">＋</span><span class="nm">${t('emptySeat')}</span></div>`).join(''));
-  if (!low() && prevIds.size) {
-    $$('#lobbyPlayers .sh-seat[data-pid]').forEach((el) => {
-      if (prevIds.has(el.dataset.pid)) return;
-      el.animate([{ transform: 'scale(.3) rotate(-12deg)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 380, easing: 'cubic-bezier(.2,.9,.3,1.2)' });
-      sfx.pop();
-    });
-  }
 
   const s = p.settings;
   const cur = presetOf(s);
@@ -503,6 +503,31 @@ function renderLobby() {
   if (!sb.dataset.busy) { sb.textContent = `🃏 ${t('start')}`; sb.disabled = short > 0; }
   $('#startWhy').textContent = !isHost() ? t('waitHost') : short > 0 ? t('needMore', { n: short }) : t('readyGo', { n: active });
   if (app.custom) refreshCustom();
+  lobbyUi().update();
+}
+
+let lobbyRef = null;
+function lobbyUi() {
+  if (!lobbyRef) {
+    lobbyRef = initLobby({
+      root: '#lobby',
+      game: 'mean-meme-card-club',
+      name: () => t('gameName'),
+      tagline: () => t('tagline'),
+      code: () => app.code || app.pub?.code || '',
+      link: () => inviteUrl(),
+      shown: () => app.codeShown,
+      toggleShown: () => { app.codeShown = !app.codeShown; if (app.pub) renderLobby(); },
+      count: () => (app.pub?.players || []).filter((x) => x.on && !x.spectator).length,
+      min: () => 3,
+      host: () => isHost(),
+      me: () => app.me.key,
+      players: () => (app.pub?.players || []).filter((x) => !x.spectator),
+      invite: () => openInvite(),
+      previewFrom: '#howto',
+    });
+  }
+  return lobbyRef;
 }
 
 function setRows() {
@@ -564,10 +589,9 @@ function inviteUrl() {
 function openInvite() {
   const url = inviteUrl();
   const msg = `${t('invMsg')} ${app.code} ${url}`;
-  const s = openSheet(`<div class="mm-inv"><h2>${t('invTitle')}</h2><div class="code">${esc(app.code)}</div><div id="invQr" class="mm-qr"></div>
+  const s = openSheet(`<div class="mm-inv"><h2>${t('invTitle')}</h2><div class="code">${esc(app.code)}</div><div id="invQr" class="mm-qr">${qrSvg(url)}</div>
     <div class="sh-row"><a class="pp-btn" style="background:#25d366;color:#fff" href="https://wa.me/?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">WhatsApp</a><button class="pp-btn primary" data-x="copy">${t('copyLink')}</button>${navigator.share ? `<button class="pp-btn ghost" data-x="share">${t('share')}</button>` : ''}</div>
     <button class="pp-btn ghost small" data-close>${t('close')}</button></div>`);
-  try { if (window.QRCode) new window.QRCode(s.el.querySelector('#invQr'), { text: url, width: 180, height: 180, colorDark: '#2b2a4c', colorLight: '#ffffff' }); } catch { /* qr failed */ }
   s.el.addEventListener('click', (e) => {
     const b = e.target.closest('[data-x]');
     if (!b) return;
@@ -789,10 +813,14 @@ function hallItem(h, i = 0) {
 }
 
 function fitHand(el = $('#hand')) {
+  const hs = initHScroll(el);
+  el.classList.remove('pp-hscroll');
+  requestAnimationFrame(() => hs?.update());
+  if (getComputedStyle(el).display === 'grid') return;
   const cards = el.querySelectorAll('.mm-white');
   const w = cards[0]?.offsetWidth;
   if (cards.length < 2 || !w) return;
-  const ov = Math.max(46 - w, Math.min(10, (el.clientWidth - 32 - cards.length * w) / (cards.length - 1)));
+  const ov = Math.max(-Math.round(w * 0.12), Math.min(10, (el.clientWidth - 32 - cards.length * w) / (cards.length - 1)));
   el.style.setProperty('--ov', ov.toFixed(1) + 'px');
 }
 addEventListener('resize', () => fitHand());
@@ -962,8 +990,9 @@ function hitTest(el, x, y, pad = 0) {
 }
 
 function openChat() {
-  prompt(t('chatTitle'), t('chatPh'), 140).then((v) => { if (v) send({ t: 'chat', text: v }); });
+  openChatSheet();
 }
+mountChat($('#tblChat'));
 
 function openHall() {
   const h = app.pub?.hall || [];
@@ -1035,7 +1064,21 @@ async function confirmLeave() {
   if (await ask(t('leaveQ'), isHost() ? t('leaveHost') : t('leaveGuest'), t('leave'), true)) leaveRoom(false);
 }
 
+let hurryUi = null;
+function hurryLoop() {
+  const p = app.pub;
+  if (!hurryUi) {
+    const el = $('#timer');
+    if (!el) return;
+    hurryUi = initHurry({ mount: el.parentNode, before: el, onHurry: () => { if (isHost()) { app.host.act({ a: 'hurry' }); sfx.pop(); } } });
+  }
+  const can = isHost() && p && !p.left && (p.phase === 'submit' || p.phase === 'judge') && !$('#table').hidden;
+  if (!can) { hurryUi.update(null); return; }
+  hurryUi.update(`${p.roundId}:${p.phase}:${p.subCount}:${p.reveal}`, p.phase === 'judge' ? (P(p.judge)?.name || '') : '');
+}
+
 function timerLoop() {
+  hurryLoop();
   const p = app.pub;
   const el = $('#timer');
   if (!p || !p.left || !['submit', 'judge', 'result'].includes(p.phase) || $('#table').hidden) {
@@ -1172,6 +1215,10 @@ applyStatic();
 initPwa({ toast: (m, k) => toast(/installed/i.test(m) ? t('installed') : m, k) });
 if (window.ResizeObserver) new ResizeObserver(([e]) => document.body.style.setProperty('--dock-h', Math.round(e.target.offsetHeight) + 'px')).observe($('#handDock'));
 setupDrag();
+bindPeek(document.body, '#hand .mm-white, .mm-sub .face .mm-white', {
+  pick: (el) => { const f = el.closest('.face'); return f ? [...f.querySelectorAll('.mm-white')] : el; },
+  opts: () => ({ natural: true, cls: 'mm-peek', width: 1 }),
+});
 renderHome();
 show('home');
 hit('visit');

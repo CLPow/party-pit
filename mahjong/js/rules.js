@@ -27,8 +27,13 @@ export function newTable(id, rs, seats, o) {
 
 const ev = (T, e) => { T.log.push({ n: ++T.ln, ...e }); if (T.log.length > 30) T.log.shift(); };
 const left = (T) => T.wall.length - RS[T.rs].reserve;
-const turnMs = (T, s) => (T.idle && T.idle[s] >= AFK ? Math.min(T.turnMs, AFK_MS) : T.turnMs);
-function startTurn(T, s, now) { T.turn = s; T.stage = 'discard'; T.turnDur = turnMs(T, s); T.deadline = now + T.turnDur; }
+const turnMs = (T, s) => (!T.turnMs ? 0 : T.idle && T.idle[s] >= AFK ? Math.min(T.turnMs, AFK_MS) : T.turnMs);
+function startTurn(T, s, now) { T.turn = s; T.stage = 'discard'; T.turnDur = turnMs(T, s); T.deadline = T.turnDur ? now + T.turnDur : 0; T.turnAt = now; }
+export function hurry(T, now, ms) {
+  if (T.stage !== 'discard' || T.deadline) return 'not-now';
+  T.turnDur = ms; T.deadline = now + ms;
+  return null;
+}
 export const seatWind = (T, s) => (s - T.dealer + T.n) % T.n;
 
 function bonusPay(T, s) {
@@ -362,7 +367,7 @@ export function nextHand(T, rng, now) {
 
 export function tick(T, now, rng, auto) {
   if (T.stage === 'claim' && now >= T.deadline) { resolve(T, now, true); return true; }
-  if (T.stage === 'discard' && now >= T.deadline) { if (T.idle) T.idle[T.turn]++; auto(T, T.turn, true); return true; }
+  if (T.stage === 'discard' && T.deadline && now >= T.deadline) { if (T.idle && T.turnMs) T.idle[T.turn]++; auto(T, T.turn, true); return true; }
   if (T.stage === 'over' && now >= T.deadline) return nextHand(T, rng, now);
   return false;
 }
@@ -383,7 +388,7 @@ export function publicTable(T, now) {
     id: T.id, rs: T.rs, n: T.n, seats: T.seats, pts: T.pts, dealer: T.dealer, wind: T.wind, handNo: T.handNo, streak: T.streak,
     rounds: T.rounds, minFan: T.minFan, cap: T.cap, done: T.done,
     stage: T.stage === 'claim' ? 'claim' : T.stage, turn: T.turn, left: Math.max(0, left(T)),
-    hc: T.hands.map((h) => h.length), idle: T.idle ? T.idle.map((x) => x >= AFK) : [], drew: T.stage === 'discard' && T.drawn != null,
+    hc: T.hands.map((h) => h.length), idle: T.idle && T.turnMs ? T.idle.map((x) => x >= AFK) : [], hurry: T.stage === 'discard' && !T.deadline ? T.turnAt || 0 : 0, drew: T.stage === 'discard' && T.drawn != null,
     melds: T.melds, flowers: T.flowers, ponds: T.ponds, last: T.last,
     claimOn: C ? { from: C.from, c: C.c, kind: C.kind } : null,
     pk: T.pendingKong,

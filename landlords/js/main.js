@@ -1,6 +1,7 @@
 import { initVoice } from '../../shared/voice.js';
 import { initQuality } from '../../shared/perf.js';
 import { initFeedback } from '../../shared/feedback.js';
+import { hurryDeadline } from '../../shared/hurry.js';
 import { newState, addPlayer, removePlayer, startGame, act, tick, endNow, P, MAX_PLAYERS, StaleAction, TURN_ACTS, actCtx } from './rules.js';
 import { botStep, BOT_NAMES } from './bot.js';
 import { createHost, joinHost, randomCode, RELAY_URL } from './net.js';
@@ -114,7 +115,9 @@ function handleHostMsg(id, msg) {
       const key = String(msg.key || '');
       let p = app.keys[key] ? P(s, app.keys[key]) : null;
       if (p) {
+        const back = !p.connected;
         p.connected = true;
+        if (back && s.phase === 'playing' && s.players[s.turn].id === p.id && !s.settings.turnSeconds && s.stage !== 'auction' && s.hurried !== s.turnId) s.turnEnds = 0;
       } else if (s.phase === 'lobby') {
         if (s.players.length >= MAX_PLAYERS) {
           app.net.send(id, { t: 'error', msg: 'roomFull' });
@@ -193,7 +196,7 @@ function host({ name, emoji }) {
         for (const k of Object.keys(app.keys)) if (app.keys[k] === pid) delete app.keys[k];
       } else {
         p.connected = false;
-        if (s.phase === 'playing' && s.players[s.turn].id === pid) s.turnEnds = Math.min(s.turnEnds, Date.now() + 12000);
+        if (s.phase === 'playing' && s.players[s.turn].id === pid) s.turnEnds = s.turnEnds ? Math.min(s.turnEnds, Date.now() + 12000) : Date.now() + 12000;
       }
       commit([]);
     },
@@ -333,6 +336,15 @@ ui.initUI({
   isHost: () => app.role === 'host',
   roomCode: () => app.code,
   offset: () => (app.role === 'host' ? 0 : app.offset),
+  hurry() {
+    const s = app.state;
+    if (app.role !== 'host' || !s || s.phase !== 'playing' || s.stage === 'auction' || s.turnEnds) return;
+    const p = s.players[s.turn];
+    if (!p || p.bot) return;
+    s.turnEnds = hurryDeadline(Date.now());
+    s.hurried = s.turnId;
+    commit([{ k: 'hurry', pid: p.id }]);
+  },
   setSettings(o) {
     if (app.role !== 'host' || app.state.phase !== 'lobby') return;
     const st = app.state.settings;

@@ -1,5 +1,6 @@
 import { createHost } from './net.js';
 import * as R from './rules.js';
+import { HURRY_MS } from '../../shared/hurry.js';
 
 const SAVE_KEY = 'mow-host';
 
@@ -66,6 +67,7 @@ export function startHost({ code, me, resume, bots = 0, onUpdate, onReady, onErr
       dir: s.dir,
       left: s.deadline ? Math.max(0, s.deadline - Date.now()) : 0,
       dur: s.dur,
+      hurried: s.hurried === s.turnId,
       deck: s.deck.length,
       bombs: s.deck.filter((c) => c.k === 'meltdown' || c.k === 'critical').length,
       discard: s.discard.slice(-6).map((c) => c.k),
@@ -198,6 +200,11 @@ export function startHost({ code, me, resume, bots = 0, onUpdate, onReady, onErr
       case 'bot':
         if (s.phase === 'lobby') addBot();
         break;
+      case 'hurry': {
+        const err = R.hurry(s, m.ctx, Date.now(), HURRY_MS);
+        if (err) return err;
+        break;
+      }
       case 'lobby':
         R.backToLobby(s);
         break;

@@ -1,4 +1,4 @@
-import { shuffle, pick, clampInt, makeTurns, speaker, nextSpeaker, dropFromTurns, makeVote, cast, allVoted, dropVoter, tally, MAX_PLAYERS } from './core.js';
+import { shuffle, pick, clampInt, secsOrOff, makeTurns, speaker, nextSpeaker, dropFromTurns, makeVote, cast, allVoted, dropVoter, tally, MAX_PLAYERS } from './core.js';
 
 export const id = 'wolf';
 export const min = 6;
@@ -9,7 +9,7 @@ export const ROLES = ['wolf', 'vill', 'seer', 'witch', 'hunter', 'guard', 'idiot
 export const GODS = ['seer', 'witch', 'hunter', 'guard', 'idiot'];
 
 export function defaults() {
-  return { judge: false, wolves: 0, witch: true, hunter: true, guard: true, idiot: true, sheriff: false, win: 'side', speakSecs: 45, voteSecs: 30, nightSecs: 15, phoneVote: false };
+  return { judge: false, wolves: 0, witch: true, hunter: true, guard: true, idiot: true, sheriff: false, win: 'side', speakSecs: 45, voteSecs: 0, nightSecs: 15, phoneVote: false };
 }
 
 export function settle(s) {
@@ -23,7 +23,7 @@ export function settle(s) {
     sheriff: !!s.sheriff,
     win: s.win === 'all' ? 'all' : 'side',
     speakSecs: clampInt(s.speakSecs, 15, 180, 45),
-    voteSecs: clampInt(s.voteSecs, 15, 90, 30),
+    voteSecs: secsOrOff(s.voteSecs, 15, 90, 0),
     nightSecs: clampInt(s.nightSecs, 10, 60, 15),
     phoneVote: !!s.phoneVote,
   };
@@ -498,7 +498,16 @@ function markDone(B, g, pid, now, rng) {
   if (live.every((x) => g.night.done.includes(x))) g.deadline = Math.min(g.deadline, Math.max(now, g.night.t0 + 8000) + 2000 + Math.floor((rng ? rng() : Math.random()) * 2500));
 }
 
+const voteKey = (g) => (g.phase === 'vote' || g.phase === 's-vote') && g.vote && !g.deadline;
+export const hurryKey = (B, g) => (voteKey(g) ? `${g.phase}:${g.day || 0}:${g.vote.cands.join(',')}` : null);
+export function hurry(B, g, now, ms) {
+  if (!hurryKey(B, g)) return 'not-now';
+  g.deadline = g.vote.deadline = now + ms;
+  return null;
+}
+
 export function tick(B, g, now, rng) {
+  if (voteKey(g) && g.vote.voters.length && g.vote.voters.every((x) => g.vote.votes[x] || !isOn(B, x))) { (g.phase === 'vote' ? resolveVote : resolveSheriff)(g, now); return true; }
   if (g.turns && g.turns.deadline && now >= g.turns.deadline) {
     if (nextSpeaker(g.turns, now)) endSpeak(g, now);
     return true;

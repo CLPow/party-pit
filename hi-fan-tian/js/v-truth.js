@@ -24,7 +24,8 @@ export function settingsUI(s) {
     { k: 'rounds', type: 'step', label: t('td_rounds'), min: 1, max: 40, val: s.rounds, fmt: (v) => t('rounds', { n: v }) },
     { k: 'level', type: 'seg', label: t('td_level'), opts: [['mild', '🙂 ' + t('td_lvMild')], ['spicy', '🌶️ ' + t('td_lvSpicy')]], val: s.level },
     ...(s.source === 'deck' ? [{ k: 'swaps', type: 'step', label: t('td_swaps'), sub: t('td_swapsSub'), min: 0, max: 3, val: s.swaps, fmt: (v) => (v ? v : t('off')) }] : []),
-    { k: 'judgeSecs', type: 'step', label: t('td_judge'), min: 8, max: 40, val: s.judgeSecs, fmt: (v) => t('secs', { n: v }) },
+    { k: 'chooseSecs', type: 'step', label: t('td_chooseT'), sub: t('td_offSub'), list: [0, 10, 15, 20, 30], val: s.chooseSecs, fmt: (v) => (v ? t('secs', { n: v }) : t('uc_noTimer')) },
+    { k: 'judgeSecs', type: 'step', label: t('td_judge'), sub: t('td_offSub'), list: [0, 10, 15, 20, 30, 40], val: s.judgeSecs, fmt: (v) => (v ? t('secs', { n: v }) : t('uc_noTimer')) },
   ];
 }
 
@@ -231,6 +232,8 @@ addStrings({
     td_swaps: '换卡次数',
     td_swapsSub: '每人可以换掉不想做的卡',
     td_judge: '评判时间',
+    td_chooseT: '选真心话/大冒险的时间',
+    td_offSub: '默认不限时；房主可以催一下（20 秒）。',
     td_sub: '第 {r}/{n} 局',
     td_penaltySub: '惩罚 {r}/{n}',
     td_tPenalty: '😈 惩罚时间',
@@ -306,6 +309,8 @@ addStrings({
     td_swaps: 'Card swaps',
     td_swapsSub: 'Each player can swap away a card they don’t want',
     td_judge: 'Judging time',
+    td_chooseT: 'Time to pick truth or dare',
+    td_offSub: 'No limit by default; the host can hurry (20 s).',
     td_sub: 'Round {r}/{n}',
     td_penaltySub: 'Penalty {r}/{n}',
     td_tPenalty: '😈 Penalty time',
